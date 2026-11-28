@@ -388,17 +388,34 @@ With 64bit Java, the default stack size of the Oracle JVM is already 1MB.
 
 # News and noteworthy
 
-v12.4.0 - work in progress
-* Created new submodule `phive-result-pdf` for generating PDF validation result reports (`PhivePdfHelper`), with optional PDF/A (all levels supported by ph-pdf-layout) and PDF/UA. The fonts (Open Sans and Kurinto Mono) are embedded. The styling can be changed in a subclass. See [issue #39](https://github.com/phax/phive/issues/39)
-* Added the shared label enumeration `EPhiveResultLabel` in `phive-api`, used by the HTML and the PDF output. `EPhiveHtmlLabel` and the `PhiveHtmlHelper` methods using it are deprecated; use `PhiveHtmlHelper.label (EPhiveResultLabel, String)` and `allLabels (Map)` instead
+v12.4.0 - 2026-11-28
+* Created new submodule `phive-result-pdf` for generating PDF validation result reports (`PhivePdfHelper`), with optional PDF/A (all levels supported by ph-pdf-layout) and PDF/UA.
+  The fonts (Open Sans and Kurinto Mono) are embedded.
+  The styling can be changed in a subclass.
+  See [issue #39](https://github.com/phax/phive/issues/39)
+* Added the shared label enumeration `EPhiveResultLabel` in `phive-api`, used by the HTML and the PDF output.
+  `EPhiveHtmlLabel` and the `PhiveHtmlHelper` methods using it are deprecated; use `PhiveHtmlHelper.label (EPhiveResultLabel, String)` and `allLabels (Map)` instead
 * `PhiveHtmlHelper` no longer shows the column "Location" of an error table if no error of that validation layer has a location
 * Added `PhiveHtmlHelper.vendor (String, String)` to show the vendor that performed the validation ("Validated by ...")
 * Added `PhiveHtmlHelper.showFooter (boolean)` to hide the footer with the link to phive
-* Added `SchematronZipResolver` in `phive-xml` that resolves a Schematron in a ZIP file, including all files it includes, in memory into one self-contained, preprocessed Schematron (abstract patterns resolved, reports, diagnostics and titles kept). Includes are only resolved from the ZIP entries, relative to the including file. See [issue #40](https://github.com/phax/phive/issues/40)
-* Added `InMemoryZipContent` in `phive-xml` that reads a ZIP file with limits for the unzipped size and the number of entries into memory. `DefaultVESLoaderXSD` uses it; the error messages for too many entries and a too large unzipped size now start with "XSD resource type 'zip'" instead of "XSD ZIP file"
-* Updated to ph-schematron 10.3.4
-* Added the requirement resolver `IVESRequirementResolver` (`VESLoader.setRequirementResolver`): a `requires` or `partialRequires` whose VESID is not contained in the repository is resolved to an `IValidationExecutorSet` supplied by the caller, e.g. a rule set built in Java. The repository has precedence. The executors of the set are used as they are; custom error levels of the requirement are applied to clones of its Schematron executors. `LoadedVES.isFromExecutorSet ()` tells whether a VES was resolved this way. See [issue #41](https://github.com/phax/phive/issues/41)
-* **Behaviour change:** the `stopOnError` attribute of `requires` and `partialRequires` (default `true`) is now applied. If a layer of the required VES produces an error, all subsequent layers (including the rules of the requiring VES) are added to the result as skipped. Previously the attribute was read but ignored. Use `stopOnError="false"` to keep the previous behaviour
+* Added `SchematronZipResolver` in `phive-xml` that resolves a Schematron in a ZIP file, including all files it includes, in memory into one self-contained, preprocessed Schematron (abstract patterns resolved, reports, diagnostics and titles kept).
+  Includes are only resolved from the ZIP entries, relative to the including file.
+  See [issue #40](https://github.com/phax/phive/issues/40)
+* Added `InMemoryZipContent` in `phive-xml` that reads a ZIP file with limits for the unzipped size and the number of entries into memory.
+  `DefaultVESLoaderXSD` uses it; the error messages for too many entries and a too large unzipped size now start with "XSD resource type 'zip'" instead of "XSD ZIP file"
+* Updated to ph-schematron 10.3.5
+* Schematron validation with the pure XPath engine (`SCHEMATRON_PURE_XPATH2`) now runs on Saxon's native tree (TinyTree) instead of the wrapped DOM, for DOM sources, resources and partial sources alike, as the XSLT based engines already did.
+  Rules with `//` predicates on large documents no longer take time that grows quadratically with the document size.
+  See [issue #42](https://github.com/phax/phive/issues/42)
+* Added the requirement resolver `IVESRequirementResolver` (`VESLoader.setRequirementResolver`): a `requires` or `partialRequires` whose VESID is not contained in the repository is resolved to an `IValidationExecutorSet` supplied by the caller, e.g. a rule set built in Java.
+  The repository has precedence.
+  The executors of the set are used as they are; custom error levels of the requirement are applied to clones of its Schematron executors.
+  `LoadedVES.isFromExecutorSet ()` tells whether a VES was resolved this way.
+  See [issue #41](https://github.com/phax/phive/issues/41)
+* **Behaviour change:** the `stopOnError` attribute of `requires` and `partialRequires` (default `true`) is now applied.
+  If a layer of the required VES produces an error, all subsequent layers (including the rules of the requiring VES) are added to the result as skipped.
+  Previously the attribute was read but ignored.
+  Use `stopOnError="false"` to keep the previous behaviour
 
 v12.3.2 - 2026-11-24
 * Added `IValidationExecutorSetStatus.isActivePer (OffsetDateTime)` and `isActivePerNow ()`: active means not deprecated and within the validity period.
@@ -410,7 +427,9 @@ v12.3.1 - 2026-11-24
 * Requires at least ph-commons 12.7.2
 * `DefaultVESLoaderXSD` now reads XSD ZIP files with `ZipWalker` from ph-commons: content that is not a ZIP archive is reported as such (previously as missing main element), a ZIP file with an entry contained more than once is refused (previously the later entry silently replaced the earlier one), and the number of entries is limited
 * Added `DefaultVESLoaderXSD.getMaxZipEntryCount ()` and `setMaxZipEntryCount (int)` with the default `DEFAULT_MAX_ZIP_ENTRY_COUNT` (10.000)
-* `ValidationExecutorSchematron` now passes DOM sources as `SaxonDOMSource`, so that Saxon validates a native tree instead of the wrapped DOM. This removes the quadratic runtime of Schematron validation for large documents. See [issue #37](https://github.com/phax/phive/issues/37)
+* `ValidationExecutorSchematron` now passes DOM sources as `SaxonDOMSource`, so that Saxon validates a native tree instead of the wrapped DOM.
+  This removes the quadratic runtime of Schematron validation for large documents.
+  See [issue #37](https://github.com/phax/phive/issues/37)
 
 v12.3.0 - 2026-11-15
 * Added new interface `IValidationExecutorSetAlias` as the common base of all VES aliases, offering `getSourceVES ()`.
@@ -422,10 +441,14 @@ v12.3.0 - 2026-11-15
 * Added new nested builder class `XSDPartialContext.XSDPartialContextBuilder` and the new factory methods `XSDPartialContext.builder ()` and `XSDPartialContext.builder (XSDPartialContext)`
 * Extended `ves-1.0.xsd` (v1.0.0-RC7) to apply validation artefacts on parts of a document only (e.g. the business document inside an SBDH envelope), using the new type `VesXmlPartialType` (`xpath`, `minNodeCount`, `maxNodeCount`):
     * The `schematron` element has the new optional `partial` element
-    * The `ves` element has the new optional `partialRequires` elements (0..n), that apply a complete other VES on the selected parts. They are executed after `requires` and before the VES' own artefacts.
-    * The VES engine maps both onto `ValidationExecutorPartial`. A `precondition` of the same element is evaluated on the complete document.
-* The VES engine now applies the `precondition` of `schematron` elements. Previously it was silently ignored.
-* Added new submodule `phive-bom` - a Maven Bill of Materials (BOM) for all phive artefacts. Use it instead of importing `phive-parent-pom`.
+    * The `ves` element has the new optional `partialRequires` elements (0..n), that apply a complete other VES on the selected parts.
+      They are executed after `requires` and before the VES' own artefacts.
+    * The VES engine maps both onto `ValidationExecutorPartial`.
+      A `precondition` of the same element is evaluated on the complete document.
+* The VES engine now applies the `precondition` of `schematron` elements.
+  Previously it was silently ignored.
+* Added new submodule `phive-bom` - a Maven Bill of Materials (BOM) for all phive artefacts.
+  Use it instead of importing `phive-parent-pom`.
 
 v12.2.0 - 2026-09-28
 * Deprecated static `ValidationExecutorSchematron.create...` methods in favour of `ValidationExecutorSchematronBuilder`
@@ -456,7 +479,8 @@ v12.0.3 - 2026-04-10
 * Fixed SVRL generation for partial validation sources (child nodes) in XSLT-based Schematron validation.
   When validating a node extracted from an envelope (e.g. SBDH unwrap) via `ValidationSourceXML.createPartial`, the XSLT transformation now receives a proper Document node.
 * Added ZIP bomb protection in `DefaultVESLoaderXSD` with a configurable maximum unzipped size (default 50 MB) via `setMaxUnzippedSize`/`getMaxUnzippedSize`
-* Renamed method `ValidationExecutorSchematron.createSchXslt` to `createSchXslt1` for naming consistency. The old method is deprecated.
+* Renamed method `ValidationExecutorSchematron.createSchXslt` to `createSchXslt1` for naming consistency.
+  The old method is deprecated.
 * Fixed potential `NullPointerException` in `RepoVESTopTocServiceCSV.iterateAllItems` and `iterateAllItemsBreakable` when called before initialization
 
 v12.0.2 - 2026-04-02
@@ -470,10 +494,12 @@ v12.0.1 - 2026-03-12
 v12.0.0 - 2026-02-22
 * Updated to ph-diver 4.2.0
 * The resulting JAR files are no longer provided as OSGI bundles
-* Created new submodule `phive-ves-repo` to contain a specific top-level table of contents for validation artefacts. See [#29](https://github.com/phax/phive/issues/29)
+* Created new submodule `phive-ves-repo` to contain a specific top-level table of contents for validation artefacts.
+  See [#29](https://github.com/phax/phive/issues/29)
 * Created new submodule `phive-result-html` for generating standalone HTML validation result reports
 * Removed deprecated methods marked for removal
-* Extended VES Status with optional `displayName` element. See [#30](https://github.com/phax/phive/issues/30)
+* Extended VES Status with optional `displayName` element.
+  See [#30](https://github.com/phax/phive/issues/30)
 * Extended `EValidationType` with XSLT v1 specific enums
 * Renamed some `EValidationType` enums to be more precise
 * Extracted class `AbstractValidationSource`
@@ -577,12 +603,15 @@ v9.0.0-beta1 - 2023-08-30 (don't use in production)
 * Added new submodule "phive-repo" to be able to retrieve artefacts from remote storage locations
 * Added new submodule "phive-ves-model" that contains the VES data structures
 * Added new submodule "phive-ves-engine" that contains the VES execution engine
-* Renamed the submodule "phive-engine" to "phive-xml" to indicate, that this is the part dealing with XML validation only. This also led to new package names.
-* Renamed the submodule "phive-json" to "phive-result" to indicate, that this deals with validation results in general. The JSON stuff got its own package in there.
+* Renamed the submodule "phive-engine" to "phive-xml" to indicate, that this is the part dealing with XML validation only.
+  This also led to new package names.
+* Renamed the submodule "phive-json" to "phive-result" to indicate, that this deals with validation results in general.
+  The JSON stuff got its own package in there.
 * Initial version for declarative VES rules for XSD and Schematron
 
 v8.0.1 - 2023-03-17
-* Added support for resolving the pseudo version `latest` in `ValidationExecutorSetRegistry`. See [issue #16](https://github.com/phax/phive/issues/16) - thx @adammscisz
+* Added support for resolving the pseudo version `latest` in `ValidationExecutorSetRegistry`.
+  See [issue #16](https://github.com/phax/phive/issues/16) - thx @adammscisz
 
 v8.0.0 - 2023-02-19
 * Using Java 11 as the baseline
@@ -645,7 +674,8 @@ v6.0.0 - 2020-06-08
 * Separated all the rules into a separate project - https://github.com/phax/ph-bdve-rules - this repository only contains the engine
 * Extracted the JSON binding into a separate submodule "ph-bdve-json"
 * Extracted the generic API project into a separate submodule "ph-bdve-api"
-* Made the validation source type a generics parameter to the executor set etc. So an executor needs to know, whether it can accept XML sources or other kind of source syntaxes.
+* Made the validation source type a generics parameter to the executor set etc.
+  So an executor needs to know, whether it can accept XML sources or other kind of source syntaxes.
 * Extracted `IValidationSourceXML` from `IValidationSource`
 * Renamed `ValidationSource` from `ValidationSourceXML`
 
@@ -666,7 +696,8 @@ v5.2.11 - 2020-05-01
 * Added support for OpenPeppol validation artifacts, Spring 2020 release 
 
 v5.2.10 - 2020-03-20
-* The Peppol AU-NZ rules were updated to v1.0.2. v1.0.1 is now deprecated.
+* The Peppol AU-NZ rules were updated to v1.0.2.
+  v1.0.1 is now deprecated.
 
 v5.2.9 - 2020-03-18
 * Fixed usage of wrong Peppol AU-NZ Schematrons for v1.0.1. See [issue #12](https://github.com/phax/phive/issues/12)

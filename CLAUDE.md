@@ -47,7 +47,7 @@ The pseudo versions `latest-active` / `latest-release-active` select the newest 
 ## Key Dependencies
 
 - **ph-commons** (12.8.0) — Core utilities, error handling, collections. `InMemoryZipContent` reads ZIP files with `com.helger.io.zip.ZipWalker`; the limits of `DefaultVESLoaderXSD` are the static `setMaxUnzippedSize` / `setMaxZipEntryCount`
-- **ph-schematron** (10.3.4-SNAPSHOT, branch `v10`; 11.x is not used) — Schematron validation engines. `ValidationExecutorSchematron` wraps DOM sources in `SaxonDOMSource` (`ph-schematron-saxon`) so Saxon builds a native tree; a plain `DOMSource` makes sibling-axis rules quadratic in document size (issue #37)
+- **ph-schematron** (10.3.5-SNAPSHOT, branch `v10`, checkout `../../git-backport/ph-schematron-v10`; 11.x is not used) — Schematron validation engines. `ValidationExecutorSchematron` wraps DOM sources in `SaxonDOMSource` (`ph-schematron-saxon`) so Saxon builds a native tree; a plain `DOMSource` makes sibling-axis rules quadratic in document size (issues #37, #42). The pure XPath engine copies a DOM document into a TinyTree itself since 10.3.5. `ValidationExecutorSchematronNativeTreeTest` checks via `generate-id()` (`w...` = wrapped DOM, `d1e2` = TinyTree) that every engine and source kind uses the native tree
 - **ph-diver** (4.4.0) — DVR coordinate handling and repository management
 - **JAXB 4.0** — XML binding for VES model
 
