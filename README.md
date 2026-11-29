@@ -397,6 +397,9 @@ v12.5.0 - work in progress
 * `CustomErrorDetails` has a new optional `description` (the reason for the customisation), filled from `customError/description` of a VES
 * `LoadedVES.Header` now contains the `license` elements of a VES (`getAllLicenses`, new record `LoadedVES.License`)
 * The VES engine now reports an error instead of throwing an `IllegalStateException` if a Schematron `engine` is known to ph-schematron but not supported (`pure-xslt`, `xslt`)
+* The VES engine now applies the `catalog` of `xsd` elements with the resource type `xsd`; previously it was ignored with a warning
+* A `catalog` entry of an `xsd` element must reference a resource of type `xsd`, otherwise loading the VES fails
+* The `id` of a `system` catalog entry and the referenced system ID are normalised before comparison (e.g. `./common.xsd` matches `common.xsd`)
 
 v12.4.0 - 2026-11-28
 * Created new submodule `phive-result-pdf` for generating PDF validation result reports (`PhivePdfHelper`), with optional PDF/A (all levels supported by ph-pdf-layout) and PDF/UA.

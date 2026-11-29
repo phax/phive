@@ -27,6 +27,7 @@ import com.helger.base.string.StringHelper;
 import com.helger.base.tostring.ToStringGenerator;
 import com.helger.collection.commons.CommonsLinkedHashMap;
 import com.helger.collection.commons.ICommonsOrderedMap;
+import com.helger.io.file.FilenameHelper;
 
 /**
  * List of {@link VESCatalogEntry} objects with sanity access methods
@@ -42,12 +43,30 @@ public final class VESCatalog implements IHasSize
   public VESCatalog ()
   {}
 
+  /**
+   * Normalise a system ID for comparison, so that e.g. <code>./common.xsd</code> and
+   * <code>common.xsd</code> are considered equal. Absolute URLs are not changed.
+   *
+   * @param sSystemID
+   *        The system ID to normalise. May be <code>null</code>.
+   * @return The normalised system ID. May be <code>null</code> if the parameter is
+   *         <code>null</code>.
+   * @since 12.5.0
+   */
+  @Nullable
+  public static String getNormalisedSystemID (@Nullable final String sSystemID)
+  {
+    return sSystemID == null ? null : FilenameHelper.getCleanPath (sSystemID);
+  }
+
   @NonNull
   public EChange addEntry (@NonNull final VESCatalogEntry aEntry)
   {
     ValueEnforcer.notNull (aEntry, "Entry");
 
-    final String sID = aEntry.getType ().getID () + ":" + aEntry.getID ();
+    final String sEntryID = aEntry.getType () == EVESCatalogType.SYSTEM ? getNormalisedSystemID (aEntry.getID ())
+                                                                        : aEntry.getID ();
+    final String sID = aEntry.getType ().getID () + ":" + sEntryID;
     if (m_aEntries.containsKey (sID))
       return EChange.UNCHANGED;
 
@@ -76,14 +95,25 @@ public final class VESCatalog implements IHasSize
     return null;
   }
 
+  /**
+   * Find the catalog entry for the provided system ID. Both the provided system ID and the system
+   * IDs of the entries are normalised via {@link #getNormalisedSystemID(String)} before comparison.
+   *
+   * @param sSystemId
+   *        The system ID to search. May be <code>null</code>.
+   * @return <code>null</code> if no such entry exists
+   */
   @Nullable
   public VESCatalogEntry findEntryBySystemID (@Nullable final String sSystemId)
   {
     if (StringHelper.isNotEmpty (sSystemId))
+    {
+      final String sNormalised = getNormalisedSystemID (sSystemId);
       for (final VESCatalogEntry aEntry : m_aEntries.values ())
         if (aEntry.getType () == EVESCatalogType.SYSTEM)
-          if (sSystemId.equals (aEntry.getID ()))
+          if (sNormalised.equals (getNormalisedSystemID (aEntry.getID ())))
             return aEntry;
+    }
     return null;
   }
 

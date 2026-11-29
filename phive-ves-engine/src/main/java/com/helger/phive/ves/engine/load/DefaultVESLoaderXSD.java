@@ -52,6 +52,7 @@ import com.helger.phive.api.executor.IValidationExecutor;
 import com.helger.phive.ves.engine.load.catalog.EVESCatalogType;
 import com.helger.phive.ves.engine.load.catalog.VESCatalog;
 import com.helger.phive.ves.engine.load.catalog.VESCatalogEntry;
+import com.helger.phive.ves.v10.VesResourceType;
 import com.helger.phive.ves.v10.VesXmlPreconditionType;
 import com.helger.phive.ves.v10.VesXsdCatalogItemPublicType;
 import com.helger.phive.ves.v10.VesXsdCatalogItemSystemType;
@@ -136,6 +137,173 @@ public class DefaultVESLoaderXSD implements IVESLoaderXSD
     MAX_ZIP_ENTRY_COUNT.set (nMaxZipEntryCount);
   }
 
+  /**
+   * Create the resource resolver used to resolve the XML Schemas referenced by the main XML Schema.
+   * Catalog entries have precedence, followed by the entries of the ZIP file (if any) and finally
+   * the default resolution.
+   *
+   * @param aCatalogEntries
+   *        The catalog entries to use. May not be <code>null</code> but maybe empty.
+   * @param aZIPContent
+   *        The ZIP content, if the resource type is a ZIP file. May be <code>null</code>.
+   * @param sResourceType
+   *        The resource type of the main XML Schema. Only used for messages.
+   * @param aErrorList
+   *        The error list to be filled. May not be <code>null</code>.
+   * @param aAsyncLoader
+   *        The loader for the catalog resources. May not be <code>null</code>.
+   * @return The new resource resolver. Never <code>null</code>.
+   */
+  @NonNull
+  private static LSResourceResolver _createResourceResolver (@NonNull final VESCatalog aCatalogEntries,
+                                                             @Nullable final InMemoryZipContent aZIPContent,
+                                                             @NonNull final String sResourceType,
+                                                             @NonNull final ErrorList aErrorList,
+                                                             @NonNull final IVESAsyncLoader aAsyncLoader)
+  {
+    return new SimpleLSResourceResolver ()
+    {
+      @Override
+      protected IReadableResource internalResolveResource (@NonNull @Nonempty final String sType,
+                                                           @Nullable final String sNamespaceURI,
+                                                           @Nullable final String sPublicId,
+                                                           @Nullable final String sSystemId,
+                                                           @Nullable final String sBaseURI) throws Exception
+      {
+        // type is "http://www.w3.org/2001/XMLSchema"
+        final String sRelativeSystemId;
+        if (sSystemId == null)
+          sRelativeSystemId = null;
+        else
+        {
+          // Remove the filename from the base
+          String sBasePath = sBaseURI == null ? "" : FilenameHelper.getPath (URI.create (sBaseURI).getPath ());
+          // Avoid double slash
+          if (!StringHelper.endsWith (sBasePath, '/'))
+            sBasePath += '/';
+          sRelativeSystemId = FilenameHelper.getCleanPath (sBasePath + sSystemId);
+        }
+
+        if (LOGGER.isDebugEnabled ())
+          LOGGER.debug ("  Trying to resolve '" +
+                        sNamespaceURI +
+                        "' and '" +
+                        sPublicId +
+                        "' and '" +
+                        sSystemId +
+                        "' / '" +
+                        sRelativeSystemId +
+                        "' and '" +
+                        sBaseURI +
+                        "'");
+
+        // Catalog has precedence
+        if (aCatalogEntries.isNotEmpty ())
+        {
+          // Check public entries first
+          if (StringHelper.isNotEmpty (sNamespaceURI))
+          {
+            final VESCatalogEntry aEntry = aCatalogEntries.findEntryByUri (sNamespaceURI);
+            if (aEntry != null)
+            {
+              final DVRCoordinate aTargetVESID = aEntry.getRepoStorageKey ().getCoordinate ();
+
+              // Load referenced catalog resource
+              final IRepoStorageReadItem aLoadedCatalogRes = aAsyncLoader.loadResource (aTargetVESID,
+                                                                                        "." + RESOURCE_TYPE_XSD);
+              if (aLoadedCatalogRes != null)
+              {
+                if (LOGGER.isDebugEnabled ())
+                  LOGGER.debug ("  Successfully resolved namespace URI '" +
+                                sNamespaceURI +
+                                "' to Catalog Entry pointing to '" +
+                                aTargetVESID.getAsSingleID () +
+                                "'");
+                return new ReadableResourceInputStream (sRelativeSystemId,
+                                                        aLoadedCatalogRes.getContent ().getInputStream ());
+              }
+              LOGGER.warn ("  Failed to resolve Catalog Entry pointing to '" + aTargetVESID.getAsSingleID () + "'");
+            }
+            else
+            {
+              // Will be resolved otherwise
+              if (LOGGER.isDebugEnabled ())
+                LOGGER.debug ("  Found no Catalog Entry for namespace URI '" + sNamespaceURI + "'");
+            }
+          }
+
+          if (StringHelper.isNotEmpty (sPublicId))
+          {
+            // TODO implement catalog support
+            final String sMsg = "XSD resource type '" +
+                                sResourceType +
+                                "' does not yet support catalog entries for PUBLIC ID ('" +
+                                sPublicId +
+                                "')";
+            LOGGER.warn (sMsg);
+            aErrorList.add (SingleError.builderWarn ().errorText (sMsg).build ());
+          }
+
+          if (StringHelper.isNotEmpty (sSystemId))
+          {
+            final VESCatalogEntry aEntry = aCatalogEntries.findEntryBySystemID (sSystemId);
+            if (aEntry != null)
+            {
+              final DVRCoordinate aTargetVESID = aEntry.getRepoStorageKey ().getCoordinate ();
+
+              // Load referenced catalog resource
+              final IRepoStorageReadItem aLoadedCatalogRes = aAsyncLoader.loadResource (aTargetVESID,
+                                                                                        "." + RESOURCE_TYPE_XSD);
+              if (aLoadedCatalogRes != null)
+              {
+                LOGGER.info ("  Successfully resolved System ID '" +
+                             sSystemId +
+                             "' to Catalog Entry pointing to '" +
+                             aTargetVESID.getAsSingleID () +
+                             "'");
+                return new ReadableResourceInputStream (sRelativeSystemId,
+                                                        aLoadedCatalogRes.getContent ().getInputStream ());
+              }
+              LOGGER.warn ("  Failed to resolve Catalog Entry pointing to '" + aTargetVESID.getAsSingleID () + "'");
+            }
+            else
+            {
+              // Will be resolved otherwise
+              if (LOGGER.isDebugEnabled ())
+                LOGGER.debug ("  Found no Catalog Entry for System ID '" + sSystemId + "'");
+            }
+          }
+        }
+
+        if (aZIPContent != null && StringHelper.isNotEmpty (sRelativeSystemId))
+        {
+          // Matches in ZIP are the default
+          final InputStream aZIPResolved = aZIPContent.getEntryInputStream (sRelativeSystemId);
+          if (aZIPResolved != null)
+          {
+            if (LOGGER.isDebugEnabled ())
+              LOGGER.debug ("  Successfully resolved '" + sRelativeSystemId + "' to ZIP file content");
+            return new ReadableResourceInputStream (sRelativeSystemId, aZIPResolved);
+          }
+          LOGGER.warn ("  Failed to resolve System ID '" + sRelativeSystemId + "' in ZIP content");
+        }
+
+        LOGGER.warn ("  Failed to resolve '" +
+                     sNamespaceURI +
+                     "' and '" +
+                     sPublicId +
+                     "' and '" +
+                     sSystemId +
+                     "' / '" +
+                     sRelativeSystemId +
+                     "' and '" +
+                     sBaseURI +
+                     "'");
+        return super.internalResolveResource (sType, sNamespaceURI, sPublicId, sSystemId, sBaseURI);
+      }
+    };
+  }
+
   @NonNull
   public IValidationExecutor <IValidationSourceXML> loadXSD (@NonNull final IRepoStorageBase aRepo,
                                                              @NonNull final VesXsdType aXSD,
@@ -168,19 +336,40 @@ public class DefaultVESLoaderXSD implements IVESLoaderXSD
       for (final Object aItem : aXSD.getCatalog ().getPublicOrSystem ())
       {
         final VESCatalogEntry aEntry;
+        final VesResourceType aCatalogResource;
         if (aItem instanceof final VesXsdCatalogItemPublicType aPublic)
         {
+          aCatalogResource = aPublic.getResource ();
           aEntry = new VESCatalogEntry (EVESCatalogType.PUBLIC,
                                         aPublic.getUri (),
-                                        VESLoader.createRepoStorageKey (aPublic.getResource ()));
+                                        VESLoader.createRepoStorageKey (aCatalogResource));
         }
         else
         {
           final VesXsdCatalogItemSystemType aSystem = (VesXsdCatalogItemSystemType) aItem;
+          aCatalogResource = aSystem.getResource ();
           aEntry = new VESCatalogEntry (EVESCatalogType.SYSTEM,
                                         aSystem.getId (),
-                                        VESLoader.createRepoStorageKey (aSystem.getResource ()));
+                                        VESLoader.createRepoStorageKey (aCatalogResource));
         }
+
+        // Catalog entries are always loaded as XML Schemas
+        final String sCatalogResourceType = aCatalogResource.getType ();
+        if (!RESOURCE_TYPE_XSD.equals (sCatalogResourceType))
+        {
+          aErrorList.add (SingleError.builderError ()
+                                     .errorFieldName (aEntry.getID ())
+                                     .errorText ("The catalog item '" +
+                                                 aEntry.getID () +
+                                                 "' must reference a resource of type '" +
+                                                 RESOURCE_TYPE_XSD +
+                                                 "' but references type '" +
+                                                 sCatalogResourceType +
+                                                 "'")
+                                     .build ());
+          return null;
+        }
+
         if (aCatalogEntries.addEntry (aEntry).isUnchanged ())
         {
           aErrorList.add (SingleError.builderError ()
@@ -229,18 +418,38 @@ public class DefaultVESLoaderXSD implements IVESLoaderXSD
                                      .build ());
         }
 
-        if (aCatalogEntries.isNotEmpty ())
+        if (aCatalogEntries.isEmpty ())
         {
-          // TODO implement catalog support
-          final String sMsg = "XSD resource type '" + sResourceType + "' is missing support for catalog entries";
-          LOGGER.warn (sMsg);
-          aErrorList.add (SingleError.builderWarn ().errorText (sMsg).build ());
+          // Load "as is"
+          aExecutorXSD = ValidationExecutorXSDBuilder.create (aRepoRes)
+                                                     .prerequisiteXPath (sPrerequisiteXPath)
+                                                     .namespaceContext (aNSCtx)
+                                                     .build ();
         }
-        // Load "as is"
-        aExecutorXSD = ValidationExecutorXSDBuilder.create (aRepoRes)
-                                                   .prerequisiteXPath (sPrerequisiteXPath)
-                                                   .namespaceContext (aNSCtx)
-                                                   .build ();
+        else
+        {
+          // Resolve the referenced XML Schemas via the catalog
+          final LSResourceResolver aResResolver = _createResourceResolver (aCatalogEntries,
+                                                                           null,
+                                                                           sResourceType,
+                                                                           aErrorList,
+                                                                           aAsyncLoader);
+          final Schema aSchema = new XMLSchemaCache (aResResolver).getSchema (aRepoRes);
+          if (aSchema == null)
+          {
+            aErrorList.add (SingleError.builderError ()
+                                       .errorFieldName (aXSDKey.getPath ())
+                                       .errorText ("Failed to resolve XML Schema using the catalog")
+                                       .build ());
+            return null;
+          }
+
+          aExecutorXSD = new ValidationExecutorXSDBuilder ().artefactResource (aRepoRes)
+                                                            .schemaProvider ( () -> aSchema)
+                                                            .prerequisiteXPath (sPrerequisiteXPath)
+                                                            .namespaceContext (aNSCtx)
+                                                            .build ();
+        }
         break;
       }
       case RESOURCE_TYPE_ZIP:
@@ -296,151 +505,13 @@ public class DefaultVESLoaderXSD implements IVESLoaderXSD
                      BigHelper.getDividedBigDecimal (nUnzippedLen * 100, nSourceLen, 2, RoundingMode.HALF_UP) +
                      "%)");
 
-        // Use a specific Resource Resolver to load entries from within the ZIP
+        // Use a specific Resource Resolver to load entries from the catalog or from within the ZIP
         // file
-        final LSResourceResolver aResResolver = new SimpleLSResourceResolver ()
-        {
-          @Override
-          protected IReadableResource internalResolveResource (@NonNull @Nonempty final String sType,
-                                                               @Nullable final String sNamespaceURI,
-                                                               @Nullable final String sPublicId,
-                                                               @Nullable final String sSystemId,
-                                                               @Nullable final String sBaseURI) throws Exception
-          {
-            // type is "http://www.w3.org/2001/XMLSchema"
-            // Remove the filename from main
-            final URI aBaseURI = URI.create (sBaseURI);
-
-            final String sRelativeSystemId;
-            if (sSystemId == null)
-              sRelativeSystemId = null;
-            else
-            {
-              String sBasePath = FilenameHelper.getPath (aBaseURI.getPath ());
-              // Avoid double slash
-              if (!StringHelper.endsWith (sBasePath, '/'))
-                sBasePath += '/';
-              sRelativeSystemId = FilenameHelper.getCleanPath (sBasePath + sSystemId);
-            }
-
-            if (LOGGER.isDebugEnabled ())
-              LOGGER.debug ("  Trying to resolve '" +
-                            sNamespaceURI +
-                            "' and '" +
-                            sPublicId +
-                            "' and '" +
-                            sSystemId +
-                            "' / '" +
-                            sRelativeSystemId +
-                            "' and '" +
-                            sBaseURI +
-                            "'");
-
-            // Catalog has precedence
-            if (aCatalogEntries.isNotEmpty ())
-            {
-              // Check public entries first
-              if (StringHelper.isNotEmpty (sNamespaceURI))
-              {
-                final VESCatalogEntry aEntry = aCatalogEntries.findEntryByUri (sNamespaceURI);
-                if (aEntry != null)
-                {
-                  final DVRCoordinate aTargetVESID = aEntry.getRepoStorageKey ().getCoordinate ();
-
-                  // Load referenced catalog resource
-                  final IRepoStorageReadItem aLoadedCatalogRes = aAsyncLoader.loadResource (aTargetVESID,
-                                                                                            "." + RESOURCE_TYPE_XSD);
-                  if (aLoadedCatalogRes != null)
-                  {
-                    if (LOGGER.isDebugEnabled ())
-                      LOGGER.debug ("  Successfully resolved namespace URI '" +
-                                    sNamespaceURI +
-                                    "' to Catalog Entry pointing to '" +
-                                    aTargetVESID.getAsSingleID () +
-                                    "'");
-                    return new ReadableResourceInputStream (sRelativeSystemId,
-                                                            aLoadedCatalogRes.getContent ().getInputStream ());
-                  }
-                  LOGGER.warn ("  Failed to resolve Catalog Entry pointing to '" + aTargetVESID.getAsSingleID () + "'");
-                }
-                else
-                {
-                  // Will be resolved otherwise
-                  if (LOGGER.isDebugEnabled ())
-                    LOGGER.debug ("  Found no Catalog Entry for namespace URI '" + sNamespaceURI + "'");
-                }
-              }
-
-              if (StringHelper.isNotEmpty (sPublicId))
-              {
-                // TODO implement catalog support
-                final String sMsg = "XSD resource type '" +
-                                    sResourceType +
-                                    "' does not yet support catalog entries for PUBLIC ID ('" +
-                                    sPublicId +
-                                    "')";
-                LOGGER.warn (sMsg);
-                aErrorList.add (SingleError.builderWarn ().errorText (sMsg).build ());
-              }
-
-              if (StringHelper.isNotEmpty (sSystemId))
-              {
-                final VESCatalogEntry aEntry = aCatalogEntries.findEntryBySystemID (sSystemId);
-                if (aEntry != null)
-                {
-                  final DVRCoordinate aTargetVESID = aEntry.getRepoStorageKey ().getCoordinate ();
-
-                  // Load referenced catalog resource
-                  final IRepoStorageReadItem aLoadedCatalogRes = aAsyncLoader.loadResource (aTargetVESID,
-                                                                                            "." + RESOURCE_TYPE_XSD);
-                  if (aLoadedCatalogRes != null)
-                  {
-                    LOGGER.info ("  Successfully resolved System ID '" +
-                                 sSystemId +
-                                 "' to Catalog Entry pointing to '" +
-                                 aTargetVESID.getAsSingleID () +
-                                 "'");
-                    return new ReadableResourceInputStream (sRelativeSystemId,
-                                                            aLoadedCatalogRes.getContent ().getInputStream ());
-                  }
-                  LOGGER.warn ("  Failed to resolve Catalog Entry pointing to '" + aTargetVESID.getAsSingleID () + "'");
-                }
-                else
-                {
-                  // Will be resolved otherwise
-                  if (LOGGER.isDebugEnabled ())
-                    LOGGER.debug ("  Found no Catalog Entry for System ID '" + sSystemId + "'");
-                }
-              }
-            }
-
-            if (StringHelper.isNotEmpty (sRelativeSystemId))
-            {
-              // Matches in ZIP are the default
-              final InputStream aZIPResolved = aZIPContent.getEntryInputStream (sRelativeSystemId);
-              if (aZIPResolved != null)
-              {
-                if (LOGGER.isDebugEnabled ())
-                  LOGGER.debug ("  Successfully resolved '" + sRelativeSystemId + "' to ZIP file content");
-                return new ReadableResourceInputStream (sRelativeSystemId, aZIPResolved);
-              }
-              LOGGER.warn ("  Failed to resolve System ID '" + sRelativeSystemId + "' in ZIP content");
-            }
-
-            LOGGER.warn ("  Failed to resolve '" +
-                         sNamespaceURI +
-                         "' and '" +
-                         sPublicId +
-                         "' and '" +
-                         sSystemId +
-                         "' / '" +
-                         sRelativeSystemId +
-                         "' and '" +
-                         sBaseURI +
-                         "'");
-            return super.internalResolveResource (sType, sNamespaceURI, sPublicId, sSystemId, sBaseURI);
-          }
-        };
+        final LSResourceResolver aResResolver = _createResourceResolver (aCatalogEntries,
+                                                                         aZIPContent,
+                                                                         sResourceType,
+                                                                         aErrorList,
+                                                                         aAsyncLoader);
 
         // Now create the parsed XML Schema using a ResourceResolver and an
         // InputStream based on the Main file of the ZIP
