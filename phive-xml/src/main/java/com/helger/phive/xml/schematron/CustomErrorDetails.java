@@ -36,15 +36,40 @@ public final class CustomErrorDetails
   private final IErrorLevel m_aErrorLevel;
   private final String m_sErrorTextPrefix;
   private final String m_sErrorTextSuffix;
+  private final String m_sDescription;
 
+  @Deprecated (forRemoval = true, since = "12.5.0")
   public CustomErrorDetails (@NonNull final IErrorLevel aErrorLevel,
                              @Nullable final String sErrorTextPrefix,
                              @Nullable final String sErrorTextSuffix)
+  {
+    this (aErrorLevel, sErrorTextPrefix, sErrorTextSuffix, null);
+  }
+
+  /**
+   * Constructor
+   *
+   * @param aErrorLevel
+   *        The error level to use. May not be <code>null</code>.
+   * @param sErrorTextPrefix
+   *        The optional prefix to be added to the error text. May be <code>null</code>.
+   * @param sErrorTextSuffix
+   *        The optional suffix to be added to the error text. May be <code>null</code>.
+   * @param sDescription
+   *        The optional reason for the customisation. It is informational only and does not change
+   *        the error. May be <code>null</code>.
+   * @since 12.5.0
+   */
+  public CustomErrorDetails (@NonNull final IErrorLevel aErrorLevel,
+                             @Nullable final String sErrorTextPrefix,
+                             @Nullable final String sErrorTextSuffix,
+                             @Nullable final String sDescription)
   {
     ValueEnforcer.notNull (aErrorLevel, "ErrorLevel");
     m_aErrorLevel = aErrorLevel;
     m_sErrorTextPrefix = sErrorTextPrefix;
     m_sErrorTextSuffix = sErrorTextSuffix;
+    m_sDescription = sDescription;
   }
 
   @NonNull
@@ -80,6 +105,25 @@ public final class CustomErrorDetails
     return hasErrorTextPrefix () || hasErrorTextSuffix ();
   }
 
+  /**
+   * @return <code>true</code> if a description is present, <code>false</code> if not.
+   * @since 12.5.0
+   */
+  public boolean hasDescription ()
+  {
+    return StringHelper.isNotEmpty (m_sDescription);
+  }
+
+  /**
+   * @return The optional reason for the customisation. May be <code>null</code>.
+   * @since 12.5.0
+   */
+  @Nullable
+  public String getDescription ()
+  {
+    return m_sDescription;
+  }
+
   @NonNull
   public String getWithErrorTextPrefixAndSuffixApplied (@NonNull final String s)
   {
@@ -99,12 +143,13 @@ public final class CustomErrorDetails
     return new ToStringGenerator (null).append ("ErrorLevel", m_aErrorLevel)
                                        .appendIfNotNull ("ErrorTextPrefix", m_sErrorTextPrefix)
                                        .appendIfNotNull ("ErrorTextSuffix", m_sErrorTextSuffix)
+                                       .appendIfNotNull ("Description", m_sDescription)
                                        .getToString ();
   }
 
   @NonNull
   public static CustomErrorDetails of (@NonNull final IErrorLevel aErrorLevel)
   {
-    return new CustomErrorDetails (aErrorLevel, null, null);
+    return new CustomErrorDetails (aErrorLevel, null, null, null);
   }
 }

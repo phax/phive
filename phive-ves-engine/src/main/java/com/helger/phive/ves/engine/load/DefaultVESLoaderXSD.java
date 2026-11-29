@@ -48,8 +48,6 @@ import com.helger.io.file.FilenameHelper;
 import com.helger.io.misc.SizeHelper;
 import com.helger.io.resource.IReadableResource;
 import com.helger.io.resource.inmemory.ReadableResourceInputStream;
-import com.helger.phive.api.EValidationType;
-import com.helger.phive.api.artefact.ValidationArtefact;
 import com.helger.phive.api.executor.IValidationExecutor;
 import com.helger.phive.ves.engine.load.catalog.EVESCatalogType;
 import com.helger.phive.ves.engine.load.catalog.VESCatalog;
@@ -60,8 +58,10 @@ import com.helger.phive.ves.v10.VesXsdCatalogItemSystemType;
 import com.helger.phive.ves.v10.VesXsdType;
 import com.helger.phive.xml.source.IValidationSourceXML;
 import com.helger.phive.xml.xsd.ValidationExecutorXSD;
+import com.helger.phive.xml.xsd.ValidationExecutorXSDBuilder;
 import com.helger.phive.xml.zip.InMemoryZipContent;
 import com.helger.xml.ls.SimpleLSResourceResolver;
+import com.helger.xml.namespace.MapBasedNamespaceContext;
 import com.helger.xml.schema.XMLSchemaCache;
 
 /**
@@ -196,6 +196,18 @@ public class DefaultVESLoaderXSD implements IVESLoaderXSD
 
     // Check for precondition
     final VesXmlPreconditionType aPrecondition = aXSD.getPrecondition ();
+    final MapBasedNamespaceContext aNSCtx = new MapBasedNamespaceContext ();
+    String sPrerequisiteXPath = null;
+    if (aPrecondition != null)
+    {
+      VESLoader.internalWrapNamespaceList (aXSD.getNamespaces (), aNSCtx);
+      // Compile once, to detect errors when loading
+      if (VESLoader.internalCreatePreconditionXPath (aPrecondition,
+                                                     VESLoader.internalCreateXPath (aNSCtx),
+                                                     aErrorList) == null)
+        return null;
+      sPrerequisiteXPath = VESLoader.internalGetPreconditionXPath (aPrecondition, aErrorList);
+    }
 
     // Readable resource from repository content
     final IReadableResource aRepoRes = new RepoStorageReadableResource (aXSDKey, aXSDItem.getContent ());
@@ -224,16 +236,11 @@ public class DefaultVESLoaderXSD implements IVESLoaderXSD
           LOGGER.warn (sMsg);
           aErrorList.add (SingleError.builderWarn ().errorText (sMsg).build ());
         }
-        if (aPrecondition != null)
-        {
-          // TODO implement precondition support
-          final String sMsg = "XSD resource type '" + sResourceType + "' is missing support for XSD preconditions";
-          LOGGER.warn (sMsg);
-          aErrorList.add (SingleError.builderWarn ().errorText (sMsg).build ());
-        }
-
         // Load "as is"
-        aExecutorXSD = ValidationExecutorXSD.create (aRepoRes);
+        aExecutorXSD = ValidationExecutorXSDBuilder.create (aRepoRes)
+                                                   .prerequisiteXPath (sPrerequisiteXPath)
+                                                   .namespaceContext (aNSCtx)
+                                                   .build ();
         break;
       }
       case RESOURCE_TYPE_ZIP:
@@ -276,14 +283,6 @@ public class DefaultVESLoaderXSD implements IVESLoaderXSD
                                                  "'")
                                      .build ());
           return null;
-        }
-
-        if (aPrecondition != null)
-        {
-          // TODO implement precondition support
-          final String sMsg = "XSD resource type '" + sResourceType + "' is missing support for XSD preconditions";
-          LOGGER.warn (sMsg);
-          aErrorList.add (SingleError.builderWarn ().errorText (sMsg).build ());
         }
 
         final SizeHelper aSH = SizeHelper.getSizeHelperOfLocale (Locale.ROOT);
@@ -451,8 +450,11 @@ public class DefaultVESLoaderXSD implements IVESLoaderXSD
         if (aSchema == null)
           throw new IllegalStateException ("Failed to resolve XML Schema from ZIP");
 
-        aExecutorXSD = new ValidationExecutorXSD (new ValidationArtefact (EValidationType.XSD, aRepoRes),
-                                                  () -> aSchema);
+        aExecutorXSD = new ValidationExecutorXSDBuilder ().artefactResource (aRepoRes)
+                                                          .schemaProvider ( () -> aSchema)
+                                                          .prerequisiteXPath (sPrerequisiteXPath)
+                                                          .namespaceContext (aNSCtx)
+                                                          .build ();
         break;
       }
       default:

@@ -70,6 +70,12 @@ public class DefaultVESLoaderSchematron implements IVESLoaderSchematron
 
   private static final Logger LOGGER = LoggerFactory.getLogger (DefaultVESLoaderSchematron.class);
 
+  /** The Schematron engines supported for the resource type {@link #RESOURCE_TYPE_SCH} */
+  private static final ICommonsList <ESchematronEngine> SUPPORTED_SCH_ENGINES = new CommonsArrayList <> (ESchematronEngine.PURE_XPATH,
+                                                                                                        ESchematronEngine.ISO_SCHEMATRON,
+                                                                                                        ESchematronEngine.SCHXSLT1,
+                                                                                                        ESchematronEngine.SCHXSLT2);
+
   /**
    * Wrap the provided Schematron executor so that it is only applied on the parts of the document
    * selected by the VES "partial" element. An optional precondition is evaluated on the complete
@@ -162,9 +168,9 @@ public class DefaultVESLoaderSchematron implements IVESLoaderSchematron
             aErrorList.add (SingleError.builderError ()
                                        .errorText ("Schematron engine '" +
                                                    sEngine +
-                                                   "' is unknown. Valid IDs are: " +
+                                                   "' is unknown. Supported IDs are: " +
                                                    StringImplode.imploder ()
-                                                                .source (ESchematronEngine.values (),
+                                                                .source (SUPPORTED_SCH_ENGINES,
                                                                          x -> "'" + x.getID () + "'")
                                                                 .separator (", ")
                                                                 .build ())
@@ -182,8 +188,28 @@ public class DefaultVESLoaderSchematron implements IVESLoaderSchematron
                                                                       .build ();
             case SCHXSLT1 -> ValidationExecutorSchematronBuilder.schXslt1 (aRepoRes).namespaceContext (aNSCtx).build ();
             case SCHXSLT2 -> ValidationExecutorSchematronBuilder.schXslt2 (aRepoRes).namespaceContext (aNSCtx).build ();
-            default -> throw new IllegalStateException ("Unsupported Schematron engine " + eEngine);
+            default -> null;
           };
+          if (aExecutorSCH == null)
+          {
+            // Known to ph-schematron but not supported here (e.g. "pure-xslt" or "xslt")
+            aErrorList.add (SingleError.builderError ()
+                                       .errorText ("Schematron engine '" +
+                                                   sEngine +
+                                                   "' is not supported for Schematron resource type '" +
+                                                   sResourceType +
+                                                   "'. Supported IDs are: " +
+                                                   StringImplode.imploder ()
+                                                                .source (SUPPORTED_SCH_ENGINES,
+                                                                         x -> "'" + x.getID () + "'")
+                                                                .separator (", ")
+                                                                .build () +
+                                                   ". Use the resource type '" +
+                                                   RESOURCE_TYPE_XSLT +
+                                                   "' for prebuilt XSLT files.")
+                                       .build ());
+            continue;
+          }
           break;
         }
         case RESOURCE_TYPE_XSLT:
@@ -238,7 +264,8 @@ public class DefaultVESLoaderSchematron implements IVESLoaderSchematron
               aCustomErrorDetails.put (sKey,
                                        new CustomErrorDetails (eErrorLevel,
                                                                aCustomError.getErrorTextPrefix (),
-                                                               aCustomError.getErrorTextSuffix ()));
+                                                               aCustomError.getErrorTextSuffix (),
+                                                               aCustomError.getDescription ()));
           }
       }
 

@@ -20,6 +20,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import java.nio.charset.StandardCharsets;
@@ -38,6 +39,7 @@ import com.helger.base.io.stream.StreamHelper;
 import com.helger.base.state.ESuccess;
 import com.helger.collection.commons.ICommonsList;
 import com.helger.datetime.helper.PDTFactory;
+import com.helger.diagnostics.error.level.EErrorLevel;
 import com.helger.diagnostics.error.list.ErrorList;
 import com.helger.diver.api.coord.DVRCoordinate;
 import com.helger.diver.api.version.DVRVersionException;
@@ -59,6 +61,7 @@ import com.helger.phive.ves.engine.load.VESLoader.VESLoaderStatus;
 import com.helger.phive.ves.model.v1.VES1Marshaller;
 import com.helger.phive.ves.v10.VesType;
 import com.helger.phive.xml.partial.ValidationExecutorPartial;
+import com.helger.phive.xml.schematron.CustomErrorDetails;
 import com.helger.phive.xml.schematron.ValidationExecutorSchematron;
 import com.helger.phive.xml.source.IValidationSourceXML;
 import com.helger.phive.xml.source.ValidationSourceXML;
@@ -164,6 +167,17 @@ public final class VESLoaderTest
       _addResource (aInMemoryRepo,
                     DVRCoordinate.create ("com.helger.phive.test", "test_sch_partial_invalid", "1.0"),
                     new ClassPathResource ("ves/test1/sch-partial-invalid.ves"));
+      // Upload XSD VES with preconditions
+      _addVES (aInMemoryRepo, new ClassPathResource ("ves/test1/xsd-precondition-true.ves"));
+      _addVES (aInMemoryRepo, new ClassPathResource ("ves/test1/xsd-precondition-false.ves"));
+      // Upload XSD VES with invalid precondition - not via _addVES as it does not load
+      _addResource (aInMemoryRepo,
+                    DVRCoordinate.create ("com.helger.phive.test", "xsd-precondition-invalid", "1.0"),
+                    new ClassPathResource ("ves/test1/xsd-precondition-invalid.ves"));
+      // Upload SCH VES with unsupported engine - not via _addVES as it does not load
+      _addResource (aInMemoryRepo,
+                    DVRCoordinate.create ("com.helger.phive.test", "sch-engine-unsupported", "1.0"),
+                    new ClassPathResource ("ves/test1/sch-engine-unsupported.ves"));
     }
 
     // test2
@@ -545,6 +559,115 @@ public final class VESLoaderTest
     if (aLoaded != null)
       aLoaded.createVES ();
     assertTrue (aErrorList.toString (), aErrorList.containsAtLeastOneError ());
+  }
+
+  @NonNull
+  private static ValidationResultList _validateMini (@NonNull final String sArtifactID)
+  {
+    final DVRCoordinate aVESID = DVRCoordinate.parseOrNull ("com.helger.phive.test:" + sArtifactID + ":1.0");
+    final IValidationSourceXML aValidationSource = ValidationSourceXML.create (new ClassPathResource ("ves/test1/mini-valid.xml"));
+    final ErrorList aErrorList = new ErrorList ();
+    final ValidationResultList aValidationResultList = VESLoader.loadVESAndApplyValidation (s_aRepoStorage,
+                                                                                            aVESID,
+                                                                                            aValidationSource,
+                                                                                            aErrorList)
+                                                                .getValidationResultList ();
+    assertEquals (aErrorList.toString (), 0, aErrorList.size ());
+    assertNotNull (aValidationResultList);
+    return aValidationResultList;
+  }
+
+  @Test
+  public void testXsdPreconditionFulfilled ()
+  {
+    final ValidationResultList aResults = _validateMini ("xsd-precondition-true");
+    assertEquals (1, aResults.size ());
+    assertFalse (aResults.get (0).getValidity ().isSkipped ());
+    assertTrue (aResults.get (0).getErrorList ().toString (), aResults.get (0).getErrorList ().containsNoError ());
+  }
+
+  @Test
+  public void testXsdPreconditionNotFulfilled ()
+  {
+    final ValidationResultList aResults = _validateMini ("xsd-precondition-false");
+    assertEquals (1, aResults.size ());
+    assertTrue (aResults.get (0).getValidity ().isSkipped ());
+  }
+
+  @Test
+  public void testXsdPreconditionInvalid ()
+  {
+    // The prefix "b" is not mapped
+    final ErrorList aErrorList = new ErrorList ();
+    final LoadedVES aLoaded = new VESLoader (s_aRepoStorage).loadVESFromRepo (DVRCoordinate.parseOrNull ("com.helger.phive.test:xsd-precondition-invalid:1.0"),
+                                                                              aErrorList);
+    assertNull (aLoaded);
+    assertTrue (aErrorList.toString (), aErrorList.containsAtLeastOneError ());
+    assertTrue (aErrorList.toString (), aErrorList.toString ().contains ("The precondition is invalid"));
+  }
+
+  @Test
+  public void testLicenses ()
+  {
+    final ErrorList aErrorList = new ErrorList ();
+    LoadedVES aLoaded = new VESLoader (s_aRepoStorage).loadVESFromRepo (DVRCoordinate.parseOrNull ("com.helger.phive.test:xsd-precondition-true:1.0"),
+                                                                        aErrorList);
+    assertNotNull (aLoaded);
+    assertTrue (aLoaded.getHeader ().hasLicense ());
+    final ICommonsList <LoadedVES.License> aLicenses = aLoaded.getHeader ().getAllLicenses ();
+    assertEquals (2, aLicenses.size ());
+    assertEquals (new LoadedVES.License ("Apache License, Version 2.0", "Apache-2.0"), aLicenses.get (0));
+    assertEquals (new LoadedVES.License ("Custom licence", null), aLicenses.get (1));
+
+    // No licence
+    aLoaded = new VESLoader (s_aRepoStorage).loadVESFromRepo (DVRCoordinate.parseOrNull ("com.helger.phive.test:xsd-precondition-false:1.0"),
+                                                              aErrorList);
+    assertNotNull (aLoaded);
+    assertFalse (aLoaded.getHeader ().hasLicense ());
+    assertTrue (aLoaded.getHeader ().getAllLicenses ().isEmpty ());
+    assertEquals (aErrorList.toString (), 0, aErrorList.size ());
+  }
+
+  @Test
+  public void testSchEngineUnsupported ()
+  {
+    // "pure-xslt" is known to ph-schematron but not supported by the loader
+    final ErrorList aErrorList = new ErrorList ();
+    final LoadedVES aLoaded = new VESLoader (s_aRepoStorage).loadVESFromRepo (DVRCoordinate.parseOrNull ("com.helger.phive.test:sch-engine-unsupported:1.0"),
+                                                                              aErrorList);
+    assertNull (aLoaded);
+    assertTrue (aErrorList.toString (), aErrorList.toString ().contains ("Schematron engine 'pure-xslt' is not supported"));
+  }
+
+  @Test
+  public void testCustomErrorDescription ()
+  {
+    final ErrorList aErrorList = new ErrorList ();
+    final VesType aVES = new VES1Marshaller ().setCollectErrors (aErrorList)
+                                              .read (new ClassPathResource ("ves/test1/sch-partial-requires-custom.ves"));
+    assertNotNull (aVES);
+
+    // Lazy loading - the requirement itself is not loaded
+    final LoadedVES aLoaded = new VESLoader (s_aRepoStorage).setUseEagerRequirementLoading (false)
+                                                            .convertToLoadedVES (ValidationExecutorSetStatus.createValidNow (),
+                                                                                 aVES,
+                                                                                 new VESLoaderStatus (),
+                                                                                 aErrorList);
+    assertNotNull (aLoaded);
+    assertEquals (aErrorList.toString (), 0, aErrorList.size ());
+    assertEquals (1, aLoaded.getAllPartialRequires ().size ());
+
+    final CustomErrorDetails aDetails = aLoaded.getAllPartialRequires ()
+                                               .getFirstOrNull ()
+                                               .getRequiredVES ()
+                                               .getOutput ()
+                                               .getAllCustomErrorDetails ()
+                                               .get ("ID-1");
+    assertNotNull (aDetails);
+    assertSame (EErrorLevel.WARN, aDetails.getErrorLevel ());
+    assertEquals ("pre", aDetails.getErrorTextPrefix ());
+    assertTrue (aDetails.hasDescription ());
+    assertEquals ("Downgraded because of a known issue", aDetails.getDescription ());
   }
 
   @NonNull

@@ -28,6 +28,8 @@
 This XML Schema is used to describe "Validation Execution Sets" as used by the phive validation library.
 
 Version history:
+  * 2026-11-29 - v1.0.0-RC8
+    * Added the optional "namespaces" element to the "VesXsdType" type, to be used by the XPath expression of the "precondition"
   * 2026-11-13 - v1.0.0-RC7
     * Added the optional "partial" element to the "VesSchematronType" type, to apply a Schematron on parts of a document only
     * Added the optional "partialRequires" elements to the "VesType" type, to apply other VES on parts of a document only
@@ -378,7 +380,17 @@ Version history:
       <xs:element name="precondition" type="VesXmlPreconditionType" minOccurs="0">
         <xs:annotation>
           <xs:documentation>
-            Optional precondition that MUST be fulfilled to execute this validation artefact on an XML instance
+            Optional precondition that MUST be fulfilled to execute this validation artefact on an XML instance.
+            If the precondition is not fulfilled, the XML Schema validation is skipped.
+            The namespace prefixes used in the XPath expression are defined by the "namespaces" element.
+          </xs:documentation>
+        </xs:annotation>
+      </xs:element>
+      <xs:element name="namespaces" type="VesNamespaceListType" minOccurs="0">
+        <xs:annotation>
+          <xs:documentation>
+            The namespaces and prefixes used in the XPath expression of the "precondition".
+            Since v1.0.0-RC8.
           </xs:documentation>
         </xs:annotation>
       </xs:element>

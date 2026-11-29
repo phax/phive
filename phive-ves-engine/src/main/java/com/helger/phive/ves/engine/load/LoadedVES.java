@@ -65,6 +65,23 @@ import com.helger.xml.namespace.MapBasedNamespaceContext;
 @NotThreadSafe
 public final class LoadedVES
 {
+  /**
+   * A single license under which a VES is published.
+   *
+   * @param text
+   *        The license text, name or URL as contained in the VES. May not be <code>null</code>.
+   * @param spdxID
+   *        The optional SPDX ID of the license. May be <code>null</code>.
+   * @since 12.5.0
+   */
+  public static record License (@NonNull String text, @Nullable String spdxID)
+  {
+    public License
+    {
+      ValueEnforcer.notNull (text, "Text");
+    }
+  }
+
   @Immutable
   public static final class Header
   {
@@ -72,19 +89,23 @@ public final class LoadedVES
     private final String m_sName;
     private final XMLOffsetDate m_aReleased;
     private final EVESSyntax m_eVESSyntax;
+    private final ICommonsList <License> m_aLicenses;
 
     Header (@NonNull final DVRCoordinate aVESID,
             @NonNull @Nonempty final String sName,
             @Nullable final XMLOffsetDate aReleased,
-            @NonNull final EVESSyntax eVESSyntax)
+            @NonNull final EVESSyntax eVESSyntax,
+            @NonNull final Collection <License> aLicenses)
     {
       ValueEnforcer.notNull (aVESID, "VESID");
       ValueEnforcer.notEmpty (sName, "Name");
       ValueEnforcer.notNull (eVESSyntax, "VESSyntax");
+      ValueEnforcer.notNullNoNullValue (aLicenses, "Licenses");
       m_aVESID = aVESID;
       m_sName = sName;
       m_aReleased = aReleased;
       m_eVESSyntax = eVESSyntax;
+      m_aLicenses = new CommonsArrayList <> (aLicenses);
     }
 
     @NonNull
@@ -110,6 +131,27 @@ public final class LoadedVES
     public EVESSyntax getVESSyntax ()
     {
       return m_eVESSyntax;
+    }
+
+    /**
+     * @return <code>true</code> if at least one license is present, <code>false</code> if not.
+     * @since 12.5.0
+     */
+    public boolean hasLicense ()
+    {
+      return m_aLicenses.isNotEmpty ();
+    }
+
+    /**
+     * @return All licenses under which the VES is published. If more than one license is present,
+     *         the user has to choose one of them. Never <code>null</code> but maybe empty.
+     * @since 12.5.0
+     */
+    @NonNull
+    @ReturnsMutableCopy
+    public ICommonsList <License> getAllLicenses ()
+    {
+      return m_aLicenses.getClone ();
     }
   }
 
@@ -325,7 +367,7 @@ public final class LoadedVES
     ValueEnforcer.notNull (aVES, "VES");
     ValueEnforcer.notNull (aRequiredVES, "RequiredVES");
 
-    final Header aHeader = new Header (aVES.getID (), aVES.getDisplayName (), null, _getVESSyntax (aVES));
+    final Header aHeader = new Header (aVES.getID (), aVES.getDisplayName (), null, _getVESSyntax (aVES), new CommonsArrayList <> ());
     final LoadedVES ret = new LoadedVES (aHeader, aVES.getStatus ());
     ret.m_bFromExecutorSet = true;
 

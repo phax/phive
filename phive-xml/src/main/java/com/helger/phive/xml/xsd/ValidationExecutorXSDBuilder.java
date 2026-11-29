@@ -33,6 +33,7 @@ import com.helger.io.resource.IReadableResource;
 import com.helger.phive.api.EValidationType;
 import com.helger.phive.api.IValidationType;
 import com.helger.phive.api.artefact.ValidationArtefact;
+import com.helger.xml.namespace.IIterableNamespaceContext;
 import com.helger.xml.schema.XMLSchemaCache;
 
 /**
@@ -48,6 +49,8 @@ public class ValidationExecutorXSDBuilder implements IBuilder <ValidationExecuto
   private final ICommonsList <IReadableResource> m_aXSDResources = new CommonsArrayList <> ();
   private IReadableResource m_aArtefactResource;
   private Supplier <? extends Schema> m_aSchemaProvider;
+  private String m_sPrerequisiteXPath;
+  private IIterableNamespaceContext m_aNamespaceContext;
   private boolean m_bStopValidationOnError;
   private boolean m_bStopValidationOnErrorSet;
 
@@ -66,6 +69,8 @@ public class ValidationExecutorXSDBuilder implements IBuilder <ValidationExecuto
     m_aValidationType = aSrc.getValidationArtefact ().getValidationType ();
     m_aArtefactResource = aSrc.getValidationArtefact ().getRuleResource ();
     m_aSchemaProvider = aSrc.getSchemaProvider ();
+    m_sPrerequisiteXPath = aSrc.getPrerequisiteXPath ();
+    m_aNamespaceContext = aSrc.getNamespaceContext ();
     m_bStopValidationOnError = aSrc.isStopValidationOnError ();
     m_bStopValidationOnErrorSet = true;
   }
@@ -181,6 +186,37 @@ public class ValidationExecutorXSDBuilder implements IBuilder <ValidationExecuto
   }
 
   /**
+   * Set an optional prerequisite XPath expression. If it evaluates to <code>false</code> on the
+   * document to be validated, the XML Schema validation is skipped.
+   *
+   * @param s
+   *        The XPath expression evaluating to a boolean. May be <code>null</code>.
+   * @return this for chaining
+   * @since 12.5.0
+   */
+  @NonNull
+  public ValidationExecutorXSDBuilder prerequisiteXPath (@Nullable final String s)
+  {
+    m_sPrerequisiteXPath = s;
+    return this;
+  }
+
+  /**
+   * Set the namespace context used to evaluate the prerequisite XPath expression.
+   *
+   * @param a
+   *        The namespace context to use. May be <code>null</code>.
+   * @return this for chaining
+   * @since 12.5.0
+   */
+  @NonNull
+  public ValidationExecutorXSDBuilder namespaceContext (@Nullable final IIterableNamespaceContext a)
+  {
+    m_aNamespaceContext = a;
+    return this;
+  }
+
+  /**
    * Set whether to stop validation on error. If not explicitly set, the default from the validation
    * type is used.
    *
@@ -228,7 +264,9 @@ public class ValidationExecutorXSDBuilder implements IBuilder <ValidationExecuto
 
     final ValidationExecutorXSD ret = new ValidationExecutorXSD (new ValidationArtefact (m_aValidationType,
                                                                                          aArtefactResource),
-                                                                 aSchemaProvider);
+                                                                 aSchemaProvider,
+                                                                 m_sPrerequisiteXPath,
+                                                                 m_aNamespaceContext);
     if (m_bStopValidationOnErrorSet)
       ret.setStopValidationOnError (m_bStopValidationOnError);
     return ret;

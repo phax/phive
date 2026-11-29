@@ -38,6 +38,7 @@ import com.helger.base.state.ESuccess;
 import com.helger.base.string.StringHelper;
 import com.helger.base.string.StringImplode;
 import com.helger.base.timing.StopWatch;
+import com.helger.collection.commons.CommonsArrayList;
 import com.helger.collection.commons.CommonsLinkedHashSet;
 import com.helger.collection.commons.ICommonsList;
 import com.helger.collection.commons.ICommonsSet;
@@ -478,7 +479,8 @@ public final class VESLoader
         ret.addCustomErrorLevel (aCustomError.getId (),
                                  new CustomErrorDetails (internalWrapErrorLevel (aCustomError.getLevel ()),
                                                          aCustomError.getErrorTextPrefix (),
-                                                         aCustomError.getErrorTextSuffix ()));
+                                                         aCustomError.getErrorTextSuffix (),
+                                                         aCustomError.getDescription ()));
       }
     return ret;
   }
@@ -531,7 +533,10 @@ public final class VESLoader
                                                                                   aSrcVes.getClassifier ()),
                                                            aSrcVes.getName (),
                                                            aSrcVes.getReleased (),
-                                                           eSyntax);
+                                                           eSyntax,
+                                                           new CommonsArrayList <> (aSrcVes.getLicense (),
+                                                                                    x -> new LoadedVES.License (StringHelper.getNotNull (StringHelper.trim (x.getValue ())),
+                                                                                                                x.getSpdxid ())));
     final LoadedVES ret = new LoadedVES (aHeader, aStatus);
     if (aSrcVes.getRequires () != null)
     {

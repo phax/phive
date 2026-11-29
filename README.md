@@ -388,6 +388,16 @@ With 64bit Java, the default stack size of the Oracle JVM is already 1MB.
 
 # News and noteworthy
 
+v12.5.0 - work in progress
+* Extended `ves-1.0.xsd` (v1.0.0-RC8) with the optional `namespaces` element in `xsd`, used by the XPath expression of the `precondition`
+* The VES engine now applies the `precondition` of `xsd` elements (resource types `xsd` and `zip`); previously it was ignored with a warning.
+  If the precondition is not fulfilled, the XML Schema validation is skipped.
+* `ValidationExecutorXSD` and `ValidationExecutorXSDBuilder` support an optional prerequisite XPath expression with a namespace context.
+  It is evaluated on the document that is validated (for partial sources the part only).
+* `CustomErrorDetails` has a new optional `description` (the reason for the customisation), filled from `customError/description` of a VES
+* `LoadedVES.Header` now contains the `license` elements of a VES (`getAllLicenses`, new record `LoadedVES.License`)
+* The VES engine now reports an error instead of throwing an `IllegalStateException` if a Schematron `engine` is known to ph-schematron but not supported (`pure-xslt`, `xslt`)
+
 v12.4.0 - 2026-11-28
 * Created new submodule `phive-result-pdf` for generating PDF validation result reports (`PhivePdfHelper`), with optional PDF/A (all levels supported by ph-pdf-layout) and PDF/UA.
   The fonts (Open Sans and Kurinto Mono) are embedded.

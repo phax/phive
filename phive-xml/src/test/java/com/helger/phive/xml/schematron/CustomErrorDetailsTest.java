@@ -36,7 +36,7 @@ public class CustomErrorDetailsTest
   @Test
   public void testBasicWithAll ()
   {
-    final CustomErrorDetails a = new CustomErrorDetails (EErrorLevel.WARN, "pre", "suff");
+    final CustomErrorDetails a = new CustomErrorDetails (EErrorLevel.WARN, "pre", "suff", null);
     assertSame (EErrorLevel.WARN, a.getErrorLevel ());
     assertTrue (a.hasErrorTextPrefix ());
     assertEquals ("pre", a.getErrorTextPrefix ());
@@ -44,12 +44,25 @@ public class CustomErrorDetailsTest
     assertEquals ("suff", a.getErrorTextSuffix ());
     assertTrue (a.hasErrorTextPrefixOrSuffix ());
     assertEquals ("preXsuff", a.getWithErrorTextPrefixAndSuffixApplied ("X"));
+    assertFalse (a.hasDescription ());
+    assertNull (a.getDescription ());
+  }
+
+  @Test
+  public void testDescription ()
+  {
+    final CustomErrorDetails a = new CustomErrorDetails (EErrorLevel.INFO, "pre", null, "Reason");
+    assertSame (EErrorLevel.INFO, a.getErrorLevel ());
+    assertTrue (a.hasDescription ());
+    assertEquals ("Reason", a.getDescription ());
+    // The description does not change the error text
+    assertEquals ("preX", a.getWithErrorTextPrefixAndSuffixApplied ("X"));
   }
 
   @Test
   public void testBasicMin ()
   {
-    final CustomErrorDetails a = new CustomErrorDetails (EErrorLevel.WARN, null, null);
+    final CustomErrorDetails a = new CustomErrorDetails (EErrorLevel.WARN, null, null, null);
     assertSame (EErrorLevel.WARN, a.getErrorLevel ());
     assertFalse (a.hasErrorTextPrefix ());
     assertNull (a.getErrorTextPrefix ());
@@ -62,11 +75,11 @@ public class CustomErrorDetailsTest
   @Test
   public void testBasicSpecifics ()
   {
-    CustomErrorDetails a = new CustomErrorDetails (EErrorLevel.WARN, "pre", null);
+    CustomErrorDetails a = new CustomErrorDetails (EErrorLevel.WARN, "pre", null, null);
     assertTrue (a.hasErrorTextPrefixOrSuffix ());
     assertEquals ("preX", a.getWithErrorTextPrefixAndSuffixApplied ("X"));
 
-    a = new CustomErrorDetails (EErrorLevel.WARN, null, "suff");
+    a = new CustomErrorDetails (EErrorLevel.WARN, null, "suff", null);
     assertTrue (a.hasErrorTextPrefixOrSuffix ());
     assertEquals ("Xsuff", a.getWithErrorTextPrefixAndSuffixApplied ("X"));
   }

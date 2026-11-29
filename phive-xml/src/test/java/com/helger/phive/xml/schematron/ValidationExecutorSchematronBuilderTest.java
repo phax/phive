@@ -161,7 +161,8 @@ public class ValidationExecutorSchematronBuilderTest
                                                                                   .customErrorDetail ("err2",
                                                                                                       new CustomErrorDetails (EErrorLevel.ERROR,
                                                                                                                               "pre-",
-                                                                                                                              "-suf"))
+                                                                                                                              "-suf",
+                                                                                                                              null))
                                                                                   .build ();
     assertNotNull (aExec);
   }
