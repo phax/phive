@@ -37,7 +37,9 @@ import org.slf4j.LoggerFactory;
 import com.helger.annotation.Nonempty;
 import com.helger.base.io.stream.StreamHelper;
 import com.helger.base.state.ESuccess;
+import com.helger.base.string.StringHelper;
 import com.helger.collection.commons.ICommonsList;
+import com.helger.collection.commons.ICommonsOrderedMap;
 import com.helger.datetime.helper.PDTFactory;
 import com.helger.diagnostics.error.level.EErrorLevel;
 import com.helger.diagnostics.error.list.ErrorList;
@@ -178,6 +180,10 @@ public final class VESLoaderTest
       _addResource (aInMemoryRepo,
                     DVRCoordinate.create ("com.helger.phive.test", "sch-engine-unsupported", "1.0"),
                     new ClassPathResource ("ves/test1/sch-engine-unsupported.ves"));
+      // Upload VES with invalid metadata - not via _addVES as it does not load
+      _addResource (aInMemoryRepo,
+                    DVRCoordinate.create ("com.helger.phive.test", "metadata-invalid", "1.0"),
+                    new ClassPathResource ("ves/test1/metadata-invalid.ves"));
     }
 
     // test2
@@ -626,6 +632,76 @@ public final class VESLoaderTest
     assertFalse (aLoaded.getHeader ().hasLicense ());
     assertTrue (aLoaded.getHeader ().getAllLicenses ().isEmpty ());
     assertEquals (aErrorList.toString (), 0, aErrorList.size ());
+  }
+
+  @Test
+  public void testMetadata ()
+  {
+    final ErrorList aErrorList = new ErrorList ();
+    LoadedVES aLoaded = new VESLoader (s_aRepoStorage).loadVESFromRepo (DVRCoordinate.parseOrNull ("com.helger.phive.test:xsd-precondition-true:1.0"),
+                                                                        aErrorList);
+    assertNotNull (aLoaded);
+    assertTrue (aLoaded.getHeader ().hasMetadata ());
+    final ICommonsOrderedMap <String, String> aMetadata = aLoaded.getHeader ().getAllMetadata ();
+    assertEquals (3, aMetadata.size ());
+    assertEquals ("owner", aMetadata.getFirstKey ());
+    assertEquals ("phive team", aMetadata.get ("owner"));
+    // Value is trimmed
+    assertEquals ("https://github.com/phax/phive", aMetadata.get ("source-url"));
+    // Reserved keys are loaded as well
+    assertEquals ("reserved key", aMetadata.get ("ves-internal"));
+
+    // No metadata
+    aLoaded = new VESLoader (s_aRepoStorage).loadVESFromRepo (DVRCoordinate.parseOrNull ("com.helger.phive.test:xsd-precondition-false:1.0"),
+                                                              aErrorList);
+    assertNotNull (aLoaded);
+    assertFalse (aLoaded.getHeader ().hasMetadata ());
+    assertTrue (aLoaded.getHeader ().getAllMetadata ().isEmpty ());
+    assertEquals (aErrorList.toString (), 0, aErrorList.size ());
+  }
+
+  @Test
+  public void testIsValidMetadataKey ()
+  {
+    assertFalse (VESLoader.isValidMetadataKey (null));
+    assertFalse (VESLoader.isValidMetadataKey (""));
+    assertTrue (VESLoader.isValidMetadataKey ("a"));
+    assertTrue (VESLoader.isValidMetadataKey (StringHelper.getRepeated ('a', VESLoader.METADATA_KEY_MAX_LEN)));
+    assertFalse (VESLoader.isValidMetadataKey (StringHelper.getRepeated ('a', VESLoader.METADATA_KEY_MAX_LEN + 1)));
+    assertTrue (VESLoader.isValidMetadataKey ("_.-0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"));
+    assertTrue (VESLoader.isValidMetadataKey ("ves-internal"));
+    assertFalse (VESLoader.isValidMetadataKey ("$"));
+    assertFalse (VESLoader.isValidMetadataKey ("a b"));
+    assertFalse (VESLoader.isValidMetadataKey (" a"));
+    assertFalse (VESLoader.isValidMetadataKey ("\u00e4"));
+  }
+
+  @Test
+  public void testIsValidMetadataValue ()
+  {
+    assertFalse (VESLoader.isValidMetadataValue (null));
+    assertTrue (VESLoader.isValidMetadataValue (""));
+    assertTrue (VESLoader.isValidMetadataValue ("$"));
+    assertTrue (VESLoader.isValidMetadataValue ("abc def\tghi"));
+    assertTrue (VESLoader.isValidMetadataValue (StringHelper.getRepeated ('a', VESLoader.METADATA_VALUE_MAX_LEN)));
+    assertFalse (VESLoader.isValidMetadataValue (StringHelper.getRepeated ('a', VESLoader.METADATA_VALUE_MAX_LEN + 1)));
+    assertFalse (VESLoader.isValidMetadataValue ("abc\ndef"));
+    assertFalse (VESLoader.isValidMetadataValue ("abc\rdef"));
+    assertFalse (VESLoader.isValidMetadataValue ("abc\0def"));
+  }
+
+  @Test
+  public void testMetadataInvalid ()
+  {
+    final ErrorList aErrorList = new ErrorList ();
+    final LoadedVES aLoaded = new VESLoader (s_aRepoStorage).loadVESFromRepo (DVRCoordinate.parseOrNull ("com.helger.phive.test:metadata-invalid:1.0"),
+                                                                              aErrorList);
+    assertNull (aLoaded);
+    final String sErrors = aErrorList.toString ();
+    assertTrue (sErrors, sErrors.contains ("The 'metadata' key '' is invalid"));
+    assertTrue (sErrors, sErrors.contains ("The 'metadata' key 'a b' is invalid"));
+    assertTrue (sErrors, sErrors.contains ("The value of the 'metadata' key 'multi' is invalid"));
+    assertTrue (sErrors, sErrors.contains ("The 'metadata' key 'owner' is contained more than once"));
   }
 
   @Test

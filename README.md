@@ -88,6 +88,35 @@ A basic example can be found in the tests at https://github.com/phax/phive/blob/
 
 TODO The description of this section needs to be written. Please have patience until everything is ready and setup.
 
+### VES metadata
+
+A VES (`ves-1.0.xsd`, since v1.0.0-RC3) may contain any number of `metadata` elements with custom key-value pairs.
+They are not used for the validation itself but are available to the application via `LoadedVES.getHeader ().getAllMetadata ()` (since v12.5.0), in the order of the VES.
+
+```xml
+<ves xmlns="urn:com:helger:phive:ves:v1.0">
+  <groupId>com.example</groupId>
+  <artifactId>invoice</artifactId>
+  <version>1.0</version>
+  <name>Example invoice rules</name>
+  <metadata key="owner">Example team</metadata>
+  <metadata key="source-url">https://example.org/rules</metadata>
+  ...
+</ves>
+```
+
+The keys and values follow the same rules as the custom properties of [phoss SMP](https://github.com/phax/phoss-smp):
+
+| | Rules |
+|---|---|
+| Key (attribute `key`) | 1 to 256 characters; only the characters `a-z`, `A-Z`, `0-9`, `.`, `-` and `_`; case sensitive and not trimmed; unique within a VES |
+| Value (element text) | Trimmed first; may be empty; at most 256 characters; must not contain line breaks (CR, LF) or the null character |
+
+* An invalid key, a duplicate key or an invalid value is a loading error - the VES is not loaded.
+* Keys starting with `ves-` (`VESLoader.METADATA_KEY_RESERVED_PREFIX`) are reserved for phive. They are loaded like all other keys - their treatment is up to the application.
+* The checks are available as `VESLoader.isValidMetadataKey (String)` and `VESLoader.isValidMetadataValue (String)`.
+* The metadata of a required VES (`requires`, `partialRequires`) is not merged - each `LoadedVES` contains only its own metadata.
+
 # Validation result data structure
 
 The outcome of running a `ValidationExecutionManager` is a `ValidationResultList` - a top level container that holds the per-layer results plus some metadata about the run as a whole.
@@ -400,7 +429,14 @@ v12.5.0 - work in progress
 * The VES engine now applies the `catalog` of `xsd` elements with the resource type `xsd`; previously it was ignored with a warning
 * A `catalog` entry of an `xsd` element must reference a resource of type `xsd`, otherwise loading the VES fails
 * The `id` of a `system` catalog entry and the referenced system ID are normalised before comparison (e.g. `./common.xsd` matches `common.xsd`)
+* The VES engine now applies the `input/option` elements of a `schematron` element; previously they were ignored.
+  The option `phase` selects the Schematron phase (not for the resource type `xslt`), all other options are passed as XSLT parameters (not for the engine `pure-xpath`).
+  The option `langCode`, duplicate option names and unsupported options give a loading error.
+* `ValidationExecutorSchematron` and its builder have the new methods `setPhase`/`phase` and `addParameter`/`parameter` to set the Schematron phase and custom XSLT parameters
+* Updated to ph-schematron 10.3.6, which caches Schematrons with XSLT parameters and applies the phase for the engine `schxslt2`
 * Removed the misleading warning about missing catalog support for public IDs; XML Schema imports and includes never provide one, and the `public` catalog entries match namespace URIs
+* `LoadedVES.Header` now contains the `metadata` elements of a VES (`getAllMetadata`); previously they were ignored.
+  Keys and values must follow the rules of SMP custom properties (`VESLoader.isValidMetadataKey`/`isValidMetadataValue`); invalid or duplicate keys give a loading error. Keys starting with the reserved prefix `ves-` are loaded as well; their treatment is up to the application.
 
 v12.4.0 - 2026-11-28
 * Created new submodule `phive-result-pdf` for generating PDF validation result reports (`PhivePdfHelper`), with optional PDF/A (all levels supported by ph-pdf-layout) and PDF/UA.

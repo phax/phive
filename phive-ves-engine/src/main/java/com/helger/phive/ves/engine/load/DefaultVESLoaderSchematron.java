@@ -31,8 +31,10 @@ import com.helger.base.string.StringHelper;
 import com.helger.base.string.StringImplode;
 import com.helger.collection.commons.CommonsArrayList;
 import com.helger.collection.commons.CommonsHashMap;
+import com.helger.collection.commons.CommonsHashSet;
 import com.helger.collection.commons.ICommonsList;
 import com.helger.collection.commons.ICommonsMap;
+import com.helger.collection.commons.ICommonsSet;
 import com.helger.diagnostics.error.SingleError;
 import com.helger.diagnostics.error.level.EErrorLevel;
 import com.helger.diagnostics.error.list.ErrorList;
@@ -41,8 +43,11 @@ import com.helger.diver.repo.IRepoStorageReadItem;
 import com.helger.diver.repo.RepoStorageKey;
 import com.helger.diver.repo.RepoStorageReadableResource;
 import com.helger.io.resource.IReadableResource;
+import com.helger.phive.api.IValidationType;
 import com.helger.phive.api.executor.IValidationExecutor;
 import com.helger.phive.ves.v10.VesCustomErrorType;
+import com.helger.phive.ves.v10.VesInputType;
+import com.helger.phive.ves.v10.VesOptionType;
 import com.helger.phive.ves.v10.VesOutputType;
 import com.helger.phive.ves.v10.VesSchematronType;
 import com.helger.phive.ves.v10.VesXmlPartialType;
@@ -75,6 +80,81 @@ public class DefaultVESLoaderSchematron implements IVESLoaderSchematron
                                                                                                         ESchematronEngine.ISO_SCHEMATRON,
                                                                                                         ESchematronEngine.SCHXSLT1,
                                                                                                         ESchematronEngine.SCHXSLT2);
+
+  /**
+   * Apply the input options of a Schematron onto the executor. The option {@value
+   * ValidationExecutorSchematron#PARAMETER_PHASE} selects the Schematron phase, the option {@value
+   * ValidationExecutorSchematron#PARAMETER_LANG_CODE} is reserved and all other options are passed
+   * as XSLT parameters.
+   *
+   * @param aExecutor
+   *        The Schematron executor to modify. May not be <code>null</code>.
+   * @param aInput
+   *        The input options to apply. May not be <code>null</code>.
+   * @param sContext
+   *        The engine or resource type description used in error messages. May not be
+   *        <code>null</code>.
+   * @param aErrorList
+   *        The error list to be filled. May not be <code>null</code>.
+   * @return <code>true</code> if all options were applied, <code>false</code> if at least one error
+   *         occurred.
+   */
+  private static boolean _applyInputOptions (@NonNull final ValidationExecutorSchematron aExecutor,
+                                             @NonNull final VesInputType aInput,
+                                             @NonNull final String sContext,
+                                             @NonNull final ErrorList aErrorList)
+  {
+    final IValidationType aVT = aExecutor.getValidationArtefact ().getValidationType ();
+    final ICommonsSet <String> aUsedNames = new CommonsHashSet <> ();
+    boolean bSuccess = true;
+    for (final VesOptionType aOption : aInput.getOption ())
+    {
+      final String sName = aOption.getName ();
+      final String sValue = aOption.getValue ();
+      final String sError;
+      if (StringHelper.isEmpty (sName))
+        sError = "A Schematron input option must have a name";
+      else
+        if (!aUsedNames.add (sName))
+          sError = "The Schematron input option '" + sName + "' is contained more than once";
+        else
+          if (ValidationExecutorSchematron.PARAMETER_PHASE.equals (sName))
+          {
+            if (ValidationExecutorSchematron.isPhaseSupported (aVT))
+            {
+              aExecutor.setPhase (sValue);
+              sError = null;
+            }
+            else
+              sError = "The Schematron input option '" + sName + "' is not supported for " + sContext;
+          }
+          else
+            if (ValidationExecutorSchematron.PARAMETER_LANG_CODE.equals (sName))
+              sError = "The Schematron input option '" +
+                       sName +
+                       "' is reserved, because it is derived from the locale of the validation";
+            else
+              if (ValidationExecutorSchematron.isParameterSupported (aVT))
+              {
+                aExecutor.addParameter (sName, sValue);
+                sError = null;
+              }
+              else
+                sError = "The Schematron input option '" +
+                         sName +
+                         "' is not supported for " +
+                         sContext +
+                         ". Only the option '" +
+                         ValidationExecutorSchematron.PARAMETER_PHASE +
+                         "' is supported";
+      if (sError != null)
+      {
+        aErrorList.add (SingleError.builderError ().errorText (sError).build ());
+        bSuccess = false;
+      }
+    }
+    return bSuccess;
+  }
 
   /**
    * Wrap the provided Schematron executor so that it is only applied on the parts of the document
@@ -235,6 +315,20 @@ public class DefaultVESLoaderSchematron implements IVESLoaderSchematron
                                      .build ());
           continue;
         }
+      }
+
+      // Optional input options (phase and XSLT parameters)
+      final VesInputType aInput = aSCH.getInput ();
+      if (aInput != null)
+      {
+        final String sContext = RESOURCE_TYPE_SCH.equals (sResourceType) ? "Schematron engine '" +
+                                                                           aSCH.getEngine () +
+                                                                           "'"
+                                                                         : "Schematron resource type '" +
+                                                                           sResourceType +
+                                                                           "'";
+        if (!_applyInputOptions (aExecutorSCH, aInput, sContext, aErrorList))
+          continue;
       }
 
       // A precondition without partial is evaluated by the Schematron executor itself

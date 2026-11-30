@@ -44,7 +44,9 @@ import com.helger.base.timing.StopWatch;
 import com.helger.base.tostring.ToStringGenerator;
 import com.helger.base.wrapper.Wrapper;
 import com.helger.collection.commons.CommonsHashMap;
+import com.helger.collection.commons.CommonsLinkedHashMap;
 import com.helger.collection.commons.ICommonsMap;
+import com.helger.collection.commons.ICommonsOrderedMap;
 import com.helger.diagnostics.error.IError;
 import com.helger.diagnostics.error.SingleError;
 import com.helger.diagnostics.error.level.IErrorLevel;
@@ -94,6 +96,22 @@ public class ValidationExecutorSchematron extends
    */
   public static final boolean DEFAULT_VALIDATE_SVRL = false;
 
+  /**
+   * The name of the XSLT parameter that ph-schematron uses for the Schematron phase. It cannot be
+   * used as a custom parameter - use {@link #setPhase(String)} instead.
+   *
+   * @since 12.5.0
+   */
+  public static final String PARAMETER_PHASE = "phase";
+
+  /**
+   * The name of the XSLT parameter that ph-schematron uses for the language code. It cannot be used
+   * as a custom parameter, as it is derived from the locale of the validation.
+   *
+   * @since 12.5.0
+   */
+  public static final String PARAMETER_LANG_CODE = "langCode";
+
   private static final Logger LOGGER = LoggerFactory.getLogger (ValidationExecutorSchematron.class);
 
   private final String m_sPrerequisiteXPath;
@@ -101,6 +119,8 @@ public class ValidationExecutorSchematron extends
   private boolean m_bCacheSchematron = IValidationExecutorCacheSupport.DEFAULT_CACHE;
   private boolean m_bValidateSVRL = DEFAULT_VALIDATE_SVRL;
   private ICommonsMap <String, CustomErrorDetails> m_aCustomErrorDetails;
+  private String m_sPhase;
+  private final ICommonsOrderedMap <String, String> m_aParameters = new CommonsLinkedHashMap <> ();
 
   public ValidationExecutorSchematron (@NonNull final IValidationArtefact aValidationArtefact,
                                        @Nullable final String sPrerequisiteXPath,
@@ -173,6 +193,143 @@ public class ValidationExecutorSchematron extends
   public final ValidationExecutorSchematron setValidateSVRL (final boolean bValidateSVRL)
   {
     m_bValidateSVRL = bValidateSVRL;
+    return this;
+  }
+
+  /**
+   * Check if the provided validation type supports the selection of a Schematron phase. This is
+   * the case for all types that work on a Schematron (and not on a prebuilt XSLT).
+   *
+   * @param aValidationType
+   *        The validation type to check. May not be <code>null</code>.
+   * @return <code>true</code> if a phase can be set, <code>false</code> if not.
+   * @see #setPhase(String)
+   * @since 12.5.0
+   */
+  public static boolean isPhaseSupported (@NonNull final IValidationType aValidationType)
+  {
+    return aValidationType == EValidationType.SCHEMATRON_PURE_XPATH2 ||
+           aValidationType == EValidationType.SCHEMATRON_SCH_ISO_XSLT2 ||
+           aValidationType == EValidationType.SCHEMATRON_SCHXSLT1_XSLT2 ||
+           aValidationType == EValidationType.SCHEMATRON_SCHXSLT2_XSLT3;
+  }
+
+  /**
+   * Check if the provided validation type supports custom XSLT parameters. This is the case for all
+   * XSLT based types, but not for the pure XPath engine.
+   *
+   * @param aValidationType
+   *        The validation type to check. May not be <code>null</code>.
+   * @return <code>true</code> if parameters can be set, <code>false</code> if not.
+   * @see #addParameter(String, String)
+   * @since 12.5.0
+   */
+  public static boolean isParameterSupported (@NonNull final IValidationType aValidationType)
+  {
+    return aValidationType == EValidationType.SCHEMATRON_SCH_ISO_XSLT2 ||
+           aValidationType == EValidationType.SCHEMATRON_SCHXSLT1_XSLT2 ||
+           aValidationType == EValidationType.SCHEMATRON_SCHXSLT2_XSLT3 ||
+           aValidationType == EValidationType.SCHEMATRON_XSLT2 ||
+           aValidationType == EValidationType.SCHEMATRON_OIOUBL;
+  }
+
+  /**
+   * @return The Schematron phase to be used. May be <code>null</code> to use the default phase.
+   * @since 12.5.0
+   */
+  @Nullable
+  public final String getPhase ()
+  {
+    return m_sPhase;
+  }
+
+  /**
+   * Set the Schematron phase to be used.
+   *
+   * @param sPhase
+   *        The phase to use. May be <code>null</code> to use the default phase of the Schematron.
+   * @return this for chaining
+   * @throws IllegalStateException
+   *         if a phase is set and the validation type does not support phases
+   * @see #isPhaseSupported(IValidationType)
+   * @since 12.5.0
+   */
+  @NonNull
+  public final ValidationExecutorSchematron setPhase (@Nullable final String sPhase)
+  {
+    final IValidationType aVT = getValidationArtefact ().getValidationType ();
+    if (sPhase != null && !isPhaseSupported (aVT))
+      throw new IllegalStateException ("The validation type " + aVT + " does not support a Schematron phase");
+    m_sPhase = sPhase;
+    return this;
+  }
+
+  /**
+   * @return <code>true</code> if at least one custom XSLT parameter is present.
+   * @since 12.5.0
+   */
+  public final boolean hasParameters ()
+  {
+    return m_aParameters.isNotEmpty ();
+  }
+
+  /**
+   * @return A copy of all custom XSLT parameters in the order they were added. Never
+   *         <code>null</code>.
+   * @since 12.5.0
+   */
+  @NonNull
+  @ReturnsMutableCopy
+  public final ICommonsOrderedMap <String, String> getAllParameters ()
+  {
+    return m_aParameters.getClone ();
+  }
+
+  /**
+   * Add a custom XSLT parameter that is passed to the Schematron engine. The XSLT based engines
+   * that compile a Schematron use it both for the compilation and for the validation.
+   *
+   * @param sName
+   *        The parameter name. May neither be <code>null</code> nor empty and may not be
+   *        {@link #PARAMETER_PHASE} or {@link #PARAMETER_LANG_CODE}.
+   * @param sValue
+   *        The parameter value. May not be <code>null</code>.
+   * @return this for chaining
+   * @throws IllegalStateException
+   *         if the validation type does not support parameters
+   * @see #isParameterSupported(IValidationType)
+   * @since 12.5.0
+   */
+  @NonNull
+  public final ValidationExecutorSchematron addParameter (@NonNull @Nonempty final String sName,
+                                                          @NonNull final String sValue)
+  {
+    ValueEnforcer.notEmpty (sName, "Name");
+    ValueEnforcer.isFalse ( () -> PARAMETER_PHASE.equals (sName) || PARAMETER_LANG_CODE.equals (sName),
+                           () -> "The parameter name '" + sName + "' is reserved");
+    ValueEnforcer.notNull (sValue, "Value");
+    final IValidationType aVT = getValidationArtefact ().getValidationType ();
+    if (!isParameterSupported (aVT))
+      throw new IllegalStateException ("The validation type " + aVT + " does not support XSLT parameters");
+    m_aParameters.put (sName, sValue);
+    return this;
+  }
+
+  /**
+   * Add multiple custom XSLT parameters.
+   *
+   * @param aParameters
+   *        The parameters to add. May be <code>null</code>.
+   * @return this for chaining
+   * @see #addParameter(String, String)
+   * @since 12.5.0
+   */
+  @NonNull
+  public final ValidationExecutorSchematron addParameters (@Nullable final Map <String, String> aParameters)
+  {
+    if (aParameters != null)
+      for (final Map.Entry <String, String> aEntry : aParameters.entrySet ())
+        addParameter (aEntry.getKey (), aEntry.getValue ());
     return this;
   }
 
@@ -254,29 +411,44 @@ public class ValidationExecutorSchematron extends
     {
       // Don't cache to avoid that errors in the Schematron are hidden on
       // consecutive calls!
-      return SchematronResourceCreators.Pure.create (aSCHRes, aErrorList, bUseCache);
+      return SchematronResourceCreators.Pure.create (aSCHRes, aErrorList, m_sPhase, bUseCache);
     }
     if (aVT == EValidationType.SCHEMATRON_SCH_ISO_XSLT2)
     {
-      return SchematronResourceCreators.ISO.create (aSCHRes, aErrorList, sLanguageCode, bUseCache);
+      return SchematronResourceCreators.ISO.create (aSCHRes,
+                                                    aErrorList,
+                                                    sLanguageCode,
+                                                    m_sPhase,
+                                                    m_aParameters,
+                                                    bUseCache);
     }
     if (aVT == EValidationType.SCHEMATRON_SCHXSLT1_XSLT2)
     {
-      return SchematronResourceCreators.SchXslt1.create (aSCHRes, aErrorList, sLanguageCode, bUseCache);
+      return SchematronResourceCreators.SchXslt1.create (aSCHRes,
+                                                    aErrorList,
+                                                    sLanguageCode,
+                                                    m_sPhase,
+                                                    m_aParameters,
+                                                    bUseCache);
     }
     if (aVT == EValidationType.SCHEMATRON_SCHXSLT2_XSLT3)
     {
-      return SchematronResourceCreators.SchXslt2.create (aSCHRes, aErrorList, sLanguageCode, bUseCache);
+      return SchematronResourceCreators.SchXslt2.create (aSCHRes,
+                                                    aErrorList,
+                                                    sLanguageCode,
+                                                    m_sPhase,
+                                                    m_aParameters,
+                                                    bUseCache);
     }
     if (aVT == EValidationType.SCHEMATRON_XSLT2)
     {
-      return SchematronResourceCreators.XSLT.create (aSCHRes, aErrorList, bUseCache);
+      return SchematronResourceCreators.XSLT.create (aSCHRes, aErrorList, m_aParameters, bUseCache);
     }
     if (aVT == EValidationType.SCHEMATRON_OIOUBL)
     {
       // Special output layout
       aSpecialOutputHdl.accept (ESchematronOutput.OIOUBL);
-      return SchematronResourceCreators.XSLT.create (aSCHRes, aErrorList, bUseCache);
+      return SchematronResourceCreators.XSLT.create (aSCHRes, aErrorList, m_aParameters, bUseCache);
     }
     throw new IllegalStateException ("Unsupported Schematron validation type: " + aVT);
   }
@@ -527,6 +699,8 @@ public class ValidationExecutorSchematron extends
     ret.setValidateSVRL (m_bValidateSVRL);
     if (m_aCustomErrorDetails != null)
       ret.addCustomErrorDetails (m_aCustomErrorDetails.getClone ());
+    ret.setPhase (m_sPhase);
+    ret.addParameters (m_aParameters);
     return ret;
   }
 
@@ -542,7 +716,9 @@ public class ValidationExecutorSchematron extends
            m_bValidateSVRL == rhs.m_bValidateSVRL &&
            EqualsHelper.equals (m_sPrerequisiteXPath, rhs.m_sPrerequisiteXPath) &&
            EqualsHelper.equals (m_aNamespaceContext, rhs.m_aNamespaceContext) &&
-           EqualsHelper.equals (m_aCustomErrorDetails, rhs.m_aCustomErrorDetails);
+           EqualsHelper.equals (m_aCustomErrorDetails, rhs.m_aCustomErrorDetails) &&
+           EqualsHelper.equals (m_sPhase, rhs.m_sPhase) &&
+           m_aParameters.equals (rhs.m_aParameters);
   }
 
   @Override
@@ -554,6 +730,8 @@ public class ValidationExecutorSchematron extends
                             .append (m_sPrerequisiteXPath)
                             .append (m_aNamespaceContext)
                             .append (m_aCustomErrorDetails)
+                            .append (m_sPhase)
+                            .append (m_aParameters)
                             .getHashCode ();
   }
 
@@ -566,6 +744,8 @@ public class ValidationExecutorSchematron extends
                             .appendIfNotNull ("PrerequisiteXPath", m_sPrerequisiteXPath)
                             .appendIfNotNull ("NamespaceContext", m_aNamespaceContext)
                             .appendIfNotNull ("CustomErrorLevels", m_aCustomErrorDetails)
+                            .appendIfNotNull ("Phase", m_sPhase)
+                            .append ("Parameters", m_aParameters)
                             .getToString ();
   }
 

@@ -25,7 +25,9 @@ import com.helger.annotation.Nonempty;
 import com.helger.base.builder.IBuilder;
 import com.helger.base.enforce.ValueEnforcer;
 import com.helger.collection.commons.CommonsHashMap;
+import com.helger.collection.commons.CommonsLinkedHashMap;
 import com.helger.collection.commons.ICommonsMap;
+import com.helger.collection.commons.ICommonsOrderedMap;
 import com.helger.io.resource.IReadableResource;
 import com.helger.phive.api.EValidationType;
 import com.helger.phive.api.IValidationType;
@@ -49,6 +51,8 @@ public class ValidationExecutorSchematronBuilder implements IBuilder <Validation
   private boolean m_bStopValidationOnError;
   private boolean m_bStopValidationOnErrorSet;
   private ICommonsMap <String, CustomErrorDetails> m_aCustomErrorDetails;
+  private String m_sPhase;
+  private final ICommonsOrderedMap <String, String> m_aParameters = new CommonsLinkedHashMap <> ();
 
   public ValidationExecutorSchematronBuilder ()
   {}
@@ -69,6 +73,8 @@ public class ValidationExecutorSchematronBuilder implements IBuilder <Validation
     m_bCacheSchematron = aSrc.isCacheArtefact ();
     m_bStopValidationOnError = aSrc.isStopValidationOnError ();
     m_bStopValidationOnErrorSet = true;
+    m_sPhase = aSrc.getPhase ();
+    m_aParameters.putAll (aSrc.getAllParameters ());
   }
 
   /**
@@ -202,6 +208,63 @@ public class ValidationExecutorSchematronBuilder implements IBuilder <Validation
     return this;
   }
 
+  /**
+   * Set the Schematron phase to be used. Only supported by the validation types that work on a
+   * Schematron, not by prebuilt XSLTs.
+   *
+   * @param s
+   *        The phase to use. May be <code>null</code> to use the default phase.
+   * @return this for chaining
+   * @see ValidationExecutorSchematron#isPhaseSupported(IValidationType)
+   * @since 12.5.0
+   */
+  @NonNull
+  public ValidationExecutorSchematronBuilder phase (@Nullable final String s)
+  {
+    m_sPhase = s;
+    return this;
+  }
+
+  /**
+   * Add a custom XSLT parameter. Not supported by the pure XPath engine.
+   *
+   * @param sName
+   *        The parameter name. May neither be <code>null</code> nor empty.
+   * @param sValue
+   *        The parameter value. May not be <code>null</code>.
+   * @return this for chaining
+   * @see ValidationExecutorSchematron#addParameter(String, String)
+   * @since 12.5.0
+   */
+  @NonNull
+  public ValidationExecutorSchematronBuilder parameter (@NonNull @Nonempty final String sName,
+                                                        @NonNull final String sValue)
+  {
+    ValueEnforcer.notEmpty (sName, "Name");
+    ValueEnforcer.notNull (sValue, "Value");
+    m_aParameters.put (sName, sValue);
+    return this;
+  }
+
+  /**
+   * Set all custom XSLT parameters, replacing all previously set ones. Not supported by the pure
+   * XPath engine.
+   *
+   * @param a
+   *        The parameters to use. May be <code>null</code> to remove all parameters.
+   * @return this for chaining
+   * @see ValidationExecutorSchematron#addParameters(Map)
+   * @since 12.5.0
+   */
+  @NonNull
+  public ValidationExecutorSchematronBuilder parameters (@Nullable final Map <String, String> a)
+  {
+    m_aParameters.clear ();
+    if (a != null)
+      m_aParameters.putAll (a);
+    return this;
+  }
+
   @NonNull
   public ValidationExecutorSchematron build ()
   {
@@ -219,6 +282,8 @@ public class ValidationExecutorSchematronBuilder implements IBuilder <Validation
       ret.setStopValidationOnError (m_bStopValidationOnError);
     if (m_aCustomErrorDetails != null)
       ret.addCustomErrorDetails (m_aCustomErrorDetails);
+    ret.setPhase (m_sPhase);
+    ret.addParameters (m_aParameters);
     return ret;
   }
 

@@ -16,6 +16,8 @@
  */
 package com.helger.phive.xml.schematron;
 
+import java.util.Map;
+
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
@@ -43,10 +45,12 @@ final class SchematronResourceCreators
     @NonNull
     static AbstractSchematronResource create (@NonNull final IReadableResource aResource,
                                               @NonNull final ErrorList aErrorList,
+                                              @Nullable final String sPhase,
                                               final boolean bUseCache)
     {
       return SchematronResourcePureXPath.builder (aResource)
                                         .errorHandler (new WrappedCollectingPSErrorHandler (aErrorList))
+                                        .phase (sPhase)
                                         .useCache (bUseCache)
                                         .build ();
     }
@@ -61,11 +65,15 @@ final class SchematronResourceCreators
     static AbstractSchematronResource create (@NonNull final IReadableResource aResource,
                                               @NonNull final ErrorList aErrorList,
                                               @Nullable final String sLanguageCode,
+                                              @Nullable final String sPhase,
+                                              @NonNull final Map <String, String> aParameters,
                                               final boolean bUseCache)
     {
       return SchematronResourceSCH.builder (aResource)
                                   .errorListener (new WrappedCollectingTransformErrorListener (aErrorList))
                                   .languageCode (sLanguageCode)
+                                  .phase (sPhase)
+                                  .parameters (aParameters)
                                   .useCache (bUseCache)
                                   .build ();
     }
@@ -80,11 +88,15 @@ final class SchematronResourceCreators
     static AbstractSchematronResource create (@NonNull final IReadableResource aResource,
                                               @NonNull final ErrorList aErrorList,
                                               @Nullable final String sLanguageCode,
+                                              @Nullable final String sPhase,
+                                              @NonNull final Map <String, String> aParameters,
                                               final boolean bUseCache)
     {
       return SchematronResourceSchXslt_XSLT2.builder (aResource)
                                             .errorListener (new WrappedCollectingTransformErrorListener (aErrorList))
                                             .languageCode (sLanguageCode)
+                                            .phase (sPhase)
+                                            .parameters (aParameters)
                                             .useCache (bUseCache)
                                             .build ();
     }
@@ -99,11 +111,15 @@ final class SchematronResourceCreators
     static AbstractSchematronResource create (@NonNull final IReadableResource aResource,
                                               @NonNull final ErrorList aErrorList,
                                               @Nullable final String sLanguageCode,
+                                              @Nullable final String sPhase,
+                                              @NonNull final Map <String, String> aParameters,
                                               final boolean bUseCache)
     {
       return SchematronResourceSchXslt2.builder (aResource)
                                        .errorListener (new WrappedCollectingTransformErrorListener (aErrorList))
                                        .languageCode (sLanguageCode)
+                                       .phase (sPhase)
+                                       .parameters (aParameters)
                                        .useCache (bUseCache)
                                        .build ();
     }
@@ -117,10 +133,12 @@ final class SchematronResourceCreators
     @NonNull
     static AbstractSchematronResource create (@NonNull final IReadableResource aResource,
                                               @NonNull final ErrorList aErrorList,
+                                              @NonNull final Map <String, String> aParameters,
                                               final boolean bUseCache)
     {
       return SchematronResourceXSLT.builder (aResource)
                                    .errorListener (new WrappedCollectingTransformErrorListener (aErrorList))
+                                   .parameters (aParameters)
                                    .useCache (bUseCache)
                                    .build ();
     }

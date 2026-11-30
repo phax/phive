@@ -18,6 +18,7 @@ package com.helger.phive.ves.engine.load;
 
 import java.util.Collection;
 import java.util.Locale;
+import java.util.Map;
 
 import javax.xml.xpath.XPathExpression;
 
@@ -32,9 +33,11 @@ import com.helger.annotation.style.ReturnsMutableObject;
 import com.helger.base.enforce.ValueEnforcer;
 import com.helger.base.reflection.GenericReflection;
 import com.helger.collection.commons.CommonsArrayList;
+import com.helger.collection.commons.CommonsLinkedHashMap;
 import com.helger.collection.commons.CommonsTreeMap;
 import com.helger.collection.commons.ICommonsList;
 import com.helger.collection.commons.ICommonsMap;
+import com.helger.collection.commons.ICommonsOrderedMap;
 import com.helger.datetime.xml.XMLOffsetDate;
 import com.helger.diagnostics.error.list.ErrorList;
 import com.helger.diver.api.coord.DVRCoordinate;
@@ -90,22 +93,26 @@ public final class LoadedVES
     private final XMLOffsetDate m_aReleased;
     private final EVESSyntax m_eVESSyntax;
     private final ICommonsList <License> m_aLicenses;
+    private final ICommonsOrderedMap <String, String> m_aMetadata;
 
     Header (@NonNull final DVRCoordinate aVESID,
             @NonNull @Nonempty final String sName,
             @Nullable final XMLOffsetDate aReleased,
             @NonNull final EVESSyntax eVESSyntax,
-            @NonNull final Collection <License> aLicenses)
+            @NonNull final Collection <License> aLicenses,
+            @NonNull final Map <String, String> aMetadata)
     {
       ValueEnforcer.notNull (aVESID, "VESID");
       ValueEnforcer.notEmpty (sName, "Name");
       ValueEnforcer.notNull (eVESSyntax, "VESSyntax");
       ValueEnforcer.notNullNoNullValue (aLicenses, "Licenses");
+      ValueEnforcer.notNullNoNullValue (aMetadata, "Metadata");
       m_aVESID = aVESID;
       m_sName = sName;
       m_aReleased = aReleased;
       m_eVESSyntax = eVESSyntax;
       m_aLicenses = new CommonsArrayList <> (aLicenses);
+      m_aMetadata = new CommonsLinkedHashMap <> (aMetadata);
     }
 
     @NonNull
@@ -152,6 +159,28 @@ public final class LoadedVES
     public ICommonsList <License> getAllLicenses ()
     {
       return m_aLicenses.getClone ();
+    }
+
+    /**
+     * @return <code>true</code> if at least one metadata entry is present, <code>false</code> if
+     *         not.
+     * @since 12.5.0
+     */
+    public boolean hasMetadata ()
+    {
+      return m_aMetadata.isNotEmpty ();
+    }
+
+    /**
+     * @return All metadata entries of the VES as key-value pairs, in the order of the VES. Never
+     *         <code>null</code> but maybe empty.
+     * @since 12.5.0
+     */
+    @NonNull
+    @ReturnsMutableCopy
+    public ICommonsOrderedMap <String, String> getAllMetadata ()
+    {
+      return m_aMetadata.getClone ();
     }
   }
 
@@ -367,7 +396,12 @@ public final class LoadedVES
     ValueEnforcer.notNull (aVES, "VES");
     ValueEnforcer.notNull (aRequiredVES, "RequiredVES");
 
-    final Header aHeader = new Header (aVES.getID (), aVES.getDisplayName (), null, _getVESSyntax (aVES), new CommonsArrayList <> ());
+    final Header aHeader = new Header (aVES.getID (),
+                                       aVES.getDisplayName (),
+                                       null,
+                                       _getVESSyntax (aVES),
+                                       new CommonsArrayList <> (),
+                                       new CommonsLinkedHashMap <> ());
     final LoadedVES ret = new LoadedVES (aHeader, aVES.getStatus ());
     ret.m_bFromExecutorSet = true;
 

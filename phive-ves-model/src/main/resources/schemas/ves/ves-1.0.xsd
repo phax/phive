@@ -31,6 +31,8 @@ Version history:
   * 2026-11-29 - v1.0.0-RC8
     * Added the optional "namespaces" element to the "VesXsdType" type, to be used by the XPath expression of the "precondition"
     * Clarified the documentation of the "public" catalog entries (only documentation changes)
+    * Clarified the documentation of the Schematron "input" options (only documentation changes)
+    * Clarified the allowed characters and lengths of "metadata" keys and values (only documentation changes)
   * 2026-11-13 - v1.0.0-RC7
     * Added the optional "partial" element to the "VesSchematronType" type, to apply a Schematron on parts of a document only
     * Added the optional "partialRequires" elements to the "VesType" type, to apply other VES on parts of a document only
@@ -429,7 +431,12 @@ Version history:
     <xs:sequence>
       <xs:element name="option" type="VesOptionType" minOccurs="0" maxOccurs="unbounded">
         <xs:annotation>
-          <xs:documentation>Represents a single key-value-pair input parameter for Schematron/XSLT</xs:documentation>
+          <xs:documentation>
+            Represents a single key-value-pair input parameter for Schematron/XSLT. Each name may only be used once.
+            The name "phase" selects the Schematron phase (not supported for the resource type "xslt").
+            The name "langCode" is reserved. All other names are passed as XSLT parameters - both to the
+            compilation of a Schematron and to the validation. They are not supported by the engine "pure-xpath".
+          </xs:documentation>
         </xs:annotation>
       </xs:element>
     </xs:sequence>
@@ -594,7 +601,9 @@ Version history:
   <xs:complexType name="VesMetadataType">
     <xs:annotation>
       <xs:documentation>
-        A single metadata entry, consisting of key (attribute) and value
+        A single metadata entry, consisting of key (attribute) and value.
+        The value is trimmed. It may be empty, may have at most 256 characters and must not contain line breaks (CR, LF) or the null character.
+        These are the same rules as for the values of SMP custom properties in phoss SMP.
       </xs:documentation>
     </xs:annotation>
     <xs:simpleContent>
@@ -602,8 +611,10 @@ Version history:
         <xs:attribute name="key" type="xs:string" use="required">
           <xs:annotation>
             <xs:documentation>
-              The metadata key. Must be a valid identifier.
-              All keys starting with "ves-" are reserved for use by phive.
+              The metadata key. It must have 1 to 256 characters and may only contain the characters a-z, A-Z, 0-9, dot (.), minus (-) and underscore (_).
+              All keys starting with "ves-" are reserved for use by phive. They are loaded like all other keys - their treatment is up to the application.
+              Keys are case sensitive and are not trimmed. Each key must be unique within a VES.
+              These are the same rules as for the names of SMP custom properties in phoss SMP.
             </xs:documentation>
           </xs:annotation>
         </xs:attribute>

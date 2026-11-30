@@ -27,6 +27,12 @@
   <license spdxid="Apache-2.0">Apache License, Version 2.0</license>
   <license>Custom licence</license>
 
+  <metadata key="owner">phive team</metadata>
+  <metadata key="source-url">
+    https://github.com/phax/phive
+  </metadata>
+  <metadata key="ves-internal">reserved key</metadata>
+
   <xsd>
     <resource>
       <groupId>com.helger.phive.test</groupId>

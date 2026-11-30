@@ -39,8 +39,10 @@ import com.helger.base.string.StringHelper;
 import com.helger.base.string.StringImplode;
 import com.helger.base.timing.StopWatch;
 import com.helger.collection.commons.CommonsArrayList;
+import com.helger.collection.commons.CommonsLinkedHashMap;
 import com.helger.collection.commons.CommonsLinkedHashSet;
 import com.helger.collection.commons.ICommonsList;
+import com.helger.collection.commons.ICommonsOrderedMap;
 import com.helger.collection.commons.ICommonsSet;
 import com.helger.datetime.helper.PDTFactory;
 import com.helger.diagnostics.error.IError;
@@ -65,6 +67,7 @@ import com.helger.phive.ves.model.v1.VESStatus1Helper;
 import com.helger.phive.ves.model.v1.VESStatus1Marshaller;
 import com.helger.phive.ves.v10.VesCustomErrorType;
 import com.helger.phive.ves.v10.VesErrorLevelType;
+import com.helger.phive.ves.v10.VesMetadataType;
 import com.helger.phive.ves.v10.VesNamespaceListType;
 import com.helger.phive.ves.v10.VesNamespaceType;
 import com.helger.phive.ves.v10.VesOutputType;
@@ -102,6 +105,28 @@ public final class VESLoader
 
   /** The only supported precondition type */
   public static final String PRECONDITION_TYPE_XPATH = "xpath";
+
+  /**
+   * Metadata keys starting with this prefix are reserved for phive. They are loaded like all other
+   * keys - their treatment is up to the application.
+   *
+   * @since 12.5.0
+   */
+  public static final String METADATA_KEY_RESERVED_PREFIX = "ves-";
+
+  /**
+   * The maximum length of a metadata key. Same as for SMP custom properties.
+   *
+   * @since 12.5.0
+   */
+  public static final int METADATA_KEY_MAX_LEN = 256;
+
+  /**
+   * The maximum length of a metadata value. Same as for SMP custom properties.
+   *
+   * @since 12.5.0
+   */
+  public static final int METADATA_VALUE_MAX_LEN = 256;
 
   public static final boolean DEFAULT_USE_EAGER_REQUIREMENT_LOADING = false;
   public static final boolean DEFAULT_RESOLVE_PSEUDO_VERSIONS = true;
@@ -510,6 +535,116 @@ public final class VESLoader
     }
   }
 
+  /**
+   * Check if the provided metadata key is valid or not. Valid keys have a length between 1 and
+   * {@link #METADATA_KEY_MAX_LEN} and must only contain the characters a-z, A-Z, 0-9, dot, minus
+   * or underscore. These are the same rules as for SMP custom property names.
+   *
+   * @param sKey
+   *        The key to check. May be <code>null</code>.
+   * @return <code>true</code> if the key is valid, <code>false</code> if not.
+   * @since 12.5.0
+   */
+  public static boolean isValidMetadataKey (@Nullable final String sKey)
+  {
+    if (sKey == null)
+      return false;
+    final int nLen = sKey.length ();
+    if (nLen == 0 || nLen > METADATA_KEY_MAX_LEN)
+      return false;
+    for (final char c : sKey.toCharArray ())
+      if (!((c >= 'a' && c <= 'z') ||
+            (c >= 'A' && c <= 'Z') ||
+            (c >= '0' && c <= '9') ||
+            c == '.' ||
+            c == '-' ||
+            c == '_'))
+        return false;
+    return true;
+  }
+
+  /**
+   * Check if the provided metadata value is valid or not. Valid values have a length between 0 and
+   * {@link #METADATA_VALUE_MAX_LEN} and must not contain newline characters ({@code \r},
+   * {@code \n}) or the null character ({@code \0}). These are the same rules as for SMP custom
+   * property values.
+   *
+   * @param sValue
+   *        The value to check. May be <code>null</code>.
+   * @return <code>true</code> if the value is valid, <code>false</code> if not.
+   * @since 12.5.0
+   */
+  public static boolean isValidMetadataValue (@Nullable final String sValue)
+  {
+    if (sValue == null)
+      return false;
+    if (sValue.length () > METADATA_VALUE_MAX_LEN)
+      return false;
+    for (final char c : sValue.toCharArray ())
+      if (c == '\r' || c == '\n' || c == '\0')
+        return false;
+    return true;
+  }
+
+  /**
+   * Read the metadata entries of a VES. Values are trimmed before they are checked, keys are not.
+   *
+   * @param aSrcVes
+   *        The source VES. May not be <code>null</code>.
+   * @param aErrorList
+   *        The error list to add errors to. May not be <code>null</code>.
+   * @return <code>null</code> if at least one metadata entry is invalid.
+   */
+  @Nullable
+  private static ICommonsOrderedMap <String, String> _readMetadata (@NonNull final VesType aSrcVes,
+                                                                    @NonNull final ErrorList aErrorList)
+  {
+    final ICommonsOrderedMap <String, String> ret = new CommonsLinkedHashMap <> ();
+    boolean bError = false;
+    for (final VesMetadataType aSrcMetadata : aSrcVes.getMetadata ())
+    {
+      final String sKey = aSrcMetadata.getKey ();
+      final String sValue = StringHelper.getNotNull (StringHelper.trim (aSrcMetadata.getValue ()));
+      if (!isValidMetadataKey (sKey))
+      {
+        aErrorList.add (SingleError.builderError ()
+                                   .errorText ("The 'metadata' key '" +
+                                               sKey +
+                                               "' is invalid. It must have 1 to " +
+                                               METADATA_KEY_MAX_LEN +
+                                               " characters and may only contain the characters a-z, A-Z, 0-9, dot, minus and underscore")
+                                   .build ());
+        bError = true;
+      }
+      else
+        if (ret.containsKey (sKey))
+        {
+          aErrorList.add (SingleError.builderError ()
+                                     .errorText ("The 'metadata' key '" + sKey + "' is contained more than once")
+                                     .build ());
+          bError = true;
+        }
+        else
+          if (!isValidMetadataValue (sValue))
+          {
+            aErrorList.add (SingleError.builderError ()
+                                       .errorText ("The value of the 'metadata' key '" +
+                                                   sKey +
+                                                   "' is invalid. It may have at most " +
+                                                   METADATA_VALUE_MAX_LEN +
+                                                   " characters and must not contain line breaks or the null character")
+                                       .build ());
+            bError = true;
+          }
+          else
+          {
+            // Keys starting with METADATA_KEY_RESERVED_PREFIX are loaded as well
+            ret.put (sKey, sValue);
+          }
+    }
+    return bError ? null : ret;
+  }
+
   @Nullable
   private LoadedVES _convertToLoadedVES (@NonNull final IValidationExecutorSetStatus aStatus,
                                          final LoadedVES.@Nullable RequiredVES aLoadingRequiredVES,
@@ -526,6 +661,10 @@ public final class VESLoader
                                                          : !aSrcVes.getSchematron ().isEmpty () ? EVESSyntax.SCHEMATRON
                                                                                                 : EVESSyntax.EDIFACT;
 
+    final ICommonsOrderedMap <String, String> aMetadata = _readMetadata (aSrcVes, aLoadingErrors);
+    if (aMetadata == null)
+      return null;
+
     // Extract data
     final LoadedVES.Header aHeader = new LoadedVES.Header (_createVESIDUnchecked (aSrcVes.getGroupId (),
                                                                                   aSrcVes.getArtifactId (),
@@ -536,7 +675,8 @@ public final class VESLoader
                                                            eSyntax,
                                                            new CommonsArrayList <> (aSrcVes.getLicense (),
                                                                                     x -> new LoadedVES.License (StringHelper.getNotNull (StringHelper.trim (x.getValue ())),
-                                                                                                                x.getSpdxid ())));
+                                                                                                                x.getSpdxid ())),
+                                                           aMetadata);
     final LoadedVES ret = new LoadedVES (aHeader, aStatus);
     if (aSrcVes.getRequires () != null)
     {
