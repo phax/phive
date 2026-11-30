@@ -400,6 +400,7 @@ v12.5.0 - work in progress
 * The VES engine now applies the `catalog` of `xsd` elements with the resource type `xsd`; previously it was ignored with a warning
 * A `catalog` entry of an `xsd` element must reference a resource of type `xsd`, otherwise loading the VES fails
 * The `id` of a `system` catalog entry and the referenced system ID are normalised before comparison (e.g. `./common.xsd` matches `common.xsd`)
+* Removed the misleading warning about missing catalog support for public IDs; XML Schema imports and includes never provide one, and the `public` catalog entries match namespace URIs
 
 v12.4.0 - 2026-11-28
 * Created new submodule `phive-result-pdf` for generating PDF validation result reports (`PhivePdfHelper`), with optional PDF/A (all levels supported by ph-pdf-layout) and PDF/UA.

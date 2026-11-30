@@ -30,6 +30,7 @@ This XML Schema is used to describe "Validation Execution Sets" as used by the p
 Version history:
   * 2026-11-29 - v1.0.0-RC8
     * Added the optional "namespaces" element to the "VesXsdType" type, to be used by the XPath expression of the "precondition"
+    * Clarified the documentation of the "public" catalog entries (only documentation changes)
   * 2026-11-13 - v1.0.0-RC7
     * Added the optional "partial" element to the "VesSchematronType" type, to apply a Schematron on parts of a document only
     * Added the optional "partialRequires" elements to the "VesType" type, to apply other VES on parts of a document only
@@ -220,7 +221,11 @@ Version history:
     </xs:sequence>
     <xs:attribute name="uri" type="xs:string" use="required">
       <xs:annotation>
-        <xs:documentation>The namespace URI to rewrite</xs:documentation>
+        <xs:documentation>
+          The namespace URI to rewrite. Note: this is not an XML Catalog public ID - it is compared against
+          the namespace URI of xs:import, but also of xs:include, where it is the target namespace of the
+          including XML Schema.
+        </xs:documentation>
       </xs:annotation>
     </xs:attribute>
   </xs:complexType>
@@ -244,7 +249,10 @@ Version history:
     <xs:choice minOccurs="0" maxOccurs="unbounded">
       <xs:element name="public" type="VesXsdCatalogItemPublicType">
         <xs:annotation>
-          <xs:documentation>Contains a single catalog item to rewrite includes by namespace URI</xs:documentation>
+          <xs:documentation>
+            Contains a single catalog item to rewrite includes by namespace URI. Public IDs (as used for
+            DTDs) are not supported, because XML Schema imports and includes never provide one.
+          </xs:documentation>
         </xs:annotation>
       </xs:element>
       <xs:element name="system" type="VesXsdCatalogItemSystemType">

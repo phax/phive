@@ -140,16 +140,12 @@ public class DefaultVESLoaderXSD implements IVESLoaderXSD
   /**
    * Create the resource resolver used to resolve the XML Schemas referenced by the main XML Schema.
    * Catalog entries have precedence, followed by the entries of the ZIP file (if any) and finally
-   * the default resolution.
+   * the default resolution. Public IDs are not used for catalog lookups.
    *
    * @param aCatalogEntries
    *        The catalog entries to use. May not be <code>null</code> but maybe empty.
    * @param aZIPContent
    *        The ZIP content, if the resource type is a ZIP file. May be <code>null</code>.
-   * @param sResourceType
-   *        The resource type of the main XML Schema. Only used for messages.
-   * @param aErrorList
-   *        The error list to be filled. May not be <code>null</code>.
    * @param aAsyncLoader
    *        The loader for the catalog resources. May not be <code>null</code>.
    * @return The new resource resolver. Never <code>null</code>.
@@ -157,8 +153,6 @@ public class DefaultVESLoaderXSD implements IVESLoaderXSD
   @NonNull
   private static LSResourceResolver _createResourceResolver (@NonNull final VESCatalog aCatalogEntries,
                                                              @Nullable final InMemoryZipContent aZIPContent,
-                                                             @NonNull final String sResourceType,
-                                                             @NonNull final ErrorList aErrorList,
                                                              @NonNull final IVESAsyncLoader aAsyncLoader)
   {
     return new SimpleLSResourceResolver ()
@@ -232,17 +226,8 @@ public class DefaultVESLoaderXSD implements IVESLoaderXSD
             }
           }
 
-          if (StringHelper.isNotEmpty (sPublicId))
-          {
-            // TODO implement catalog support
-            final String sMsg = "XSD resource type '" +
-                                sResourceType +
-                                "' does not yet support catalog entries for PUBLIC ID ('" +
-                                sPublicId +
-                                "')";
-            LOGGER.warn (sMsg);
-            aErrorList.add (SingleError.builderWarn ().errorText (sMsg).build ());
-          }
+          // Public IDs are not used: XML Schema imports and includes never provide one. They only
+          // occur for DTDs referenced via a DOCTYPE, which use the default resolution
 
           if (StringHelper.isNotEmpty (sSystemId))
           {
@@ -431,8 +416,6 @@ public class DefaultVESLoaderXSD implements IVESLoaderXSD
           // Resolve the referenced XML Schemas via the catalog
           final LSResourceResolver aResResolver = _createResourceResolver (aCatalogEntries,
                                                                            null,
-                                                                           sResourceType,
-                                                                           aErrorList,
                                                                            aAsyncLoader);
           final Schema aSchema = new XMLSchemaCache (aResResolver).getSchema (aRepoRes);
           if (aSchema == null)
@@ -509,8 +492,6 @@ public class DefaultVESLoaderXSD implements IVESLoaderXSD
         // file
         final LSResourceResolver aResResolver = _createResourceResolver (aCatalogEntries,
                                                                          aZIPContent,
-                                                                         sResourceType,
-                                                                         aErrorList,
                                                                          aAsyncLoader);
 
         // Now create the parsed XML Schema using a ResourceResolver and an

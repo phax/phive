@@ -21,12 +21,17 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import java.io.File;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.Locale;
 
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
 
 import com.helger.diagnostics.error.list.ErrorList;
 import com.helger.diver.api.coord.DVRCoordinate;
@@ -56,11 +61,14 @@ import com.helger.xml.serialize.read.DOMReader;
 public final class DefaultVESLoaderXSDCatalogTest
 {
   private static final String GROUP_ID = "com.helger.phive.test";
-  private static final String COMMON_XSD = "<xs:schema xmlns:xs='http://www.w3.org/2001/XMLSchema' targetNamespace='urn:common'>" +
-                                           "<xs:simpleType name='CommonType'>" +
-                                           "<xs:restriction base='xs:string'><xs:enumeration value='ok' /></xs:restriction>" +
-                                           "</xs:simpleType>" +
-                                           "</xs:schema>";
+  private static final String COMMON_XSD_BODY = "<xs:schema xmlns:xs='http://www.w3.org/2001/XMLSchema' targetNamespace='urn:common'>" +
+                                                "<xs:simpleType name='CommonType'>" +
+                                                "<xs:restriction base='xs:string'><xs:enumeration value='ok' /></xs:restriction>" +
+                                                "</xs:simpleType>" +
+                                                "</xs:schema>";
+
+  @Rule
+  public final TemporaryFolder m_aTempFolder = new TemporaryFolder ();
 
   @NonNull
   private static String _mainXSD (@NonNull final String sSchemaLocation)
@@ -104,6 +112,7 @@ public final class DefaultVESLoaderXSDCatalogTest
 
   @Nullable
   private static IValidationExecutor <IValidationSourceXML> _load (@NonNull final String sMainXSD,
+                                                                  @NonNull final String sCommonXSD,
                                                                   @NonNull final VesXsdCatalogType aCatalog,
                                                                   @NonNull final ErrorList aErrorList)
   {
@@ -116,7 +125,7 @@ public final class DefaultVESLoaderXSDCatalogTest
                      .isSuccess ());
     assertTrue (aRepo.write (RepoStorageKeyOfArtefact.of (DVRCoordinate.parseOrNull (GROUP_ID + ":common:1.0"),
                                                           DefaultVESLoaderXSD.FILE_EXT_XSD),
-                             RepoStorageContentByteArray.of (COMMON_XSD.getBytes (StandardCharsets.UTF_8)))
+                             RepoStorageContentByteArray.of (sCommonXSD.getBytes (StandardCharsets.UTF_8)))
                      .isSuccess ());
 
     final VesXsdType aXSD = new VesXsdType ();
@@ -166,7 +175,7 @@ public final class DefaultVESLoaderXSDCatalogTest
     aCatalog.addPublicOrSystem (_system ("common.xsd", DefaultVESLoaderXSD.RESOURCE_TYPE_XSD));
 
     final ErrorList aErrorList = new ErrorList ();
-    _assertResolved (_load (_mainXSD ("./common.xsd"), aCatalog, aErrorList), aErrorList);
+    _assertResolved (_load (_mainXSD ("./common.xsd"), COMMON_XSD_BODY, aCatalog, aErrorList), aErrorList);
   }
 
   @Test
@@ -177,7 +186,7 @@ public final class DefaultVESLoaderXSDCatalogTest
     aCatalog.addPublicOrSystem (_public ("urn:common"));
 
     final ErrorList aErrorList = new ErrorList ();
-    _assertResolved (_load (_mainXSD ("does-not-exist.xsd"), aCatalog, aErrorList), aErrorList);
+    _assertResolved (_load (_mainXSD ("does-not-exist.xsd"), COMMON_XSD_BODY, aCatalog, aErrorList), aErrorList);
   }
 
   @Test
@@ -187,7 +196,7 @@ public final class DefaultVESLoaderXSDCatalogTest
     aCatalog.addPublicOrSystem (_system ("common.xsd", DefaultVESLoaderXSD.RESOURCE_TYPE_ZIP));
 
     final ErrorList aErrorList = new ErrorList ();
-    assertNull (_load (_mainXSD ("common.xsd"), aCatalog, aErrorList));
+    assertNull (_load (_mainXSD ("common.xsd"), COMMON_XSD_BODY, aCatalog, aErrorList));
     assertTrue (aErrorList.toString (),
                 aErrorList.toString ().contains ("must reference a resource of type 'xsd' but references type 'zip'"));
   }
@@ -200,7 +209,26 @@ public final class DefaultVESLoaderXSDCatalogTest
     aCatalog.addPublicOrSystem (_system ("./common.xsd", DefaultVESLoaderXSD.RESOURCE_TYPE_XSD));
 
     final ErrorList aErrorList = new ErrorList ();
-    assertNull (_load (_mainXSD ("common.xsd"), aCatalog, aErrorList));
+    assertNull (_load (_mainXSD ("common.xsd"), COMMON_XSD_BODY, aCatalog, aErrorList));
     assertTrue (aErrorList.toString (), aErrorList.toString ().contains ("is already present"));
+  }
+
+  @Test
+  public void testPublicIDOfDTDIgnored () throws IOException
+  {
+    // An imported XSD with a DOCTYPE provides a public ID - it must not lead to a warning
+    final File aDTD = m_aTempFolder.newFile ("test.dtd");
+    Files.writeString (aDTD.toPath (), "<!ELEMENT xs:schema ANY>", StandardCharsets.UTF_8);
+    final String sCommonXSD = "<!DOCTYPE xs:schema PUBLIC \"-//phive//DTD test//EN\" \"" +
+                              aDTD.toURI ().toString () +
+                              "\">" +
+                              COMMON_XSD_BODY;
+
+    final VesXsdCatalogType aCatalog = new VesXsdCatalogType ();
+    aCatalog.addPublicOrSystem (_public ("urn:common"));
+
+    final ErrorList aErrorList = new ErrorList ();
+    _assertResolved (_load (_mainXSD ("common.xsd"), sCommonXSD, aCatalog, aErrorList), aErrorList);
+    assertTrue (aErrorList.toString (), aErrorList.isEmpty ());
   }
 }
