@@ -20,6 +20,7 @@ import java.time.OffsetDateTime;
 import java.util.Collection;
 import java.util.List;
 
+import javax.xml.namespace.NamespaceContext;
 import javax.xml.xpath.XPathExpression;
 
 import org.jspecify.annotations.NonNull;
@@ -381,8 +382,14 @@ public class VesXmlBuilder
    *        the complete source document for the executors to be applied. May be <code>null</code>.
    * @return this for chaining
    * @since 12.3.0
+   * @deprecated Use
+   *             {@link #addPartialVES(IValidationExecutorSet, XSDPartialContext, String, NamespaceContext)}
+   *             instead, because an {@link XPathExpression} is not thread-safe and all evaluations
+   *             of it need to be synchronised
    */
   @NonNull
+  @Deprecated (forRemoval = true, since = "12.5.0")
+  @SuppressWarnings ("removal")
   public VesXmlBuilder addPartialVES (@NonNull final IValidationExecutorSet <IValidationSourceXML> aVES,
                                       @NonNull final XSDPartialContext aPartialContext,
                                       @Nullable final XPathExpression aPrerequisiteXPath)
@@ -391,6 +398,44 @@ public class VesXmlBuilder
     ValueEnforcer.notNull (aPartialContext, "PartialContext");
     for (final IValidationExecutor <IValidationSourceXML> aVE : aVES)
       m_aExecutors.add (new ValidationExecutorPartial (aVE, aPartialContext, aPrerequisiteXPath));
+    return this;
+  }
+
+  /**
+   * Add all executors of another VES, but applied on parts of the source document only. Each
+   * executor of the other VES is wrapped in a {@link ValidationExecutorPartial} using the provided
+   * partial context and prerequisite. Use this e.g. to validate a business document contained in an
+   * envelope (like the SBDH) with the existing VES of that business document.
+   *
+   * @param aVES
+   *        The VES whose executors should be applied on the parts. May not be <code>null</code>.
+   * @param aPartialContext
+   *        The partial context that defines the rules for finding the parts to validate. May not be
+   *        <code>null</code>.
+   * @param sPrerequisiteXPath
+   *        The optional prerequisite XPath expression that must evaluate to <code>true</code> on
+   *        the complete source document for the executors to be applied. May be <code>null</code>.
+   * @param aPrerequisiteNamespaceContext
+   *        The namespace context used to resolve the prefixes of the prerequisite XPath expression.
+   *        May be <code>null</code>.
+   * @return this for chaining
+   * @throws IllegalArgumentException
+   *         if the prerequisite XPath expression cannot be compiled
+   * @since 12.5.0
+   */
+  @NonNull
+  public VesXmlBuilder addPartialVES (@NonNull final IValidationExecutorSet <IValidationSourceXML> aVES,
+                                      @NonNull final XSDPartialContext aPartialContext,
+                                      @Nullable final String sPrerequisiteXPath,
+                                      @Nullable final NamespaceContext aPrerequisiteNamespaceContext)
+  {
+    ValueEnforcer.notNull (aVES, "VES");
+    ValueEnforcer.notNull (aPartialContext, "PartialContext");
+    for (final IValidationExecutor <IValidationSourceXML> aVE : aVES)
+      m_aExecutors.add (new ValidationExecutorPartial (aVE,
+                                                       aPartialContext,
+                                                       sPrerequisiteXPath,
+                                                       aPrerequisiteNamespaceContext));
     return this;
   }
 

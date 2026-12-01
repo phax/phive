@@ -18,17 +18,20 @@ package com.helger.phive.xml.partial;
 
 import java.util.Locale;
 
+import javax.xml.namespace.NamespaceContext;
 import javax.xml.xpath.XPathConstants;
 import javax.xml.xpath.XPathExpression;
 import javax.xml.xpath.XPathExpressionException;
 
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
+import org.w3c.dom.Node;
 import org.w3c.dom.NodeList;
 
 import com.helger.annotation.style.ReturnsMutableCopy;
 import com.helger.base.enforce.ValueEnforcer;
 import com.helger.base.hashcode.HashCodeGenerator;
+import com.helger.base.string.StringHelper;
 import com.helger.base.timing.StopWatch;
 import com.helger.base.tostring.ToStringGenerator;
 import com.helger.diagnostics.error.SingleError;
@@ -40,6 +43,7 @@ import com.helger.phive.api.validity.IValidityDeterminator;
 import com.helger.phive.xml.source.IValidationSourceXML;
 import com.helger.phive.xml.source.ValidationSourceXML;
 import com.helger.phive.xml.xsd.XSDPartialContext;
+import com.helger.xml.xpath.XPathHelper;
 
 /**
  * A generic validation executor that applies another (wrapped) executor not on the source document
@@ -59,6 +63,12 @@ import com.helger.phive.xml.xsd.XSDPartialContext;
  * <p>
  * The validation artefact and the "stop validation on error" setting are taken from the wrapped
  * executor, so that the validation results look like the ones of the wrapped executor.
+ * <p>
+ * An {@link XPathExpression} is not thread-safe according to its specification. Therefore the
+ * prerequisite is stored as a String together with its namespace context and a new
+ * {@link XPathExpression} is compiled for every evaluation, so that an executor can be used from
+ * multiple threads at the same time. Only the deprecated constructor with a pre-compiled
+ * {@link XPathExpression} synchronises the evaluation on that object instead.
  *
  * @author Philip Helger
  * @since 12.3.0
@@ -68,10 +78,29 @@ public class ValidationExecutorPartial extends
 {
   private final IValidationExecutor <IValidationSourceXML> m_aWrappedExecutor;
   private final XSDPartialContext m_aPartialContext;
+  private final String m_sPrerequisiteXPath;
+  private final NamespaceContext m_aPrerequisiteNamespaceContext;
   private final XPathExpression m_aPrerequisiteXPath;
 
+  private ValidationExecutorPartial (@NonNull final IValidationExecutor <IValidationSourceXML> aWrappedExecutor,
+                                     @NonNull final XSDPartialContext aPartialContext,
+                                     @Nullable final String sPrerequisiteXPath,
+                                     @Nullable final NamespaceContext aPrerequisiteNamespaceContext,
+                                     @Nullable final XPathExpression aPrerequisiteXPath)
+  {
+    super (ValueEnforcer.notNull (aWrappedExecutor, "WrappedExecutor").getValidationArtefact ());
+    ValueEnforcer.notNull (aPartialContext, "PartialContext");
+
+    m_aWrappedExecutor = aWrappedExecutor;
+    m_aPartialContext = aPartialContext;
+    m_sPrerequisiteXPath = sPrerequisiteXPath;
+    m_aPrerequisiteNamespaceContext = aPrerequisiteNamespaceContext;
+    m_aPrerequisiteXPath = aPrerequisiteXPath;
+    setStopValidationOnError (aWrappedExecutor.isStopValidationOnError ());
+  }
+
   /**
-   * Constructor
+   * Constructor with a pre-compiled prerequisite XPath expression.
    *
    * @param aWrappedExecutor
    *        The executor to be applied on each matching part. May not be <code>null</code>.
@@ -82,18 +111,51 @@ public class ValidationExecutorPartial extends
    *        The optional prerequisite XPath expression that must evaluate to <code>true</code> on
    *        the complete source document for the validation to be performed. May be
    *        <code>null</code>.
+   * @deprecated Use
+   *             {@link #ValidationExecutorPartial(IValidationExecutor, XSDPartialContext, String, NamespaceContext)}
+   *             instead, because an {@link XPathExpression} is not thread-safe and all evaluations
+   *             of it need to be synchronised
    */
+  @Deprecated (forRemoval = true, since = "12.5.0")
   public ValidationExecutorPartial (@NonNull final IValidationExecutor <IValidationSourceXML> aWrappedExecutor,
                                     @NonNull final XSDPartialContext aPartialContext,
                                     @Nullable final XPathExpression aPrerequisiteXPath)
   {
-    super (ValueEnforcer.notNull (aWrappedExecutor, "WrappedExecutor").getValidationArtefact ());
-    ValueEnforcer.notNull (aPartialContext, "PartialContext");
+    this (aWrappedExecutor, aPartialContext, null, null, aPrerequisiteXPath);
+  }
 
-    m_aWrappedExecutor = aWrappedExecutor;
-    m_aPartialContext = aPartialContext;
-    m_aPrerequisiteXPath = aPrerequisiteXPath;
-    setStopValidationOnError (aWrappedExecutor.isStopValidationOnError ());
+  /**
+   * Constructor
+   *
+   * @param aWrappedExecutor
+   *        The executor to be applied on each matching part. May not be <code>null</code>.
+   * @param aPartialContext
+   *        The partial context that defines the rules for finding the parts to validate. May not be
+   *        <code>null</code>.
+   * @param sPrerequisiteXPath
+   *        The optional prerequisite XPath expression that must evaluate to <code>true</code> on
+   *        the complete source document for the validation to be performed. May be
+   *        <code>null</code>.
+   * @param aPrerequisiteNamespaceContext
+   *        The namespace context used to resolve the prefixes of the prerequisite XPath expression.
+   *        May be <code>null</code>.
+   * @throws IllegalArgumentException
+   *         if the prerequisite XPath expression cannot be compiled
+   * @since 12.5.0
+   */
+  public ValidationExecutorPartial (@NonNull final IValidationExecutor <IValidationSourceXML> aWrappedExecutor,
+                                    @NonNull final XSDPartialContext aPartialContext,
+                                    @Nullable final String sPrerequisiteXPath,
+                                    @Nullable final NamespaceContext aPrerequisiteNamespaceContext)
+  {
+    this (aWrappedExecutor,
+          aPartialContext,
+          StringHelper.isEmpty (sPrerequisiteXPath) ? null : sPrerequisiteXPath,
+          aPrerequisiteNamespaceContext,
+          null);
+    // Compile once, to detect errors early
+    if (m_sPrerequisiteXPath != null)
+      XPathHelper.createNewXPathExpression (aPrerequisiteNamespaceContext, m_sPrerequisiteXPath);
   }
 
   /**
@@ -115,12 +177,75 @@ public class ValidationExecutorPartial extends
   }
 
   /**
-   * @return The optional prerequisite XPath expression. May be <code>null</code>.
+   * @return The optional prerequisite XPath expression. May be <code>null</code>. If this executor
+   *         was created with a prerequisite XPath String, a new {@link XPathExpression} is compiled
+   *         on each call.
+   * @deprecated An {@link XPathExpression} is not thread-safe. Use
+   *             {@link #getPrerequisiteXPathString()} instead.
    */
   @Nullable
+  @Deprecated (forRemoval = true, since = "12.5.0")
   public final XPathExpression getPrerequisiteXPath ()
   {
+    if (m_sPrerequisiteXPath != null)
+      return XPathHelper.createNewXPathExpression (m_aPrerequisiteNamespaceContext, m_sPrerequisiteXPath);
     return m_aPrerequisiteXPath;
+  }
+
+  /**
+   * @return The optional prerequisite XPath expression. May be <code>null</code>. Is also
+   *         <code>null</code> if this executor was created with a pre-compiled prerequisite
+   *         {@link XPathExpression}.
+   * @since 12.5.0
+   */
+  @Nullable
+  public final String getPrerequisiteXPathString ()
+  {
+    return m_sPrerequisiteXPath;
+  }
+
+  /**
+   * @return The namespace context used to resolve the prefixes of
+   *         {@link #getPrerequisiteXPathString()}. May be <code>null</code>.
+   * @since 12.5.0
+   */
+  @Nullable
+  public final NamespaceContext getPrerequisiteNamespaceContext ()
+  {
+    return m_aPrerequisiteNamespaceContext;
+  }
+
+  /**
+   * Evaluate the prerequisite on the provided node.
+   *
+   * @param aNode
+   *        The node to evaluate the prerequisite on. May not be <code>null</code>.
+   * @return <code>true</code> if there is no prerequisite or if it is fulfilled.
+   * @throws XPathExpressionException
+   *         If the expression cannot be evaluated
+   */
+  private boolean _isPrerequisiteFulfilled (@NonNull final Node aNode) throws XPathExpressionException
+  {
+    final Boolean aResult;
+    if (m_sPrerequisiteXPath != null)
+    {
+      // A new expression per evaluation - thread-safe
+      final XPathExpression aXE = XPathHelper.createNewXPathExpression (m_aPrerequisiteNamespaceContext,
+                                                                        m_sPrerequisiteXPath);
+      aResult = (Boolean) aXE.evaluate (aNode, XPathConstants.BOOLEAN);
+    }
+    else
+      if (m_aPrerequisiteXPath != null)
+      {
+        // Shared pre-compiled expression
+        synchronized (m_aPrerequisiteXPath)
+        {
+          aResult = (Boolean) m_aPrerequisiteXPath.evaluate (aNode, XPathConstants.BOOLEAN);
+        }
+      }
+      else
+        return true;
+    return aResult.booleanValue ();
   }
 
   @NonNull
@@ -132,26 +257,19 @@ public class ValidationExecutorPartial extends
 
     final StopWatch aSW = StopWatch.createdStarted ();
 
-    if (m_aPrerequisiteXPath != null)
+    final boolean bPrerequisiteFulfilled;
+    try
     {
-      final Boolean aPrereqResult;
-      try
-      {
-        // XPathExpression is not thread-safe
-        synchronized (m_aPrerequisiteXPath)
-        {
-          aPrereqResult = (Boolean) m_aPrerequisiteXPath.evaluate (aSource.getNode (), XPathConstants.BOOLEAN);
-        }
-      }
-      catch (final XPathExpressionException ex)
-      {
-        throw new IllegalStateException (ex);
-      }
-      if (!aPrereqResult.booleanValue ())
-      {
-        // Prerequisite not fulfilled - nothing to validate
-        return ValidationResult.createSkippedResult (getValidationArtefact ());
-      }
+      bPrerequisiteFulfilled = _isPrerequisiteFulfilled (aSource.getNode ());
+    }
+    catch (final XPathExpressionException ex)
+    {
+      throw new IllegalStateException (ex);
+    }
+    if (!bPrerequisiteFulfilled)
+    {
+      // Prerequisite not fulfilled - nothing to validate
+      return ValidationResult.createSkippedResult (getValidationArtefact ());
     }
 
     final NodeList aNodeSet;
@@ -212,6 +330,8 @@ public class ValidationExecutorPartial extends
   {
     final ValidationExecutorPartial ret = new ValidationExecutorPartial (m_aWrappedExecutor.getClone (),
                                                                          m_aPartialContext,
+                                                                         m_sPrerequisiteXPath,
+                                                                         m_aPrerequisiteNamespaceContext,
                                                                          m_aPrerequisiteXPath);
     ret.setStopValidationOnError (isStopValidationOnError ());
     return ret;
@@ -240,7 +360,9 @@ public class ValidationExecutorPartial extends
     return ToStringGenerator.getDerived (super.toString ())
                             .append ("WrappedExecutor", m_aWrappedExecutor)
                             .append ("PartialContext", m_aPartialContext)
-                            .append ("PrerequisiteXPath", m_aPrerequisiteXPath)
+                            .appendIfNotNull ("PrerequisiteXPathString", m_sPrerequisiteXPath)
+                            .appendIfNotNull ("PrerequisiteNamespaceContext", m_aPrerequisiteNamespaceContext)
+                            .appendIfNotNull ("PrerequisiteXPath", m_aPrerequisiteXPath)
                             .getToString ();
   }
 
@@ -258,6 +380,6 @@ public class ValidationExecutorPartial extends
   public static ValidationExecutorPartial create (@NonNull final IValidationExecutor <IValidationSourceXML> aWrappedExecutor,
                                                   @NonNull final XSDPartialContext aPartialContext)
   {
-    return new ValidationExecutorPartial (aWrappedExecutor, aPartialContext, null);
+    return new ValidationExecutorPartial (aWrappedExecutor, aPartialContext, (String) null, (NamespaceContext) null);
   }
 }

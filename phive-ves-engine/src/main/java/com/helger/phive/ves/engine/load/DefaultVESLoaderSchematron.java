@@ -18,9 +18,6 @@ package com.helger.phive.ves.engine.load;
 
 import java.util.List;
 
-import javax.xml.xpath.XPath;
-import javax.xml.xpath.XPathExpression;
-
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -247,21 +244,23 @@ public class DefaultVESLoaderSchematron implements IVESLoaderSchematron
                                                                    @NonNull final MapBasedNamespaceContext aNSCtx,
                                                                    @NonNull final ErrorList aErrorList)
   {
-    final XPath aXPath = VESLoader.internalCreateXPath (aNSCtx);
-    final XSDPartialContext aPartialContext = VESLoader.internalCreatePartialContext (aPartial, aXPath, aErrorList);
+    final XSDPartialContext aPartialContext = VESLoader.internalCreatePartialContext (aPartial, aNSCtx, aErrorList);
     if (aPartialContext == null)
       return null;
 
     // The precondition is evaluated on the complete document
-    XPathExpression aPrerequisiteXPath = null;
+    String sPrerequisiteXPath = null;
     if (aPrecondition != null)
     {
-      aPrerequisiteXPath = VESLoader.internalCreatePreconditionXPath (aPrecondition, aXPath, aErrorList);
-      if (aPrerequisiteXPath == null)
+      // Compile once, to detect errors when loading
+      if (VESLoader.internalCreatePreconditionXPath (aPrecondition,
+                                                     VESLoader.internalCreateXPath (aNSCtx),
+                                                     aErrorList) == null)
         return null;
+      sPrerequisiteXPath = VESLoader.internalGetPreconditionXPath (aPrecondition, aErrorList);
     }
 
-    return new ValidationExecutorPartial (aExecutorSCH, aPartialContext, aPrerequisiteXPath);
+    return new ValidationExecutorPartial (aExecutorSCH, aPartialContext, sPrerequisiteXPath, aNSCtx);
   }
 
   @NonNull

@@ -22,7 +22,6 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
-import javax.xml.xpath.XPathExpression;
 import javax.xml.xpath.XPathExpressionException;
 
 import org.junit.Test;
@@ -30,7 +29,6 @@ import org.junit.Test;
 import com.helger.io.resource.ClassPathResource;
 import com.helger.io.resource.IReadableResource;
 import com.helger.phive.api.EValidationType;
-import com.helger.xml.xpath.XPathHelper;
 
 /**
  * Test class for class {@link ValidationExecutorXSDPartialBuilder}.
@@ -45,8 +43,7 @@ public class ValidationExecutorXSDPartialBuilderTest
 
   private static XSDPartialContext _ctx () throws XPathExpressionException
   {
-    final XPathExpression aXE = XPathHelper.createNewXPath ().compile ("/root/child");
-    return XSDPartialContext.builder ().xpathExpression (aXE).build ();
+    return XSDPartialContext.builder ().xpath ("/root/child", null).build ();
   }
 
   @Test

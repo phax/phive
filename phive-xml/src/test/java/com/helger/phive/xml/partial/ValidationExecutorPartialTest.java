@@ -19,6 +19,8 @@ package com.helger.phive.xml.partial;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import javax.xml.xpath.XPath;
@@ -43,6 +45,7 @@ import com.helger.phive.xml.schematron.ValidationExecutorSchematronBuilder;
 import com.helger.phive.xml.source.IValidationSourceXML;
 import com.helger.phive.xml.source.ValidationSourceXML;
 import com.helger.phive.xml.xsd.XSDPartialContext;
+import com.helger.phive.xml.xsd.XSDPartialContext.XSDPartialContextBuilder;
 import com.helger.xml.namespace.MapBasedNamespaceContext;
 import com.helger.xml.serialize.read.DOMReader;
 import com.helger.xml.xpath.XPathHelper;
@@ -61,20 +64,17 @@ public final class ValidationExecutorPartialTest
   // Missing IssueDate
   private static final String INVALID_INVOICE = "<inv:Invoice><inv:ID>INV-002</inv:ID></inv:Invoice>";
 
-  private static final XPath XP;
-  static
-  {
-    final MapBasedNamespaceContext aNSCtx = new MapBasedNamespaceContext ();
-    aNSCtx.addMapping ("env", "urn:test:envelope");
-    aNSCtx.addMapping ("inv", "urn:test:invoice");
-    XP = XPathHelper.createNewXPath ();
-    XP.setNamespaceContext (aNSCtx);
-  }
+  private static final String PREREQUISITE = "/env:Envelope/env:Header/env:Type = 'invoice'";
+  private static final String ORDER_ENVELOPE = "<env:Envelope xmlns:env='urn:test:envelope'><env:Header><env:Type>order</env:Type></env:Header></env:Envelope>";
+  private static final MapBasedNamespaceContext NSCTX = new MapBasedNamespaceContext ().addMapping ("env",
+                                                                                                    "urn:test:envelope")
+                                                                                       .addMapping ("inv",
+                                                                                                    "urn:test:invoice");
 
   @NonNull
-  private static XPathExpression _xp (@NonNull final String sXPath)
+  private static XSDPartialContextBuilder _ctx ()
   {
-    return XPathHelper.createNewXPathExpression (XP, sXPath);
+    return XSDPartialContext.builder ().xpath ("/env:Envelope/inv:Invoice", NSCTX);
   }
 
   @NonNull
@@ -96,11 +96,7 @@ public final class ValidationExecutorPartialTest
   public void testSinglePart ()
   {
     final ValidationExecutorPartial aVE = ValidationExecutorPartial.create (_createSchematron (),
-                                                                            XSDPartialContext.builder ()
-                                                                                             .xpathExpression (XP,
-                                                                                                               "/env:Envelope/inv:Invoice")
-                                                                                             .exactNodeCount (1)
-                                                                                             .build ());
+                                                                            _ctx ().exactNodeCount (1).build ());
     // The validation artefact is the one of the wrapped executor
     assertEquals (aVE.getWrappedExecutor ().getValidationArtefact (), aVE.getValidationArtefact ());
 
@@ -123,10 +119,7 @@ public final class ValidationExecutorPartialTest
   public void testMultipleParts ()
   {
     final ValidationExecutorPartial aVE = ValidationExecutorPartial.create (_createSchematron (),
-                                                                            XSDPartialContext.builder ()
-                                                                                             .xpathExpression (XP,
-                                                                                                               "/env:Envelope/inv:Invoice")
-                                                                                             .build ());
+                                                                            _ctx ().build ());
     // Each part is validated on its own
     ValidationResult aResult = _validate (aVE, ENV_START + VALID_INVOICE + VALID_INVOICE + ENV_END);
     assertTrue (aResult.getErrorList ().toString (), aResult.getErrorList ().isEmpty ());
@@ -143,36 +136,68 @@ public final class ValidationExecutorPartialTest
   public void testPrerequisite ()
   {
     final ValidationExecutorPartial aVE = new ValidationExecutorPartial (_createSchematron (),
-                                                                         XSDPartialContext.builder ()
-                                                                                          .xpathExpression (XP,
-                                                                                                            "/env:Envelope/inv:Invoice")
-                                                                                          .exactNodeCount (1)
-                                                                                          .build (),
-                                                                         _xp ("/env:Envelope/env:Header/env:Type = 'invoice'"));
+                                                                         _ctx ().exactNodeCount (1).build (),
+                                                                         PREREQUISITE,
+                                                                         NSCTX);
+    assertEquals (PREREQUISITE, aVE.getPrerequisiteXPathString ());
+    assertSame (NSCTX, aVE.getPrerequisiteNamespaceContext ());
+
     ValidationResult aResult = _validate (aVE, ENV_START + INVALID_INVOICE + ENV_END);
     assertFalse (aResult.getValidity ().isSkipped ());
     assertEquals (1, aResult.getErrorList ().size ());
 
     // Prerequisite not fulfilled - skipped, even though the mandatory part is missing
-    aResult = _validate (aVE,
-                         "<env:Envelope xmlns:env='urn:test:envelope'><env:Header><env:Type>order</env:Type></env:Header></env:Envelope>");
+    aResult = _validate (aVE, ORDER_ENVELOPE);
     assertTrue (aResult.getValidity ().isSkipped ());
     assertTrue (aResult.getErrorList ().isEmpty ());
+  }
+
+  @Test (expected = IllegalArgumentException.class)
+  public void testInvalidPrerequisite ()
+  {
+    new ValidationExecutorPartial (_createSchematron (), _ctx ().build (), "/env:Envelope/[", NSCTX);
+  }
+
+  @Test
+  @SuppressWarnings ("removal")
+  public void testPrecompiledPrerequisite ()
+  {
+    final XPath aXPath = XPathHelper.createNewXPath (NSCTX);
+    final XPathExpression aXE = XPathHelper.createNewXPathExpression (aXPath, PREREQUISITE);
+    final ValidationExecutorPartial aVE = new ValidationExecutorPartial (_createSchematron (),
+                                                                         _ctx ().exactNodeCount (1).build (),
+                                                                         aXE);
+    assertSame (aXE, aVE.getPrerequisiteXPath ());
+    assertNull (aVE.getPrerequisiteXPathString ());
+
+    ValidationResult aResult = _validate (aVE, ENV_START + INVALID_INVOICE + ENV_END);
+    assertEquals (1, aResult.getErrorList ().size ());
+
+    aResult = _validate (aVE, ORDER_ENVELOPE);
+    assertTrue (aResult.getValidity ().isSkipped ());
+
+    // The clone keeps the pre-compiled expression
+    assertSame (aXE, aVE.getClone ().getPrerequisiteXPath ());
   }
 
   @Test
   public void testClone ()
   {
     final ValidationExecutorPartial aVE = ValidationExecutorPartial.create (_createSchematron (),
-                                                                            XSDPartialContext.builder ()
-                                                                                             .xpathExpression (XP,
-                                                                                                               "/env:Envelope/inv:Invoice")
-                                                                                             .exactNodeCount (1)
-                                                                                             .build ());
+                                                                            _ctx ().exactNodeCount (1).build ());
     final ValidationExecutorPartial aClone = aVE.getClone ();
     assertEquals (aVE, aClone);
     assertEquals (aVE.hashCode (), aClone.hashCode ());
     assertTrue (aClone.getContext () == aVE.getContext ());
+
+    // With prerequisite
+    final ValidationExecutorPartial aVE2 = new ValidationExecutorPartial (_createSchematron (),
+                                                                          _ctx ().build (),
+                                                                          PREREQUISITE,
+                                                                          NSCTX);
+    final ValidationExecutorPartial aClone2 = aVE2.getClone ();
+    assertEquals (PREREQUISITE, aClone2.getPrerequisiteXPathString ());
+    assertSame (NSCTX, aClone2.getPrerequisiteNamespaceContext ());
   }
 
   @Test
@@ -191,11 +216,8 @@ public final class ValidationExecutorPartialTest
                                                                             .displayName ("Enveloped Invoice")
                                                                             .notDeprecated ()
                                                                             .addPartialVES (aBaseVES,
-                                                                                            XSDPartialContext.builder ()
-                                                                                                             .xpathExpression (XP,
-                                                                                                                               "/env:Envelope/inv:Invoice")
-                                                                                                             .exactNodeCount (1)
-                                                                                                             .build (),
+                                                                                            _ctx ().exactNodeCount (1).build (),
+                                                                                            null,
                                                                                             null)
                                                                             .createVES ();
     assertNotNull (aVES);

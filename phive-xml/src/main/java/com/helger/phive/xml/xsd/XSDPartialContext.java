@@ -16,6 +16,7 @@
  */
 package com.helger.phive.xml.xsd;
 
+import javax.xml.namespace.NamespaceContext;
 import javax.xml.xpath.XPath;
 import javax.xml.xpath.XPathConstants;
 import javax.xml.xpath.XPathExpression;
@@ -32,24 +33,33 @@ import com.helger.annotation.concurrent.Immutable;
 import com.helger.annotation.concurrent.NotThreadSafe;
 import com.helger.base.builder.IBuilder;
 import com.helger.base.enforce.ValueEnforcer;
+import com.helger.base.string.StringHelper;
 import com.helger.base.tostring.ToStringGenerator;
 import com.helger.xml.xpath.XPathHelper;
 
 /**
  * This class defines the constraints validated in the {@link ValidationExecutorXSDPartial} and the
  * {@link com.helger.phive.xml.partial.ValidationExecutorPartial}
+ * <p>
+ * An {@link XPathExpression} is not thread-safe according to its specification. Therefore the
+ * XPath is stored as a String together with its namespace context and a new
+ * {@link XPathExpression} is compiled for every evaluation, so that a context can be used from
+ * multiple threads at the same time. Only the deprecated variant with a pre-compiled
+ * {@link XPathExpression} synchronises the evaluation on that object instead.
  *
  * @author Philip Helger
  */
 @Immutable
 public class XSDPartialContext
 {
+  private final String m_sXPath;
+  private final NamespaceContext m_aNamespaceContext;
   private final XPathExpression m_aXE;
   private final Integer m_aMinNodeCount;
   private final Integer m_aMaxNodeCount;
 
   /**
-   * Constructor
+   * Constructor with a pre-compiled XPath expression.
    *
    * @param aXE
    *        {@link XPathExpression} that must be satisfied. May not be <code>null</code>.
@@ -59,31 +69,99 @@ public class XSDPartialContext
    * @param aMaxNodeCount
    *        Maximum node count that must be present. May be <code>null</code> to indicate no maximum
    *        node count is necessary.
+   * @deprecated Use {@link #XSDPartialContext(String, NamespaceContext, Integer, Integer)} instead,
+   *             because an {@link XPathExpression} is not thread-safe and all evaluations of it
+   *             need to be synchronised
    */
+  @Deprecated (forRemoval = true, since = "12.5.0")
   public XSDPartialContext (@NonNull final XPathExpression aXE,
                             @Nullable final Integer aMinNodeCount,
                             @Nullable final Integer aMaxNodeCount)
   {
     ValueEnforcer.notNull (aXE, "XPathExpression");
+    m_sXPath = null;
+    m_aNamespaceContext = null;
     m_aXE = aXE;
     m_aMinNodeCount = aMinNodeCount;
     m_aMaxNodeCount = aMaxNodeCount;
   }
 
   /**
-   * @return The XPath expression to select the parts. Never <code>null</code>. Note:
-   *         {@link XPathExpression} is not thread-safe - use {@link #evaluateNodeSet(Node)} to
-   *         evaluate it.
+   * Constructor
+   *
+   * @param sXPath
+   *        The XPath expression that selects the parts. May neither be <code>null</code> nor
+   *        empty.
+   * @param aNamespaceContext
+   *        The namespace context used to resolve the prefixes of the XPath expression. May be
+   *        <code>null</code>.
+   * @param aMinNodeCount
+   *        Minimum node count that must be present. May be <code>null</code> to indicate no minimum
+   *        node count is necessary.
+   * @param aMaxNodeCount
+   *        Maximum node count that must be present. May be <code>null</code> to indicate no maximum
+   *        node count is necessary.
+   * @throws IllegalArgumentException
+   *         if the XPath expression cannot be compiled
+   * @since 12.5.0
    */
-  @NonNull
-  public XPathExpression getXPathExpression ()
+  public XSDPartialContext (@NonNull @Nonempty final String sXPath,
+                            @Nullable final NamespaceContext aNamespaceContext,
+                            @Nullable final Integer aMinNodeCount,
+                            @Nullable final Integer aMaxNodeCount)
   {
-    return m_aXE;
+    ValueEnforcer.notEmpty (sXPath, "XPath");
+    // Compile once, to detect errors early
+    XPathHelper.createNewXPathExpression (aNamespaceContext, sXPath);
+    m_sXPath = sXPath;
+    m_aNamespaceContext = aNamespaceContext;
+    m_aXE = null;
+    m_aMinNodeCount = aMinNodeCount;
+    m_aMaxNodeCount = aMaxNodeCount;
   }
 
   /**
-   * Evaluate the XPath expression on the provided node. As {@link XPathExpression} is not
-   * thread-safe, the evaluation is synchronised on the expression object.
+   * @return The XPath expression that selects the parts. May only be <code>null</code> if this
+   *         context was created with a pre-compiled {@link XPathExpression}.
+   * @since 12.5.0
+   */
+  @Nullable
+  public String getXPath ()
+  {
+    return m_sXPath;
+  }
+
+  /**
+   * @return The namespace context used to resolve the prefixes of {@link #getXPath()}. May be
+   *         <code>null</code>.
+   * @since 12.5.0
+   */
+  @Nullable
+  public NamespaceContext getNamespaceContext ()
+  {
+    return m_aNamespaceContext;
+  }
+
+  /**
+   * @return The XPath expression to select the parts. Never <code>null</code>. If this context was
+   *         created from an XPath String, a new {@link XPathExpression} is compiled on each call.
+   * @deprecated An {@link XPathExpression} is not thread-safe. Use {@link #evaluateNodeSet(Node)}
+   *             to evaluate it or {@link #getXPath()} to access the expression.
+   */
+  @NonNull
+  @Deprecated (forRemoval = true, since = "12.5.0")
+  public XPathExpression getXPathExpression ()
+  {
+    if (m_aXE != null)
+      return m_aXE;
+    return XPathHelper.createNewXPathExpression (m_aNamespaceContext, m_sXPath);
+  }
+
+  /**
+   * Evaluate the XPath expression on the provided node. If this context was created from an XPath
+   * String, a new {@link XPathExpression} is compiled for this evaluation. Otherwise the evaluation
+   * of the pre-compiled {@link XPathExpression} is synchronised on that object, as it is not
+   * thread-safe.
    *
    * @param aNode
    *        The node to evaluate the expression on. May not be <code>null</code>.
@@ -95,6 +173,14 @@ public class XSDPartialContext
   @NonNull
   public NodeList evaluateNodeSet (@NonNull final Node aNode) throws XPathExpressionException
   {
+    if (m_aXE == null)
+    {
+      // A new expression per evaluation - thread-safe
+      final XPathExpression aXE = XPathHelper.createNewXPathExpression (m_aNamespaceContext, m_sXPath);
+      return (NodeList) aXE.evaluate (aNode, XPathConstants.NODESET);
+    }
+
+    // Shared pre-compiled expression
     synchronized (m_aXE)
     {
       return (NodeList) m_aXE.evaluate (aNode, XPathConstants.NODESET);
@@ -124,7 +210,9 @@ public class XSDPartialContext
   @Override
   public String toString ()
   {
-    return new ToStringGenerator (this).append ("XPathExpression", m_aXE)
+    return new ToStringGenerator (this).appendIfNotNull ("XPath", m_sXPath)
+                                       .appendIfNotNull ("NamespaceContext", m_aNamespaceContext)
+                                       .appendIfNotNull ("XPathExpression", m_aXE)
                                        .append ("MinNodeCount", m_aMinNodeCount)
                                        .append ("MaxNodeCount", m_aMaxNodeCount)
                                        .getToString ();
@@ -214,6 +302,8 @@ public class XSDPartialContext
   @NotThreadSafe
   public static class XSDPartialContextBuilder implements IBuilder <XSDPartialContext>
   {
+    private String m_sXPath;
+    private NamespaceContext m_aNamespaceContext;
     private XPathExpression m_aXE;
     private Integer m_aMinNodeCount;
     private Integer m_aMaxNodeCount;
@@ -230,21 +320,52 @@ public class XSDPartialContext
     public XSDPartialContextBuilder (@NonNull final XSDPartialContext aSrc)
     {
       ValueEnforcer.notNull (aSrc, "Src");
+      m_sXPath = aSrc.m_sXPath;
+      m_aNamespaceContext = aSrc.m_aNamespaceContext;
       m_aXE = aSrc.m_aXE;
       m_aMinNodeCount = aSrc.m_aMinNodeCount;
       m_aMaxNodeCount = aSrc.m_aMaxNodeCount;
     }
 
     /**
-     * Set the XPath expression that selects the nodes to validate.
+     * Set the XPath expression that selects the nodes to validate. A new {@link XPathExpression} is
+     * compiled for every evaluation. This replaces a previously set pre-compiled XPath expression.
+     *
+     * @param sXPath
+     *        The XPath expression to use. May be <code>null</code>.
+     * @param aNamespaceContext
+     *        The namespace context used to resolve the prefixes of the XPath expression. May be
+     *        <code>null</code>.
+     * @return this for chaining
+     * @since 12.5.0
+     */
+    @NonNull
+    public final XSDPartialContextBuilder xpath (@Nullable final String sXPath,
+                                                 @Nullable final NamespaceContext aNamespaceContext)
+    {
+      m_sXPath = sXPath;
+      m_aNamespaceContext = aNamespaceContext;
+      m_aXE = null;
+      return this;
+    }
+
+    /**
+     * Set the pre-compiled XPath expression that selects the nodes to validate. This replaces a
+     * previously set XPath String.
      *
      * @param a
      *        The XPath expression to use. May be <code>null</code>.
      * @return this for chaining
+     * @deprecated Use {@link #xpath(String, NamespaceContext)} instead, because an
+     *             {@link XPathExpression} is not thread-safe and all evaluations of it need to be
+     *             synchronised
      */
     @NonNull
+    @Deprecated (forRemoval = true, since = "12.5.0")
     public final XSDPartialContextBuilder xpathExpression (@Nullable final XPathExpression a)
     {
+      m_sXPath = null;
+      m_aNamespaceContext = null;
       m_aXE = a;
       return this;
     }
@@ -260,8 +381,12 @@ public class XSDPartialContext
      * @return this for chaining
      * @throws IllegalArgumentException
      *         if the XPath expression cannot be compiled
+     * @deprecated Use {@link #xpath(String, NamespaceContext)} instead, because an
+     *             {@link XPathExpression} is not thread-safe and all evaluations of it need to be
+     *             synchronised
      */
     @NonNull
+    @Deprecated (forRemoval = true, since = "12.5.0")
     public final XSDPartialContextBuilder xpathExpression (@NonNull final XPath aXPath,
                                                            @NonNull @Nonempty final String sXPath)
     {
@@ -351,7 +476,7 @@ public class XSDPartialContext
     @NonNull
     public XSDPartialContext build ()
     {
-      if (m_aXE == null)
+      if (StringHelper.isEmpty (m_sXPath) && m_aXE == null)
         throw new IllegalStateException ("XPath expression is missing");
       if (m_aMinNodeCount != null && m_aMinNodeCount.intValue () < 0)
         throw new IllegalStateException ("The minimum node count may not be negative");
@@ -366,7 +491,9 @@ public class XSDPartialContext
                                          m_aMaxNodeCount +
                                          ")");
 
-      return new XSDPartialContext (m_aXE, m_aMinNodeCount, m_aMaxNodeCount);
+      if (m_aXE != null)
+        return new XSDPartialContext (m_aXE, m_aMinNodeCount, m_aMaxNodeCount);
+      return new XSDPartialContext (m_sXPath, m_aNamespaceContext, m_aMinNodeCount, m_aMaxNodeCount);
     }
   }
 }

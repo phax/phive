@@ -62,6 +62,7 @@ import com.helger.phive.xml.schematron.ValidationExecutorSchematron;
 import com.helger.phive.xml.source.IValidationSourceXML;
 import com.helger.phive.xml.xsd.XSDPartialContext;
 import com.helger.xml.namespace.MapBasedNamespaceContext;
+import com.helger.xml.xpath.XPathHelper;
 
 /**
  * This class represents a single Loaded VES.
@@ -308,19 +309,19 @@ public final class LoadedVES
   {
     private final RequiredVES m_aRequiredVES;
     private final XSDPartialContext m_aPartialContext;
-    private final XPathExpression m_aPrerequisiteXPath;
+    private final String m_sPrerequisiteXPath;
     private IVESSpecificDeferredLoader m_aLoader;
     private LoadedVES m_aLoaded;
 
     PartialRequiredVES (@NonNull final RequiredVES aRequiredVES,
                         @NonNull final XSDPartialContext aPartialContext,
-                        @Nullable final XPathExpression aPrerequisiteXPath)
+                        @Nullable final String sPrerequisiteXPath)
     {
       ValueEnforcer.notNull (aRequiredVES, "RequiredVES");
       ValueEnforcer.notNull (aPartialContext, "PartialContext");
       m_aRequiredVES = aRequiredVES;
       m_aPartialContext = aPartialContext;
-      m_aPrerequisiteXPath = aPrerequisiteXPath;
+      m_sPrerequisiteXPath = sPrerequisiteXPath;
     }
 
     /**
@@ -344,12 +345,30 @@ public final class LoadedVES
 
     /**
      * @return The optional prerequisite XPath expression that is evaluated on the complete
-     *         document. May be <code>null</code>.
+     *         document. May be <code>null</code>. A new {@link XPathExpression} is compiled on each
+     *         call.
+     * @deprecated An {@link XPathExpression} is not thread-safe. Use
+     *             {@link #getPrerequisiteXPathString()} instead.
      */
     @Nullable
+    @Deprecated (forRemoval = true, since = "12.5.0")
     public XPathExpression getPrerequisiteXPath ()
     {
-      return m_aPrerequisiteXPath;
+      if (m_sPrerequisiteXPath == null)
+        return null;
+      return XPathHelper.createNewXPathExpression (m_aRequiredVES.getNamespaceContext (), m_sPrerequisiteXPath);
+    }
+
+    /**
+     * @return The optional prerequisite XPath expression that is evaluated on the complete
+     *         document. May be <code>null</code>. The prefixes are resolved with the namespace
+     *         context of {@link #getRequiredVES()}.
+     * @since 12.5.0
+     */
+    @Nullable
+    public String getPrerequisiteXPathString ()
+    {
+      return m_sPrerequisiteXPath;
     }
 
     @NonNull
@@ -638,7 +657,9 @@ public final class LoadedVES
         final IValidationExecutor <IValidationSourceXML> aExecutorXML = GenericReflection.uncheckedCast (aExecutor);
         final ValidationExecutorPartial aExecutorPartial = new ValidationExecutorPartial (aExecutorXML,
                                                                                           aPartialRequires.getPartialContext (),
-                                                                                          aPartialRequires.getPrerequisiteXPath ());
+                                                                                          aPartialRequires.getPrerequisiteXPathString (),
+                                                                                          aPartialRequires.getRequiredVES ()
+                                                                                                          .getNamespaceContext ());
         // All subsequent executors are skipped, if one of the partially required ones creates an
         // error
         if (aPartialRequires.getRequiredVES ().isStopOnError ())
