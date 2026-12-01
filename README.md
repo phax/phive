@@ -417,7 +417,7 @@ With 64bit Java, the default stack size of the Oracle JVM is already 1MB.
 
 # News and noteworthy
 
-v12.5.0 - work in progress
+v12.5.0 - 2026-12-01
 * Extended `ves-1.0.xsd` (v1.0.0-RC8) with the optional `namespaces` element in `xsd`, used by the XPath expression of the `precondition`
 * The VES engine now applies the `precondition` of `xsd` elements (resource types `xsd` and `zip`); previously it was ignored with a warning.
   If the precondition is not fulfilled, the XML Schema validation is skipped.
@@ -436,18 +436,30 @@ v12.5.0 - work in progress
 * Updated to ph-schematron 10.3.6, which caches Schematrons with XSLT parameters and applies the phase for the engine `schxslt2`
 * Removed the misleading warning about missing catalog support for public IDs; XML Schema imports and includes never provide one, and the `public` catalog entries match namespace URIs
 * `LoadedVES.Header` now contains the `metadata` elements of a VES (`getAllMetadata`); previously they were ignored.
-  Keys and values must follow the rules of SMP custom properties (`VESLoader.isValidMetadataKey`/`isValidMetadataValue`); invalid or duplicate keys give a loading error. Keys starting with the reserved prefix `ves-` are loaded as well; their treatment is up to the application.
+  Keys and values must follow the rules of SMP custom properties (`VESLoader.isValidMetadataKey`/`isValidMetadataValue`); invalid or duplicate keys give a loading error.
+  Keys starting with the reserved prefix `ves-` are loaded as well; their treatment is up to the application.
 * `VESStatus1Helper.convert` no longer drops the classifier of the `replacement` element of a VES status
-* Added `VESStatus1Helper.convert (VesStatusType, ErrorList)`: an invalid `replacement` of a VES status (invalid version, but also invalid group ID, artifact ID or classifier, which previously threw an exception) is reported as an error. The VES engine treats it as a loading error. `convert (VesStatusType)` logs it and ignores the replacement
-* Changed `ves-1.0.xsd` (v1.0.0-RC8): the `namespaces` element was removed from `requires`, as it was never used there. It is only part of `partialRequires` now (unchanged element order). A VES with `requires/namespaces` is no longer valid
-* The VES engine no longer loads external DTDs referenced via a `DOCTYPE` in XML Schemas by default; an empty DTD is used instead. This can be changed via `DefaultVESLoaderXSD.setLoadExternalDtds (true)`. Remote DTDs were already blocked by ph-xml
-* Changed `ves-1.0.xsd` (v1.0.0-RC8): added the optional `xsltProcessor` element to `schematron`, to select the XSLT processor in preparation of ph-schematron 11. If absent, `saxon` is used. Currently only `saxon` is supported - `phoxtrot` (ph-schematron 11) and unknown values give a loading error, as does any value for the engine `pure-xpath`
-* The VES engine no longer accepts aliases of the Schematron engine IDs (like `iso`, `sch` or `pure`) - only `pure-xpath`, `iso-schematron`, `schxslt` and `schxslt2` are supported. An alias is a loading error that names the ID to use
+* Added `VESStatus1Helper.convert (VesStatusType, ErrorList)`: an invalid `replacement` of a VES status (invalid version, but also invalid group ID, artifact ID or classifier, which previously threw an exception) is reported as an error.
+  The VES engine treats it as a loading error.
+  `convert (VesStatusType)` logs it and ignores the replacement
+* Changed `ves-1.0.xsd` (v1.0.0-RC8): the `namespaces` element was removed from `requires`, as it was never used there.
+  It is only part of `partialRequires` now (unchanged element order).
+  A VES with `requires/namespaces` is no longer valid
+* The VES engine no longer loads external DTDs referenced via a `DOCTYPE` in XML Schemas by default; an empty DTD is used instead.
+  This can be changed via `DefaultVESLoaderXSD.setLoadExternalDtds (true)`.
+  Remote DTDs were already blocked by ph-xml
+* Changed `ves-1.0.xsd` (v1.0.0-RC8): added the optional `xsltProcessor` element to `schematron`, to select the XSLT processor in preparation of ph-schematron 11.
+  If absent, `saxon` is used.
+  Currently only `saxon` is supported - `phoxtrot` (ph-schematron 11) and unknown values give a loading error, as does any value for the engine `pure-xpath`
+* The VES engine no longer accepts aliases of the Schematron engine IDs (like `iso`, `sch` or `pure`) - only `pure-xpath`, `iso-schematron`, `schxslt` and `schxslt2` are supported.
+  An alias is a loading error that names the ID to use
 * The VES engine now reads XML Schemas of resource type `xsd` already when loading the VES (also without catalog entries), and reports XML Schemas that cannot be read as loading errors instead of throwing an exception
-* `ValidationExecutorPartial` and `ValidationExecutorXSDPartial` can now be used from multiple threads at the same time. According to its specification an `XPathExpression` is not thread-safe, so `XSDPartialContext` and the prerequisite of `ValidationExecutorPartial` now store the XPath as a String together with a namespace context and compile a new `XPathExpression` for every evaluation (like the prerequisites of `ValidationExecutorXSD` and `ValidationExecutorSchematron`)
+* `ValidationExecutorPartial` and `ValidationExecutorXSDPartial` can now be used from multiple threads at the same time.
+  According to its specification an `XPathExpression` is not thread-safe, so `XSDPartialContext` and the prerequisite of `ValidationExecutorPartial` now store the XPath as a String together with a namespace context and compile a new `XPathExpression` for every evaluation (like the prerequisites of `ValidationExecutorXSD` and `ValidationExecutorSchematron`)
     * New: `XSDPartialContext (String, NamespaceContext, Integer, Integer)`, `XSDPartialContextBuilder.xpath (String, NamespaceContext)`, `XSDPartialContext.getXPath ()`, `XSDPartialContext.getNamespaceContext ()` and `XSDPartialContext.evaluateNodeSet (Node)`
     * New: `ValidationExecutorPartial (IValidationExecutor, XSDPartialContext, String, NamespaceContext)`, `ValidationExecutorPartial.getPrerequisiteXPathString ()`, `ValidationExecutorPartial.getPrerequisiteNamespaceContext ()`, `VesXmlBuilder.addPartialVES (IValidationExecutorSet, XSDPartialContext, String, NamespaceContext)` and `LoadedVES.PartialRequiredVES.getPrerequisiteXPathString ()`
-    * Deprecated for removal: all methods and constructors taking or returning an `XPathExpression` in these classes. They keep working; a pre-compiled `XPathExpression` is evaluated synchronised on that object, and the getters compile a new `XPathExpression` on each call if the XPath was given as a String
+    * Deprecated for removal: all methods and constructors taking or returning an `XPathExpression` in these classes.
+      They keep working; a pre-compiled `XPathExpression` is evaluated synchronised on that object, and the getters compile a new `XPathExpression` on each call if the XPath was given as a String
     * There is no test for concurrent use: the JDK implementation creates a new evaluation context per call and does not show the problem, so it cannot be reproduced
 * Messages (e.g. warnings) of lazily loaded required VES are now logged instead of being discarded
 
@@ -763,7 +775,8 @@ v5.2.10 - 2020-03-20
   v1.0.1 is now deprecated.
 
 v5.2.9 - 2020-03-18
-* Fixed usage of wrong Peppol AU-NZ Schematrons for v1.0.1. See [issue #12](https://github.com/phax/phive/issues/12)
+* Fixed usage of wrong Peppol AU-NZ Schematrons for v1.0.1.
+  See [issue #12](https://github.com/phax/phive/issues/12)
 
 v5.2.8 - 2020-03-12
 * Added support for UBL.BE 1.2 (version 2020-03)
@@ -798,7 +811,9 @@ v5.2.1 - 2019-12-09
 * Added SimplerInvoicing 2.0.1 and deprecated version 2.0
 
 v5.2.0 - 2019-11-29
-* The Peppol AU-NZ rules were updated. The old version is now the official "1.0.0" whereas the new rules are "1.0.1". Confusing, I know :-|
+* The Peppol AU-NZ rules were updated.
+  The old version is now the official "1.0.0" whereas the new rules are "1.0.1".
+  Confusing, I know :-|
 * Updated to ph-schematron 5.4.0 (incompatible change)
 
 v5.1.15 - 2019-11-15
@@ -820,7 +835,8 @@ v5.1.12 - 2019-09-09
 
 v5.1.11 - 2019-07-21
 * Added OpenPEPPOL 3.8.1 (Spring release 2019 bug fix release) artefacts
-* Updated SimplerInvoicing artefacts to the latest versions. This lead to "SI 1.1 strict" to be removed.
+* Updated SimplerInvoicing artefacts to the latest versions.
+  This lead to "SI 1.1 strict" to be removed.
 
 v5.1.10 - 2019-07-10
 * Added new EHF validation artefacts (incl. Invoice and Credit Note 2.0.16)
@@ -870,7 +886,9 @@ v5.1.0 - 2018-11-23
 * Removed support for OpenPEPPOL 3.4.0 rules
 
 v5.0.6 - 2018-11-09
-* Fixed an error in the UBL.BE document types. In reality those are e-FFF 3.0 document types. VESID changed therefore.
+* Fixed an error in the UBL.BE document types.
+  In reality those are e-FFF 3.0 document types.
+  VESID changed therefore.
 
 v5.0.5 - 2018-11-07
 * Requires at least ph-commons 9.1.8
@@ -929,7 +947,7 @@ v4.0.0 - 2018-01-15
 * Updated to the Peppol Autumn 2017 release (3.5.0)
 
 v3.2.0 - 2017-07-27
-* Improved ClassLoader handling, so that each validation artefact has a defined class loader. 
+* Improved ClassLoader handling, so that each validation artefact has a defined class loader.
 
 v3.1.4 - 2017-07-12
 * Fixed an error where warnings in Schematron validation lead to not evaluating the SVRL
