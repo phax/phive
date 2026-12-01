@@ -685,7 +685,9 @@ public final class VESLoader
                                                                                                       aSrcReq.getArtifactId (),
                                                                                                       aSrcReq.getVersion (),
                                                                                                       aSrcReq.getClassifier ()),
-                                                                               _wrap (aSrcReq.getNamespaces ()),
+                                                                               // Namespaces are only needed for
+                                                                               // partial requirements
+                                                                               new MapBasedNamespaceContext (),
                                                                                _wrap (aSrcReq.getOutput ()),
                                                                                aSrcReq.isStopOnError ());
       if (isUseEagerRequirementLoading ())

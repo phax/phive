@@ -231,4 +231,81 @@ public final class DefaultVESLoaderXSDCatalogTest
     _assertResolved (_load (_mainXSD ("common.xsd"), sCommonXSD, aCatalog, aErrorList), aErrorList);
     assertTrue (aErrorList.toString (), aErrorList.isEmpty ());
   }
+
+  @Test
+  public void testExternalDTDNotLoadedByDefault () throws IOException
+  {
+    // A broken local DTD - it only harms if it is loaded
+    final File aDTD = m_aTempFolder.newFile ("broken.dtd");
+    Files.writeString (aDTD.toPath (), "THIS IS NOT A DTD <<<", StandardCharsets.UTF_8);
+    final String sCommonXSD = "<!DOCTYPE xs:schema SYSTEM \"" + aDTD.toURI ().toString () + "\">" + COMMON_XSD_BODY;
+
+    final VesXsdCatalogType aCatalog = new VesXsdCatalogType ();
+    aCatalog.addPublicOrSystem (_public ("urn:common"));
+
+    // Default: the DTD is not loaded
+    assertFalse (DefaultVESLoaderXSD.isLoadExternalDtds ());
+    ErrorList aErrorList = new ErrorList ();
+    _assertResolved (_load (_mainXSD ("common.xsd"), sCommonXSD, aCatalog, aErrorList), aErrorList);
+
+    // Explicitly enabled: the broken DTD is loaded and the XML Schema cannot be read
+    DefaultVESLoaderXSD.setLoadExternalDtds (true);
+    try
+    {
+      aErrorList = new ErrorList ();
+      assertNull (_load (_mainXSD ("common.xsd"), sCommonXSD, aCatalog, aErrorList));
+      assertTrue (aErrorList.toString (), aErrorList.toString ().contains ("Failed to read the XML Schema"));
+    }
+    finally
+    {
+      DefaultVESLoaderXSD.setLoadExternalDtds (DefaultVESLoaderXSD.DEFAULT_LOAD_EXTERNAL_DTDS);
+    }
+  }
+
+  @Test
+  public void testExternalDTDNotLoadedWithoutCatalog () throws IOException
+  {
+    final File aDTD = m_aTempFolder.newFile ("broken.dtd");
+    Files.writeString (aDTD.toPath (), "THIS IS NOT A DTD <<<", StandardCharsets.UTF_8);
+    final String sMainXSD = "<!DOCTYPE xs:schema SYSTEM \"" +
+                            aDTD.toURI ().toString () +
+                            "\">" +
+                            "<xs:schema xmlns:xs='http://www.w3.org/2001/XMLSchema' targetNamespace='urn:main' elementFormDefault='qualified'>" +
+                            "<xs:element name='root' type='xs:string' />" +
+                            "</xs:schema>";
+
+    // Without catalog entries
+    final ErrorList aErrorList = new ErrorList ();
+    final IValidationExecutor <IValidationSourceXML> aExecutor = _load (sMainXSD,
+                                                                       COMMON_XSD_BODY,
+                                                                       new VesXsdCatalogType (),
+                                                                       aErrorList);
+    assertNotNull (aErrorList.toString (), aExecutor);
+    assertTrue (aErrorList.toString (), aErrorList.containsNoError ());
+    final ValidationResult aResult = _validate (aExecutor, "ok");
+    assertTrue (aResult.getErrorList ().toString (), aResult.getErrorList ().containsNoError ());
+  }
+
+  @Test
+  public void testInvalidXSD ()
+  {
+    final String sBrokenXSD = "<xs:schema xmlns:xs='http://www.w3.org/2001/XMLSchema'><xs:element name='root' type='xs:unknown' /></xs:schema>";
+
+    // Without catalog entries
+    ErrorList aErrorList = new ErrorList ();
+    assertNull (_load (sBrokenXSD, COMMON_XSD_BODY, new VesXsdCatalogType (), aErrorList));
+    assertTrue (aErrorList.toString (), aErrorList.toString ().contains ("Failed to read the XML Schema"));
+
+    // With catalog entries
+    final VesXsdCatalogType aCatalog = new VesXsdCatalogType ();
+    aCatalog.addPublicOrSystem (_public ("urn:common"));
+    aErrorList = new ErrorList ();
+    assertNull (_load (sBrokenXSD, COMMON_XSD_BODY, aCatalog, aErrorList));
+    assertTrue (aErrorList.toString (), aErrorList.toString ().contains ("Failed to read the XML Schema"));
+
+    // Broken imported XML Schema
+    aErrorList = new ErrorList ();
+    assertNull (_load (_mainXSD ("common.xsd"), "not an XML Schema", aCatalog, aErrorList));
+    assertTrue (aErrorList.toString (), aErrorList.toString ().contains ("Failed to read the XML Schema"));
+  }
 }

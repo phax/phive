@@ -17,10 +17,14 @@
 package com.helger.phive.xml.xsd;
 
 import javax.xml.xpath.XPath;
+import javax.xml.xpath.XPathConstants;
 import javax.xml.xpath.XPathExpression;
+import javax.xml.xpath.XPathExpressionException;
 
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
+import org.w3c.dom.Node;
+import org.w3c.dom.NodeList;
 
 import com.helger.annotation.Nonempty;
 import com.helger.annotation.Nonnegative;
@@ -66,10 +70,35 @@ public class XSDPartialContext
     m_aMaxNodeCount = aMaxNodeCount;
   }
 
+  /**
+   * @return The XPath expression to select the parts. Never <code>null</code>. Note:
+   *         {@link XPathExpression} is not thread-safe - use {@link #evaluateNodeSet(Node)} to
+   *         evaluate it.
+   */
   @NonNull
   public XPathExpression getXPathExpression ()
   {
     return m_aXE;
+  }
+
+  /**
+   * Evaluate the XPath expression on the provided node. As {@link XPathExpression} is not
+   * thread-safe, the evaluation is synchronised on the expression object.
+   *
+   * @param aNode
+   *        The node to evaluate the expression on. May not be <code>null</code>.
+   * @return The matching nodes. Never <code>null</code>.
+   * @throws XPathExpressionException
+   *         If the expression cannot be evaluated
+   * @since 12.5.0
+   */
+  @NonNull
+  public NodeList evaluateNodeSet (@NonNull final Node aNode) throws XPathExpressionException
+  {
+    synchronized (m_aXE)
+    {
+      return (NodeList) m_aXE.evaluate (aNode, XPathConstants.NODESET);
+    }
   }
 
   public boolean hasMinNodeCount ()

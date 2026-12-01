@@ -83,7 +83,8 @@ public final class VESStatus1Helper
       {
         aReplacementVESID = DVRCoordinate.create (aVESStatus.getReplacement ().getGroupId (),
                                                   aVESStatus.getReplacement ().getArtifactId (),
-                                                  aVESStatus.getReplacement ().getVersion ());
+                                                  aVESStatus.getReplacement ().getVersion (),
+                                                  aVESStatus.getReplacement ().getClassifier ());
       }
       catch (final DVRVersionException ex)
       {

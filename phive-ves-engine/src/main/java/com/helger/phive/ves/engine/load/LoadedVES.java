@@ -24,6 +24,8 @@ import javax.xml.xpath.XPathExpression;
 
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import com.helger.annotation.Nonempty;
 import com.helger.annotation.concurrent.Immutable;
@@ -39,6 +41,7 @@ import com.helger.collection.commons.ICommonsList;
 import com.helger.collection.commons.ICommonsMap;
 import com.helger.collection.commons.ICommonsOrderedMap;
 import com.helger.datetime.xml.XMLOffsetDate;
+import com.helger.diagnostics.error.IError;
 import com.helger.diagnostics.error.list.ErrorList;
 import com.helger.diver.api.coord.DVRCoordinate;
 import com.helger.phive.api.EValidationBaseType;
@@ -68,6 +71,27 @@ import com.helger.xml.namespace.MapBasedNamespaceContext;
 @NotThreadSafe
 public final class LoadedVES
 {
+  private static final Logger LOGGER = LoggerFactory.getLogger (LoadedVES.class);
+
+  /**
+   * Log the messages that were collected while lazily loading a required VES. Nobody else can see
+   * them, because lazy loading happens during validation.
+   *
+   * @param aRequiredVESID
+   *        The ID of the required VES that was loaded. May not be <code>null</code>.
+   * @param aErrorList
+   *        The collected messages. May not be <code>null</code>.
+   */
+  private static void _logDeferredLoadingMessages (@NonNull final DVRCoordinate aRequiredVESID,
+                                                   @NonNull final ErrorList aErrorList)
+  {
+    for (final IError aError : aErrorList)
+      LOGGER.warn ("Lazily loading required VES '" +
+                   aRequiredVESID.getAsSingleID () +
+                   "': " +
+                   aError.getAsStringLocaleIndepdent ());
+  }
+
   /**
    * A single license under which a VES is published.
    *
@@ -250,6 +274,11 @@ public final class LoadedVES
       return m_aRequiredVESID;
     }
 
+    /**
+     * @return The namespace context for the XPath expressions of a partial requirement. Never
+     *         <code>null</code>. Always empty for a <code>requires</code> element, because only
+     *         <code>partialRequires</code> elements contain namespaces.
+     */
     @NonNull
     public MapBasedNamespaceContext getNamespaceContext ()
     {
@@ -336,6 +365,7 @@ public final class LoadedVES
                                          m_aRequiredVES.getRequiredVESID ().getAsSingleID () +
                                          "': " +
                                          aErrorList.getAllFailures ());
+        _logDeferredLoadingMessages (m_aRequiredVES.getRequiredVESID (), aErrorList);
       }
       if (ret.getHeader ().getVESSyntax () == EVESSyntax.EDIFACT || (ret.m_bFromExecutorSet && !ret._isXMLBased ()))
         throw new VESLoadingException ("The partially required VES '" +
@@ -529,7 +559,6 @@ public final class LoadedVES
     LoadedVES ret = m_aLoadedRequires;
     if (ret == null)
     {
-      // TODO do something better with the error list
       final ErrorList aErrorList = new ErrorList ();
       m_aLoadedRequires = ret = m_aRequiresLoader.deferredLoad (aErrorList);
       if (ret == null)
@@ -537,6 +566,8 @@ public final class LoadedVES
                                        m_aRequires.getRequiredVESID ().getAsSingleID () +
                                        "': " +
                                        aErrorList.getAllFailures ());
+      // The messages of a successful load (e.g. warnings) would be lost otherwise
+      _logDeferredLoadingMessages (m_aRequires.getRequiredVESID (), aErrorList);
     }
     return ret;
   }

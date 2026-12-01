@@ -21,7 +21,6 @@ import java.util.Locale;
 import java.util.function.Supplier;
 
 import javax.xml.validation.Schema;
-import javax.xml.xpath.XPathConstants;
 import javax.xml.xpath.XPathExpressionException;
 
 import org.jspecify.annotations.NonNull;
@@ -127,8 +126,7 @@ public class ValidationExecutorXSDPartial extends
     NodeList aNodeSet;
     try
     {
-      aNodeSet = (NodeList) m_aPartialContext.getXPathExpression ()
-                                             .evaluate (aSource.getNode (), XPathConstants.NODESET);
+      aNodeSet = m_aPartialContext.evaluateNodeSet (aSource.getNode ());
     }
     catch (final XPathExpressionException ex)
     {

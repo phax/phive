@@ -137,7 +137,11 @@ public class ValidationExecutorPartial extends
       final Boolean aPrereqResult;
       try
       {
-        aPrereqResult = (Boolean) m_aPrerequisiteXPath.evaluate (aSource.getNode (), XPathConstants.BOOLEAN);
+        // XPathExpression is not thread-safe
+        synchronized (m_aPrerequisiteXPath)
+        {
+          aPrereqResult = (Boolean) m_aPrerequisiteXPath.evaluate (aSource.getNode (), XPathConstants.BOOLEAN);
+        }
       }
       catch (final XPathExpressionException ex)
       {
@@ -153,8 +157,7 @@ public class ValidationExecutorPartial extends
     final NodeList aNodeSet;
     try
     {
-      aNodeSet = (NodeList) m_aPartialContext.getXPathExpression ()
-                                             .evaluate (aSource.getNode (), XPathConstants.NODESET);
+      aNodeSet = m_aPartialContext.evaluateNodeSet (aSource.getNode ());
     }
     catch (final XPathExpressionException ex)
     {

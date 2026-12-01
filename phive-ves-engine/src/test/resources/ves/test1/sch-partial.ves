@@ -32,6 +32,7 @@
         </resource>
 
         <engine>iso-schematron</engine>
+        <xsltProcessor>saxon</xsltProcessor>
         <precondition type="xpath">/env:envelope/env:header/env:type = 'a'</precondition>
         <partial>
             <xpath>/env:envelope/a:root</xpath>

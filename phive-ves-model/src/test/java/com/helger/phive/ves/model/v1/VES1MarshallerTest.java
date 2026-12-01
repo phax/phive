@@ -17,6 +17,7 @@
 package com.helger.phive.ves.model.v1;
 
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 
 import java.io.File;
 
@@ -48,5 +49,36 @@ public final class VES1MarshallerTest
       final VesType aVES = m.read (f);
       assertNotNull (aVES);
     }
+  }
+
+  @Test
+  public void testRequiresNamespacesNotAllowed ()
+  {
+    final String sPrefix = "<ves xmlns='urn:com:helger:phive:ves:v1.0'>" +
+                           "<groupId>com.example</groupId><artifactId>a</artifactId><version>1.0</version>" +
+                           "<name>Test</name>";
+    final String sNamespaces = "<namespaces><namespace prefix='a' uri='urn:a' /></namespaces>";
+    final String sSuffix = "<xsd><resource><groupId>com.example</groupId><artifactId>x</artifactId><version>1.0</version><type>xsd</type></resource></xsd>" +
+                           "</ves>";
+    final VES1Marshaller m = new VES1Marshaller ();
+
+    // Since RC8 only partialRequires may contain namespaces
+    assertNull (m.read (sPrefix +
+                        "<requires><groupId>com.example</groupId><artifactId>b</artifactId><version>1.0</version>" +
+                        sNamespaces +
+                        "</requires>" +
+                        sSuffix));
+    assertNotNull (m.read (sPrefix +
+                           "<requires><groupId>com.example</groupId><artifactId>b</artifactId><version>1.0</version></requires>" +
+                           sSuffix));
+
+    // Unchanged element order of partialRequires
+    assertNotNull (m.read (sPrefix +
+                           "<partialRequires><groupId>com.example</groupId><artifactId>c</artifactId><version>1.0</version>" +
+                           sNamespaces +
+                           "<output />" +
+                           "<partial><xpath>/a:root</xpath></partial>" +
+                           "</partialRequires>" +
+                           sSuffix));
   }
 }

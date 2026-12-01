@@ -33,6 +33,10 @@ Version history:
     * Clarified the documentation of the "public" catalog entries (only documentation changes)
     * Clarified the documentation of the Schematron "input" options (only documentation changes)
     * Clarified the allowed characters and lengths of "metadata" keys and values (only documentation changes)
+    * Removed the "namespaces" element from the "VesRequiresType" type - it was never used there
+    * The "VesPartialRequiresType" type no longer extends the "VesRequiresType" type and contains the "namespaces" element itself (unchanged element order)
+    * Added the optional "xsltProcessor" element to the "VesSchematronType" type, to select the XSLT processor
+    * Clarified the documentation of the Schematron "engine" element (only documentation changes)
   * 2026-11-13 - v1.0.0-RC7
     * Added the optional "partial" element to the "VesSchematronType" type, to apply a Schematron on parts of a document only
     * Added the optional "partialRequires" elements to the "VesType" type, to apply other VES on parts of a document only
@@ -200,7 +204,6 @@ Version history:
       <xs:group ref="VesCoordinateGroup"/>
       
       <!-- Customization parameter -->
-      <xs:element name="namespaces" type="VesNamespaceListType" minOccurs="0" />
       <xs:element name="output" type="VesOutputType" minOccurs="0" />
     </xs:sequence>
     <xs:attribute name="stopOnError" type="xs:boolean" default="true">
@@ -328,29 +331,47 @@ Version history:
         Defines a dependency to a different VES, that is applied on parts of the XML instance only
         (e.g. the business document inside an envelope).
         Since v1.0.0-RC7.
+        Since v1.0.0-RC8 this type no longer extends "VesRequiresType", because the "namespaces" element
+        is only needed here. The element order of the XML instances is unchanged.
       </xs:documentation>
     </xs:annotation>
-    <xs:complexContent>
-      <xs:extension base="VesRequiresType">
-        <xs:sequence>
-          <xs:element name="partial" type="VesXmlPartialType">
-            <xs:annotation>
-              <xs:documentation>
-                The parts of the XML instance the referenced VES is applied on.
-                The namespace prefixes are taken from the "namespaces" element.
-              </xs:documentation>
-            </xs:annotation>
-          </xs:element>
-          <xs:element name="precondition" type="VesXmlPreconditionType" minOccurs="0">
-            <xs:annotation>
-              <xs:documentation>
-                Optional precondition that MUST be fulfilled on the complete XML instance to apply the referenced VES
-              </xs:documentation>
-            </xs:annotation>
-          </xs:element>
-        </xs:sequence>
-      </xs:extension>
-    </xs:complexContent>
+    <xs:sequence>
+      <!-- Required references -->
+      <xs:group ref="VesCoordinateGroup"/>
+
+      <!-- Customization parameter -->
+      <xs:element name="namespaces" type="VesNamespaceListType" minOccurs="0">
+        <xs:annotation>
+          <xs:documentation>
+            The namespace prefixes used in the XPath expressions of the "partial" and the "precondition" elements.
+          </xs:documentation>
+        </xs:annotation>
+      </xs:element>
+      <xs:element name="output" type="VesOutputType" minOccurs="0" />
+      <xs:element name="partial" type="VesXmlPartialType">
+        <xs:annotation>
+          <xs:documentation>
+            The parts of the XML instance the referenced VES is applied on.
+            The namespace prefixes are taken from the "namespaces" element.
+          </xs:documentation>
+        </xs:annotation>
+      </xs:element>
+      <xs:element name="precondition" type="VesXmlPreconditionType" minOccurs="0">
+        <xs:annotation>
+          <xs:documentation>
+            Optional precondition that MUST be fulfilled on the complete XML instance to apply the referenced VES
+          </xs:documentation>
+        </xs:annotation>
+      </xs:element>
+    </xs:sequence>
+    <xs:attribute name="stopOnError" type="xs:boolean" default="true">
+      <xs:annotation>
+        <xs:documentation>
+          If this attribute is true, the execution of the validation must stop here, 
+          and the rules provided in this VES should not be executed at all.
+        </xs:documentation>
+      </xs:annotation>
+    </xs:attribute>
   </xs:complexType>
 
   <xs:complexType name="VesXsdType">
@@ -458,6 +479,24 @@ Version history:
           <xs:documentation>
             The Schematron engine to be used for executing validations of this type.
             This setting is only needed for type 'sch'.
+            Supported values are: 'pure-xpath', 'iso-schematron', 'schxslt' (SchXslt 1.x) and 'schxslt2' (SchXslt 2.x).
+            The values 'pure-xslt' and 'schxslt-xslt1' are reserved for engines that are supported with
+            ph-schematron 11 and are currently rejected with a loading error.
+          </xs:documentation>
+        </xs:annotation>
+      </xs:element>
+
+      <xs:element name="xsltProcessor" type="xs:string" minOccurs="0">
+        <xs:annotation>
+          <xs:documentation>
+            The XSLT processor to be used for executing validations of this type. If present, the XSLT processor
+            is a requirement - if it is not available, loading the VES fails. If absent, 'saxon' is used.
+            Supported values are: 'saxon'.
+            The value 'phoxtrot' is reserved for the XSLT processor that is supported with ph-schematron 11 and is
+            currently rejected with a loading error.
+            This element is supported for the resource type 'xslt' and for all engines of the resource type 'sch'
+            except 'pure-xpath', which does not use an XSLT processor.
+            Since v1.0.0-RC8.
           </xs:documentation>
         </xs:annotation>
       </xs:element>

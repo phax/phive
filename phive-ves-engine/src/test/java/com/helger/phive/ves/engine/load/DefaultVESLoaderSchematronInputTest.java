@@ -17,6 +17,7 @@
 package com.helger.phive.ves.engine.load;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -89,6 +90,7 @@ public final class DefaultVESLoaderSchematronInputTest
   @Nullable
   private static IValidationExecutor <IValidationSourceXML> _load (@NonNull final String sType,
                                                                   @Nullable final String sEngine,
+                                                                  @Nullable final String sXsltProcessor,
                                                                   @NonNull final ErrorList aErrorList,
                                                                   @NonNull final VesOptionType... aOptions)
   {
@@ -114,6 +116,7 @@ public final class DefaultVESLoaderSchematronInputTest
     final VesSchematronType aSCH = new VesSchematronType ();
     aSCH.setResource (aResource);
     aSCH.setEngine (sEngine);
+    aSCH.setXsltProcessor (sXsltProcessor);
     aSCH.setInput (aInput);
 
     final ICommonsList <IValidationExecutor <IValidationSourceXML>> ret = new DefaultVESLoaderSchematron ().loadSchematrons (aRepo,
@@ -124,6 +127,15 @@ public final class DefaultVESLoaderSchematronInputTest
                                                                                                                           sFileExt) -> aRepo.read (RepoStorageKeyOfArtefact.of (aCoord,
                                                                                                                                                                                 sFileExt)));
     return ret.isEmpty () ? null : ret.getFirstOrNull ();
+  }
+
+  @Nullable
+  private static IValidationExecutor <IValidationSourceXML> _load (@NonNull final String sType,
+                                                                  @Nullable final String sEngine,
+                                                                  @NonNull final ErrorList aErrorList,
+                                                                  @NonNull final VesOptionType... aOptions)
+  {
+    return _load (sType, sEngine, null, aErrorList, aOptions);
   }
 
   @NonNull
@@ -224,5 +236,53 @@ public final class DefaultVESLoaderSchematronInputTest
                       "The Schematron input option 'p' is contained more than once",
                       _option ("p", "a"),
                       _option ("p", "b"));
+  }
+
+  @Test
+  public void testXsltProcessor ()
+  {
+    // Saxon (explicit) for all XSLT based engines and prebuilt XSLTs
+    for (final String sEngine : new String [] { "iso-schematron", "schxslt", "schxslt2" })
+    {
+      final ErrorList aErrorList = new ErrorList ();
+      assertNotNull (_load (DefaultVESLoaderSchematron.RESOURCE_TYPE_SCH,
+                            sEngine,
+                            DefaultVESLoaderSchematron.XSLT_PROCESSOR_SAXON,
+                            aErrorList));
+      assertTrue (sEngine + ": " + aErrorList, aErrorList.isEmpty ());
+    }
+    ErrorList aErrorList = new ErrorList ();
+    assertNotNull (_load (DefaultVESLoaderSchematron.RESOURCE_TYPE_XSLT,
+                          null,
+                          DefaultVESLoaderSchematron.XSLT_PROCESSOR_SAXON,
+                          aErrorList));
+    assertTrue (aErrorList.toString (), aErrorList.isEmpty ());
+
+    // Absent - Saxon is the default
+    aErrorList = new ErrorList ();
+    assertNotNull (_load (DefaultVESLoaderSchematron.RESOURCE_TYPE_SCH, "schxslt2", null, aErrorList));
+    assertTrue (aErrorList.toString (), aErrorList.isEmpty ());
+
+    // Not supported yet
+    aErrorList = new ErrorList ();
+    assertNull (_load (DefaultVESLoaderSchematron.RESOURCE_TYPE_SCH,
+                       "schxslt2",
+                       DefaultVESLoaderSchematron.XSLT_PROCESSOR_PHOXTROT,
+                       aErrorList));
+    assertTrue (aErrorList.toString (), aErrorList.toString ().contains ("requires ph-schematron 11"));
+
+    // Unknown
+    aErrorList = new ErrorList ();
+    assertNull (_load (DefaultVESLoaderSchematron.RESOURCE_TYPE_XSLT, null, "xalan", aErrorList));
+    assertTrue (aErrorList.toString (), aErrorList.toString ().contains ("The XSLT processor 'xalan' is unknown"));
+
+    // No XSLT processor for the pure engine
+    aErrorList = new ErrorList ();
+    assertNull (_load (DefaultVESLoaderSchematron.RESOURCE_TYPE_SCH,
+                       "pure-xpath",
+                       DefaultVESLoaderSchematron.XSLT_PROCESSOR_SAXON,
+                       aErrorList));
+    assertTrue (aErrorList.toString (),
+                aErrorList.toString ().contains ("The XSLT processor 'saxon' cannot be used for Schematron engine 'pure-xpath'"));
   }
 }

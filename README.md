@@ -437,6 +437,14 @@ v12.5.0 - work in progress
 * Removed the misleading warning about missing catalog support for public IDs; XML Schema imports and includes never provide one, and the `public` catalog entries match namespace URIs
 * `LoadedVES.Header` now contains the `metadata` elements of a VES (`getAllMetadata`); previously they were ignored.
   Keys and values must follow the rules of SMP custom properties (`VESLoader.isValidMetadataKey`/`isValidMetadataValue`); invalid or duplicate keys give a loading error. Keys starting with the reserved prefix `ves-` are loaded as well; their treatment is up to the application.
+* `VESStatus1Helper.convert` no longer drops the classifier of the `replacement` element of a VES status
+* Changed `ves-1.0.xsd` (v1.0.0-RC8): the `namespaces` element was removed from `requires`, as it was never used there. It is only part of `partialRequires` now (unchanged element order). A VES with `requires/namespaces` is no longer valid
+* The VES engine no longer loads external DTDs referenced via a `DOCTYPE` in XML Schemas by default; an empty DTD is used instead. This can be changed via `DefaultVESLoaderXSD.setLoadExternalDtds (true)`. Remote DTDs were already blocked by ph-xml
+* Changed `ves-1.0.xsd` (v1.0.0-RC8): added the optional `xsltProcessor` element to `schematron`, to select the XSLT processor in preparation of ph-schematron 11. If absent, `saxon` is used. Currently only `saxon` is supported - `phoxtrot` (ph-schematron 11) and unknown values give a loading error, as does any value for the engine `pure-xpath`
+* The VES engine now reads XML Schemas of resource type `xsd` already when loading the VES (also without catalog entries), and reports XML Schemas that cannot be read as loading errors instead of throwing an exception
+* `ValidationExecutorPartial` and `ValidationExecutorXSDPartial` can now be used from multiple threads at the same time - the evaluation of the (not thread-safe) `XPathExpression` objects is synchronised
+* Added `XSDPartialContext.evaluateNodeSet (Node)` that evaluates the XPath expression in a thread-safe way
+* Messages (e.g. warnings) of lazily loaded required VES are now logged instead of being discarded
 
 v12.4.0 - 2026-11-28
 * Created new submodule `phive-result-pdf` for generating PDF validation result reports (`PhivePdfHelper`), with optional PDF/A (all levels supported by ph-pdf-layout) and PDF/UA.

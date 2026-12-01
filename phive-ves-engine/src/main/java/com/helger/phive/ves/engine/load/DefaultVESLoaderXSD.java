@@ -20,9 +20,11 @@ import java.io.InputStream;
 import java.math.RoundingMode;
 import java.net.URI;
 import java.util.Locale;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 
+import javax.xml.XMLConstants;
 import javax.xml.validation.Schema;
 
 import org.jspecify.annotations.NonNull;
@@ -47,6 +49,7 @@ import com.helger.diver.repo.RepoStorageReadableResource;
 import com.helger.io.file.FilenameHelper;
 import com.helger.io.misc.SizeHelper;
 import com.helger.io.resource.IReadableResource;
+import com.helger.io.resource.inmemory.ReadableResourceByteArray;
 import com.helger.io.resource.inmemory.ReadableResourceInputStream;
 import com.helger.phive.api.executor.IValidationExecutor;
 import com.helger.phive.ves.engine.load.catalog.EVESCatalogType;
@@ -85,9 +88,17 @@ public class DefaultVESLoaderXSD implements IVESLoaderXSD
    * @since 12.3.1
    */
   public static final int DEFAULT_MAX_ZIP_ENTRY_COUNT = InMemoryZipContent.DEFAULT_MAX_ZIP_ENTRY_COUNT;
+  /**
+   * By default external DTDs referenced from XML Schemas are not loaded.
+   *
+   * @since 12.5.0
+   */
+  public static final boolean DEFAULT_LOAD_EXTERNAL_DTDS = false;
 
   private static final AtomicLong MAX_UNZIPPED_SIZE = new AtomicLong (DEFAULT_MAX_UNZIPPED_SIZE);
   private static final AtomicInteger MAX_ZIP_ENTRY_COUNT = new AtomicInteger (DEFAULT_MAX_ZIP_ENTRY_COUNT);
+  private static final AtomicBoolean LOAD_EXTERNAL_DTDS = new AtomicBoolean (DEFAULT_LOAD_EXTERNAL_DTDS);
+  private static final byte [] EMPTY_DTD = new byte [0];
   private static final Logger LOGGER = LoggerFactory.getLogger (DefaultVESLoaderXSD.class);
 
   /**
@@ -138,9 +149,36 @@ public class DefaultVESLoaderXSD implements IVESLoaderXSD
   }
 
   /**
+   * @return <code>true</code> if external DTDs referenced via a <code>DOCTYPE</code> in XML Schemas
+   *         are loaded, <code>false</code> if they are replaced by an empty DTD. Defaults to
+   *         {@link #DEFAULT_LOAD_EXTERNAL_DTDS}.
+   * @since 12.5.0
+   */
+  public static boolean isLoadExternalDtds ()
+  {
+    return LOAD_EXTERNAL_DTDS.get ();
+  }
+
+  /**
+   * Define whether external DTDs referenced via a <code>DOCTYPE</code> in XML Schemas should be
+   * loaded or not. If they are not loaded, an empty DTD is used instead, so that declarations of
+   * the external DTD (e.g. entities) are not available. Remote DTDs are additionally subject to the
+   * allowed remote schemes of {@link SimpleLSResourceResolver}, which allows none by default.
+   *
+   * @param bLoadExternalDtds
+   *        <code>true</code> to load external DTDs, <code>false</code> to ignore them.
+   * @since 12.5.0
+   */
+  public static void setLoadExternalDtds (final boolean bLoadExternalDtds)
+  {
+    LOAD_EXTERNAL_DTDS.set (bLoadExternalDtds);
+  }
+
+  /**
    * Create the resource resolver used to resolve the XML Schemas referenced by the main XML Schema.
    * Catalog entries have precedence, followed by the entries of the ZIP file (if any) and finally
-   * the default resolution. Public IDs are not used for catalog lookups.
+   * the default resolution. Public IDs are not used for catalog lookups. External DTDs are replaced
+   * by an empty DTD, unless {@link #isLoadExternalDtds()} is <code>true</code>.
    *
    * @param aCatalogEntries
    *        The catalog entries to use. May not be <code>null</code> but maybe empty.
@@ -164,6 +202,17 @@ public class DefaultVESLoaderXSD implements IVESLoaderXSD
                                                            @Nullable final String sSystemId,
                                                            @Nullable final String sBaseURI) throws Exception
       {
+        // DTDs referenced via a DOCTYPE have the type "http://www.w3.org/TR/REC-xml"
+        if (XMLConstants.XML_DTD_NS_URI.equals (sType) && !isLoadExternalDtds ())
+        {
+          LOGGER.info ("Ignoring the external DTD '" +
+                       sSystemId +
+                       "' referenced from '" +
+                       sBaseURI +
+                       "' - using an empty DTD instead");
+          return new ReadableResourceByteArray (StringHelper.getNotNull (sSystemId), EMPTY_DTD);
+        }
+
         // type is "http://www.w3.org/2001/XMLSchema"
         final String sRelativeSystemId;
         if (sSystemId == null)
@@ -227,7 +276,7 @@ public class DefaultVESLoaderXSD implements IVESLoaderXSD
           }
 
           // Public IDs are not used: XML Schema imports and includes never provide one. They only
-          // occur for DTDs referenced via a DOCTYPE, which use the default resolution
+          // occur for DTDs referenced via a DOCTYPE, which are handled above
 
           if (StringHelper.isNotEmpty (sSystemId))
           {
@@ -287,6 +336,30 @@ public class DefaultVESLoaderXSD implements IVESLoaderXSD
         return super.internalResolveResource (sType, sNamespaceURI, sPublicId, sSystemId, sBaseURI);
       }
     };
+  }
+
+  @Nullable
+  private static Schema _parseSchema (@NonNull final LSResourceResolver aResResolver,
+                                      @NonNull final IReadableResource aRes,
+                                      @NonNull final String sErrorFieldName,
+                                      @NonNull final ErrorList aErrorList)
+  {
+    try
+    {
+      // Never null
+      return new XMLSchemaCache (aResResolver).getSchema (aRes);
+    }
+    catch (final IllegalArgumentException | IllegalStateException ex)
+    {
+      // Parse error, unresolvable reference etc.
+      final Throwable aCause = ex.getCause () != null ? ex.getCause () : ex;
+      aErrorList.add (SingleError.builderError ()
+                                 .errorFieldName (sErrorFieldName)
+                                 .errorText ("Failed to read the XML Schema: " + aCause.getMessage ())
+                                 .linkedException (ex)
+                                 .build ());
+      return null;
+    }
   }
 
   @NonNull
@@ -403,36 +476,21 @@ public class DefaultVESLoaderXSD implements IVESLoaderXSD
                                      .build ());
         }
 
-        if (aCatalogEntries.isEmpty ())
+        // Always use the own resolver (catalog entries and DTD handling) and parse it now, so that
+        // errors are reported when loading
+        final LSResourceResolver aResResolver = _createResourceResolver (aCatalogEntries, null, aAsyncLoader);
+        final Schema aSchema = _parseSchema (aResResolver, aRepoRes, aXSDKey.getPath (), aErrorList);
+        if (aSchema == null)
         {
-          // Load "as is"
-          aExecutorXSD = ValidationExecutorXSDBuilder.create (aRepoRes)
-                                                     .prerequisiteXPath (sPrerequisiteXPath)
-                                                     .namespaceContext (aNSCtx)
-                                                     .build ();
+          // Error was already added
+          return null;
         }
-        else
-        {
-          // Resolve the referenced XML Schemas via the catalog
-          final LSResourceResolver aResResolver = _createResourceResolver (aCatalogEntries,
-                                                                           null,
-                                                                           aAsyncLoader);
-          final Schema aSchema = new XMLSchemaCache (aResResolver).getSchema (aRepoRes);
-          if (aSchema == null)
-          {
-            aErrorList.add (SingleError.builderError ()
-                                       .errorFieldName (aXSDKey.getPath ())
-                                       .errorText ("Failed to resolve XML Schema using the catalog")
-                                       .build ());
-            return null;
-          }
 
-          aExecutorXSD = new ValidationExecutorXSDBuilder ().artefactResource (aRepoRes)
-                                                            .schemaProvider ( () -> aSchema)
-                                                            .prerequisiteXPath (sPrerequisiteXPath)
-                                                            .namespaceContext (aNSCtx)
-                                                            .build ();
-        }
+        aExecutorXSD = new ValidationExecutorXSDBuilder ().artefactResource (aRepoRes)
+                                                          .schemaProvider ( () -> aSchema)
+                                                          .prerequisiteXPath (sPrerequisiteXPath)
+                                                          .namespaceContext (aNSCtx)
+                                                          .build ();
         break;
       }
       case RESOURCE_TYPE_ZIP:
@@ -498,9 +556,12 @@ public class DefaultVESLoaderXSD implements IVESLoaderXSD
         // InputStream based on the Main file of the ZIP
         final ReadableResourceInputStream aRes = new ReadableResourceInputStream (sMainUnified,
                                                                                   aZIPContent.getEntryInputStream (sMainUnified));
-        final Schema aSchema = new XMLSchemaCache (aResResolver).getSchema (aRes);
+        final Schema aSchema = _parseSchema (aResResolver, aRes, aXSDKey.getPath () + sMainUnified, aErrorList);
         if (aSchema == null)
-          throw new IllegalStateException ("Failed to resolve XML Schema from ZIP");
+        {
+          // Error was already added
+          return null;
+        }
 
         aExecutorXSD = new ValidationExecutorXSDBuilder ().artefactResource (aRepoRes)
                                                           .schemaProvider ( () -> aSchema)

@@ -114,6 +114,13 @@ public final class DefaultVESLoaderXSDTest
   }
 
   @Test
+  public void testInvalidMain () throws IOException
+  {
+    final ErrorList aErrorList = _load (_zip ("main.xsd", "not an XML Schema"), false);
+    assertTrue (aErrorList.toString (), aErrorList.toString ().contains ("Failed to read the XML Schema"));
+  }
+
+  @Test
   public void testNotAZip ()
   {
     final ErrorList aErrorList = _load ("not a zip".getBytes (StandardCharsets.UTF_8), false);
