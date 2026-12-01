@@ -94,6 +94,7 @@ public final class ValidationExecutorSchematronParameterTest
   public void testPhase ()
   {
     for (final EValidationType eType : new EValidationType [] { EValidationType.SCHEMATRON_PURE_XPATH2,
+                                                                 EValidationType.SCHEMATRON_PURE_XSLT3,
                                                                  EValidationType.SCHEMATRON_SCH_ISO_XSLT2,
                                                                  EValidationType.SCHEMATRON_SCHXSLT1_XSLT2,
                                                                  EValidationType.SCHEMATRON_SCHXSLT2_XSLT3 })

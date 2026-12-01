@@ -28,6 +28,8 @@
 This XML Schema is used to describe "Validation Execution Sets" as used by the phive validation library.
 
 Version history:
+  * 2026-12-01 - v1.0.0-RC9
+    * The Schematron engines 'pure-xslt' and 'schxslt-xslt1' and the XSLT processor 'phoxtrot' are supported (only documentation changes)
   * 2026-11-29 - v1.0.0-RC8
     * Added the optional "namespaces" element to the "VesXsdType" type, to be used by the XPath expression of the "precondition"
     * Clarified the documentation of the "public" catalog entries (only documentation changes)
@@ -479,10 +481,11 @@ Version history:
           <xs:documentation>
             The Schematron engine to be used for executing validations of this type.
             This setting is only needed for type 'sch'.
-            Supported values are: 'pure-xpath', 'iso-schematron', 'schxslt' (SchXslt 1.x) and 'schxslt2' (SchXslt 2.x).
+            Supported values are: 'pure-xpath', 'pure-xslt' (creates XSLT 3.0), 'iso-schematron',
+            'schxslt-xslt1' (SchXslt 1.x for the query binding 'xslt'), 'schxslt' (SchXslt 1.x for the query
+            bindings 'xslt2' and 'xslt3') and 'schxslt2' (SchXslt 2.x).
             The values are case sensitive. Aliases of these IDs (like 'iso' or 'pure') are not supported.
-            The values 'pure-xslt' and 'schxslt-xslt1' are reserved for engines that are supported with
-            ph-schematron 11 and are currently rejected with a loading error.
+            The engines 'pure-xslt' and 'schxslt-xslt1' are supported since v1.0.0-RC9.
           </xs:documentation>
         </xs:annotation>
       </xs:element>
@@ -492,9 +495,7 @@ Version history:
           <xs:documentation>
             The XSLT processor to be used for executing validations of this type. If present, the XSLT processor
             is a requirement - if it is not available, loading the VES fails. If absent, 'saxon' is used.
-            Supported values are: 'saxon'.
-            The value 'phoxtrot' is reserved for the XSLT processor that is supported with ph-schematron 11 and is
-            currently rejected with a loading error.
+            Supported values are: 'saxon' and 'phoxtrot' (since v1.0.0-RC9).
             This element is supported for the resource type 'xslt' and for all engines of the resource type 'sch'
             except 'pure-xpath', which does not use an XSLT processor.
             Since v1.0.0-RC8.

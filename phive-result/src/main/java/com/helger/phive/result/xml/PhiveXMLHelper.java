@@ -111,8 +111,8 @@ public final class PhiveXMLHelper
   {
     if (t == null)
       return null;
-    if (t instanceof PhiveRestoredException)
-      return ((PhiveRestoredException) t).getAsXML (sElementName);
+    if (t instanceof final PhiveRestoredException aRestoredEx)
+      return aRestoredEx.getAsXML (sElementName);
     return PhiveRestoredException.getAsXML (sElementName,
                                             t.getClass ().getName (),
                                             t.getMessage (),

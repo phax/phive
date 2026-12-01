@@ -53,27 +53,6 @@ public class ValidationResult
    *        The list of errors applying the validation artefact. May not be <code>null</code>.
    * @param eValidity
    *        The validity determined by a validity determinator. May not be <code>null</code>.
-   * @param nDurationMS
-   *        The number of milliseconds it took to get the validation results. Must be &ge; 0.
-   */
-  @Deprecated (since = "12.1.0", forRemoval = true)
-  public ValidationResult (@NonNull final IValidationArtefact aValidationArtefact,
-                           @NonNull final IErrorList aErrorList,
-                           @NonNull final EExtendedValidity eValidity,
-                           @Nonnegative final long nDurationMS)
-  {
-    this (aValidationArtefact, aErrorList, eValidity, Duration.ofMillis (nDurationMS));
-  }
-
-  /**
-   * Constructor for non-skipped results
-   *
-   * @param aValidationArtefact
-   *        The validation artefact that was applied. May not be <code>null</code>.
-   * @param aErrorList
-   *        The list of errors applying the validation artefact. May not be <code>null</code>.
-   * @param eValidity
-   *        The validity determined by a validity determinator. May not be <code>null</code>.
    * @param aDuration
    *        The duration it took to get the validation results. May not be <code>null</code>.
    * @since 12.1.0
@@ -121,16 +100,6 @@ public class ValidationResult
   public final EExtendedValidity getValidity ()
   {
     return m_eValidity;
-  }
-
-  /**
-   * @return <code>true</code> if this validation result is based on a skipped validation layer,
-   *         <code>false</code> otherwise.
-   */
-  @Deprecated (forRemoval = true, since = "12.0.0")
-  public final boolean isSkipped ()
-  {
-    return m_eValidity.isSkipped ();
   }
 
   /**

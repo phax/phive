@@ -99,6 +99,12 @@ public final class ValidationExecutorSchematronNativeTreeTest
   }
 
   @Test
+  public void testPureXslt ()
+  {
+    _testAllSources (ValidationExecutorSchematronBuilder.pureXslt3 (SCH).build ());
+  }
+
+  @Test
   public void testIsoSchematron ()
   {
     _testAllSources (ValidationExecutorSchematronBuilder.schIso (SCH).build ());

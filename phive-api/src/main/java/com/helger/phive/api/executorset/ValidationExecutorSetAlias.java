@@ -122,9 +122,11 @@ public class ValidationExecutorSetAlias <SOURCETYPE extends IValidationSource> i
     return this;
   }
 
-  public void setValidationExecutorDoCache (final boolean bCache)
+  @NonNull
+  public ValidationExecutorSetAlias <SOURCETYPE> setValidationExecutorDoCache (final boolean bCache)
   {
     m_aVES.setValidationExecutorDoCache (bCache);
+    return this;
   }
 
   @NonNull

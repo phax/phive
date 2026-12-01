@@ -58,27 +58,6 @@ public interface IValidationExecutorSetStatus
     return getType ().isDeprecated ();
   }
 
-  /**
-   * @return <code>true</code> if a display name is present, <code>false</code> otherwise.
-   * @since 12.0.0
-   */
-  @Deprecated (forRemoval = true, since = "12.0.1")
-  default boolean hasDisplayName ()
-  {
-    return StringHelper.isNotEmpty (getDisplayName ());
-  }
-
-  /**
-   * @return The display name of this object. May be <code>null</code>.
-   * @since 12.0.0
-   */
-  @Nullable
-  @Deprecated (forRemoval = true, since = "12.0.1")
-  default String getDisplayName ()
-  {
-    return null;
-  }
-
   default boolean hasValidFrom ()
   {
     return getValidFrom () != null;

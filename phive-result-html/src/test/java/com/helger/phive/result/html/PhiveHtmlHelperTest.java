@@ -565,21 +565,6 @@ public final class PhiveHtmlHelperTest
   }
 
   @Test
-  @SuppressWarnings ("removal")
-  public void testDeprecatedLabels ()
-  {
-    for (final EPhiveHtmlLabel e : EPhiveHtmlLabel.values ())
-      assertSame (e, EPhiveHtmlLabel.valueOf (e.getResultLabel ().name ()));
-
-    final IMicroElement eBody = new MicroElement ("body");
-    new PhiveHtmlHelper (Locale.US).label (EPhiveHtmlLabel.VALIDATION_RESULT, "ValRes1")
-                                   .applyTo (eBody, _createEmptyVRL ());
-    final String sHtml = MicroWriter.getNodeAsString (eBody,
-                                                      new XMLWriterSettings ().setIndent (EXMLSerializeIndent.NONE));
-    assertTrue (sHtml.contains ("ValRes1"));
-  }
-
-  @Test
   public void testVendorAndFooter ()
   {
     final IMicroElement eBody = new MicroElement ("body");

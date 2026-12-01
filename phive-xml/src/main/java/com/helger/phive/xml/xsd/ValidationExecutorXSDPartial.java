@@ -185,10 +185,9 @@ public class ValidationExecutorXSDPartial extends
       catch (final IllegalArgumentException ex)
       {
         // Happens when non-XML document is trying to be parsed
-        if (ex.getCause () instanceof SAXParseException)
+        if (ex.getCause () instanceof final SAXParseException aSaxParseEx)
         {
-          aErrorList.add (AbstractSAXErrorHandler.getSaxParseError (EErrorLevel.FATAL_ERROR,
-                                                                    (SAXParseException) ex.getCause ()));
+          aErrorList.add (AbstractSAXErrorHandler.getSaxParseError (EErrorLevel.FATAL_ERROR, aSaxParseEx));
         }
         else
         {
@@ -283,7 +282,7 @@ public class ValidationExecutorXSDPartial extends
 
     // The last one is the important one for the name
     return new ValidationExecutorXSDPartial (new ValidationArtefact (EValidationType.PARTIAL_XSD,
-                                                                     aXSDRes.get (aXSDRes.size () - 1)),
+                                                                     aXSDRes.getLast ()),
                                              () -> XMLSchemaCache.getInstance ().getSchema (aXSDRes),
                                              aPartialContext);
   }

@@ -20,7 +20,6 @@ import java.time.Duration;
 
 import org.jspecify.annotations.NonNull;
 
-import com.helger.annotation.Nonnegative;
 import com.helger.annotation.concurrent.Immutable;
 import com.helger.base.enforce.ValueEnforcer;
 import com.helger.base.hashcode.HashCodeGenerator;
@@ -82,15 +81,6 @@ public abstract class AbstractValidationExecutor <SOURCETYPE extends IValidation
   {
     m_bStopValidationOnError = bStopValidationOnError;
     return thisAsT ();
-  }
-
-  @NonNull
-  @Deprecated (since = "12.1.0", forRemoval = true)
-  protected final ValidationResult createValidationResult (@NonNull final IErrorList aErrorList,
-                                                           @NonNull final EExtendedValidity eValidity,
-                                                           @Nonnegative final long nDurationMS)
-  {
-    return createValidationResult (aErrorList, eValidity, Duration.ofMillis (nDurationMS));
   }
 
   @NonNull

@@ -108,8 +108,8 @@ public final class PhiveJsonHelper
   {
     if (t == null)
       return null;
-    if (t instanceof PhiveRestoredException)
-      return ((PhiveRestoredException) t).getAsJson ();
+    if (t instanceof final PhiveRestoredException aRestoredEx)
+      return aRestoredEx.getAsJson ();
     return PhiveRestoredException.getAsJson (t.getClass ().getName (),
                                              t.getMessage (),
                                              StackTraceHelper.getStackAsString (t));
@@ -376,7 +376,6 @@ public final class PhiveJsonHelper
    * {
    *   "lastModification" : dateTime,
    *   "type" : string,
-   *   "displayName" : string?,
    *   "validFrom" : string?,
    *   "validTo" : string?,
    *   "deprecationReason" : string?,

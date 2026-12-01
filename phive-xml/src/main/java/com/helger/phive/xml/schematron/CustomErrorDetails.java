@@ -38,14 +38,6 @@ public final class CustomErrorDetails
   private final String m_sErrorTextSuffix;
   private final String m_sDescription;
 
-  @Deprecated (forRemoval = true, since = "12.5.0")
-  public CustomErrorDetails (@NonNull final IErrorLevel aErrorLevel,
-                             @Nullable final String sErrorTextPrefix,
-                             @Nullable final String sErrorTextSuffix)
-  {
-    this (aErrorLevel, sErrorTextPrefix, sErrorTextSuffix, null);
-  }
-
   /**
    * Constructor
    *

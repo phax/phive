@@ -19,23 +19,17 @@ package com.helger.phive.xml.xsd;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
-import javax.xml.xpath.XPath;
-import javax.xml.xpath.XPathConstants;
-import javax.xml.xpath.XPathExpression;
 import javax.xml.xpath.XPathExpressionException;
 
 import org.junit.Test;
 import org.w3c.dom.Document;
-import org.w3c.dom.NodeList;
 
 import com.helger.xml.namespace.MapBasedNamespaceContext;
 import com.helger.xml.serialize.read.DOMReader;
-import com.helger.xml.xpath.XPathHelper;
 
 /**
  * Test class for class {@link XSDPartialContext}.
@@ -93,17 +87,6 @@ public final class XSDPartialContextTest
     assertEquals (1, aCtx.evaluateNodeSet (DOC).getLength ());
   }
 
-  @Test
-  @SuppressWarnings ("removal")
-  public void testGetXPathExpression () throws XPathExpressionException
-  {
-    // A new expression is compiled on every call
-    final XSDPartialContext aCtx = XSDPartialContext.builder ().xpath ("/root/a:child", NSCTX).build ();
-    final XPathExpression aXE = aCtx.getXPathExpression ();
-    assertNotSame (aXE, aCtx.getXPathExpression ());
-    assertEquals (1, ((NodeList) aXE.evaluate (DOC, XPathConstants.NODESET)).getLength ());
-  }
-
   @Test (expected = IllegalArgumentException.class)
   public void testBuilderInvalidXPath ()
   {
@@ -134,38 +117,6 @@ public final class XSDPartialContextTest
     final XSDPartialContext aModified = XSDPartialContext.builder (aSrc).maxNodeCount ((Integer) null).build ();
     assertEquals (1, aModified.getMinNodeCount ());
     assertFalse (aModified.hasMaxNodeCount ());
-  }
-
-  @Test
-  @SuppressWarnings ("removal")
-  public void testPrecompiledXPathExpression () throws XPathExpressionException
-  {
-    final XPath aXPath = XPathHelper.createNewXPath ();
-    final XPathExpression aXE = XPathHelper.createNewXPathExpression (aXPath, XPATH);
-
-    XSDPartialContext aCtx = XSDPartialContext.builder ().xpathExpression (aXE).exactNodeCount (2).build ();
-    assertSame (aXE, aCtx.getXPathExpression ());
-    assertNull (aCtx.getXPath ());
-    assertEquals (2, aCtx.evaluateNodeSet (DOC).getLength ());
-
-    // Copy keeps the pre-compiled expression
-    assertSame (aXE, XSDPartialContext.builder (aCtx).build ().getXPathExpression ());
-
-    // Compiled from an XPath object
-    aCtx = XSDPartialContext.builder ().xpathExpression (aXPath, XPATH).build ();
-    assertNotNull (aCtx.getXPathExpression ());
-    assertEquals (2, aCtx.evaluateNodeSet (DOC).getLength ());
-
-    // Setting an XPath String replaces the pre-compiled expression
-    aCtx = XSDPartialContext.builder (aCtx).xpath ("/root/a:child", NSCTX).build ();
-    assertEquals (1, aCtx.evaluateNodeSet (DOC).getLength ());
-  }
-
-  @Test (expected = IllegalArgumentException.class)
-  @SuppressWarnings ("removal")
-  public void testBuilderInvalidPrecompiledXPath ()
-  {
-    XSDPartialContext.builder ().xpathExpression (XPathHelper.createNewXPath (), "/root/[");
   }
 
   @Test (expected = IllegalStateException.class)

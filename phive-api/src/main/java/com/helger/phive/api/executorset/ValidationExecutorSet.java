@@ -112,11 +112,13 @@ public class ValidationExecutorSet <SOURCETYPE extends IValidationSource> implem
     return this;
   }
 
-  public void setValidationExecutorDoCache (final boolean bCache)
+  @NonNull
+  public ValidationExecutorSet <SOURCETYPE> setValidationExecutorDoCache (final boolean bCache)
   {
     for (final IValidationExecutor <SOURCETYPE> aExecutor : m_aList)
       if (aExecutor instanceof final IValidationExecutorCacheSupport aVECS)
         aVECS.setCacheArtefact (bCache);
+    return this;
   }
 
   @NonNull

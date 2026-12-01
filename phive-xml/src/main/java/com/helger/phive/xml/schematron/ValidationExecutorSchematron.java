@@ -63,7 +63,10 @@ import com.helger.phive.api.validity.IValidityDeterminator;
 import com.helger.phive.xml.source.IValidationSourceXML;
 import com.helger.schematron.AbstractSchematronResource;
 import com.helger.schematron.SchematronResourceHelper;
+import com.helger.schematron.api.xslt.processor.ISchematronXsltProcessor;
+import com.helger.schematron.purexslt.xslt.EPureXsltVersion;
 import com.helger.schematron.saxon.SaxonDOMSource;
+import com.helger.schematron.saxon.SaxonXsltProcessor;
 import com.helger.schematron.svrl.SVRLFailedAssert;
 import com.helger.schematron.svrl.SVRLHelper;
 import com.helger.schematron.svrl.SVRLMarshaller;
@@ -112,7 +115,21 @@ public class ValidationExecutorSchematron extends
    */
   public static final String PARAMETER_LANG_CODE = "langCode";
 
+  /**
+   * The ID of the XSLT processor that is used if none is set explicitly.
+   *
+   * @see #setXsltProcessor(ISchematronXsltProcessor)
+   * @since 13.0.0
+   */
+  public static final String DEFAULT_XSLT_PROCESSOR_ID = SaxonXsltProcessor.ID;
+
   private static final Logger LOGGER = LoggerFactory.getLogger (ValidationExecutorSchematron.class);
+
+  /**
+   * The XSLT processor used if none is set. It is always passed explicitly to ph-schematron, as
+   * phive has both Saxon and phoxtrot on the class path.
+   */
+  private static final ISchematronXsltProcessor DEFAULT_XSLT_PROCESSOR = new SaxonXsltProcessor ();
 
   private final String m_sPrerequisiteXPath;
   private final MapBasedNamespaceContext m_aNamespaceContext;
@@ -121,6 +138,7 @@ public class ValidationExecutorSchematron extends
   private ICommonsMap <String, CustomErrorDetails> m_aCustomErrorDetails;
   private String m_sPhase;
   private final ICommonsOrderedMap <String, String> m_aParameters = new CommonsLinkedHashMap <> ();
+  private ISchematronXsltProcessor m_aXsltProcessor;
 
   public ValidationExecutorSchematron (@NonNull final IValidationArtefact aValidationArtefact,
                                        @Nullable final String sPrerequisiteXPath,
@@ -208,15 +226,23 @@ public class ValidationExecutorSchematron extends
    */
   public static boolean isPhaseSupported (@NonNull final IValidationType aValidationType)
   {
-    return aValidationType == EValidationType.SCHEMATRON_PURE_XPATH2 ||
-           aValidationType == EValidationType.SCHEMATRON_SCH_ISO_XSLT2 ||
-           aValidationType == EValidationType.SCHEMATRON_SCHXSLT1_XSLT2 ||
-           aValidationType == EValidationType.SCHEMATRON_SCHXSLT2_XSLT3;
+    return switch (aValidationType)
+    {
+      case EValidationType.SCHEMATRON_PURE_XPATH2,
+           EValidationType.SCHEMATRON_PURE_XSLT1,
+           EValidationType.SCHEMATRON_PURE_XSLT2,
+           EValidationType.SCHEMATRON_PURE_XSLT3,
+           EValidationType.SCHEMATRON_SCH_ISO_XSLT2,
+           EValidationType.SCHEMATRON_SCHXSLT1_XSLT1,
+           EValidationType.SCHEMATRON_SCHXSLT1_XSLT2,
+           EValidationType.SCHEMATRON_SCHXSLT2_XSLT3 -> true;
+      default -> false;
+    };
   }
 
   /**
    * Check if the provided validation type supports custom XSLT parameters. This is the case for all
-   * XSLT based types, but not for the pure XPath engine.
+   * XSLT based types, but not for the pure engines.
    *
    * @param aValidationType
    *        The validation type to check. May not be <code>null</code>.
@@ -226,11 +252,82 @@ public class ValidationExecutorSchematron extends
    */
   public static boolean isParameterSupported (@NonNull final IValidationType aValidationType)
   {
-    return aValidationType == EValidationType.SCHEMATRON_SCH_ISO_XSLT2 ||
-           aValidationType == EValidationType.SCHEMATRON_SCHXSLT1_XSLT2 ||
-           aValidationType == EValidationType.SCHEMATRON_SCHXSLT2_XSLT3 ||
-           aValidationType == EValidationType.SCHEMATRON_XSLT2 ||
-           aValidationType == EValidationType.SCHEMATRON_OIOUBL;
+    return switch (aValidationType)
+    {
+      case EValidationType.SCHEMATRON_SCH_ISO_XSLT2,
+           EValidationType.SCHEMATRON_SCHXSLT1_XSLT1,
+           EValidationType.SCHEMATRON_SCHXSLT1_XSLT2,
+           EValidationType.SCHEMATRON_SCHXSLT2_XSLT3,
+           EValidationType.SCHEMATRON_XSLT2,
+           EValidationType.SCHEMATRON_OIOUBL -> true;
+      default -> false;
+    };
+  }
+
+  /**
+   * Check if the provided validation type supports the selection of the XSLT processor. This is the
+   * case for all XSLT based types, but not for the pure XPath engine.
+   *
+   * @param aValidationType
+   *        The validation type to check. May not be <code>null</code>.
+   * @return <code>true</code> if the XSLT processor can be set, <code>false</code> if not.
+   * @see #setXsltProcessor(ISchematronXsltProcessor)
+   * @since 13.0.0
+   */
+  public static boolean isXsltProcessorSupported (@NonNull final IValidationType aValidationType)
+  {
+    return switch (aValidationType)
+    {
+      case EValidationType.SCHEMATRON_PURE_XSLT1,
+           EValidationType.SCHEMATRON_PURE_XSLT2,
+           EValidationType.SCHEMATRON_PURE_XSLT3,
+           EValidationType.SCHEMATRON_SCH_ISO_XSLT2,
+           EValidationType.SCHEMATRON_SCHXSLT1_XSLT1,
+           EValidationType.SCHEMATRON_SCHXSLT1_XSLT2,
+           EValidationType.SCHEMATRON_SCHXSLT2_XSLT3,
+           EValidationType.SCHEMATRON_XSLT2,
+           EValidationType.SCHEMATRON_OIOUBL -> true;
+      default -> false;
+    };
+  }
+
+  /**
+   * @return The XSLT processor that was set explicitly. May be <code>null</code>, in which case the
+   *         XSLT processor with the ID {@link #DEFAULT_XSLT_PROCESSOR_ID} is used.
+   * @since 13.0.0
+   */
+  @Nullable
+  public final ISchematronXsltProcessor getXsltProcessor ()
+  {
+    return m_aXsltProcessor;
+  }
+
+  /**
+   * Set the XSLT processor (e.g. Saxon or phoxtrot) that compiles and runs the Schematron XSLT.
+   *
+   * @param aXsltProcessor
+   *        The XSLT processor to use. May be <code>null</code> to use the XSLT processor with the ID
+   *        {@link #DEFAULT_XSLT_PROCESSOR_ID}.
+   * @return this for chaining
+   * @throws IllegalStateException
+   *         if an XSLT processor is set and the validation type does not support it
+   * @see #isXsltProcessorSupported(IValidationType)
+   * @since 13.0.0
+   */
+  @NonNull
+  public final ValidationExecutorSchematron setXsltProcessor (@Nullable final ISchematronXsltProcessor aXsltProcessor)
+  {
+    final IValidationType aVT = getValidationArtefact ().getValidationType ();
+    if (aXsltProcessor != null && !isXsltProcessorSupported (aVT))
+      throw new IllegalStateException ("The validation type " + aVT + " does not support the selection of the XSLT processor");
+    m_aXsltProcessor = aXsltProcessor;
+    return this;
+  }
+
+  @NonNull
+  private ISchematronXsltProcessor _getEffectiveXsltProcessor ()
+  {
+    return m_aXsltProcessor != null ? m_aXsltProcessor : DEFAULT_XSLT_PROCESSOR;
   }
 
   /**
@@ -406,58 +503,82 @@ public class ValidationExecutorSchematron extends
                                                                                                               .getLanguage ()
                                                                                                      : null;
 
+    final ISchematronXsltProcessor aXsltProcessor = _getEffectiveXsltProcessor ();
+
     final IValidationType aVT = aArtefact.getValidationType ();
-    if (aVT == EValidationType.SCHEMATRON_PURE_XPATH2)
+    return switch (aVT)
     {
-      // Don't cache to avoid that errors in the Schematron are hidden on
-      // consecutive calls!
-      return SchematronResourceCreators.Pure.create (aSCHRes, aErrorList, m_sPhase, bUseCache);
-    }
-    if (aVT == EValidationType.SCHEMATRON_SCH_ISO_XSLT2)
-    {
-      return SchematronResourceCreators.ISO.create (aSCHRes,
-                                                    aErrorList,
-                                                    sLanguageCode,
-                                                    m_sPhase,
-                                                    m_aParameters,
-                                                    bUseCache);
-    }
-    if (aVT == EValidationType.SCHEMATRON_SCHXSLT1_XSLT2)
-    {
-      return SchematronResourceCreators.SchXslt1.create (aSCHRes,
-                                                    aErrorList,
-                                                    sLanguageCode,
-                                                    m_sPhase,
-                                                    m_aParameters,
-                                                    bUseCache);
-    }
-    if (aVT == EValidationType.SCHEMATRON_SCHXSLT2_XSLT3)
-    {
-      return SchematronResourceCreators.SchXslt2.create (aSCHRes,
-                                                    aErrorList,
-                                                    sLanguageCode,
-                                                    m_sPhase,
-                                                    m_aParameters,
-                                                    bUseCache);
-    }
-    if (aVT == EValidationType.SCHEMATRON_XSLT2)
-    {
-      return SchematronResourceCreators.XSLT.create (aSCHRes, aErrorList, m_aParameters, bUseCache);
-    }
-    if (aVT == EValidationType.SCHEMATRON_OIOUBL)
-    {
-      // Special output layout
-      aSpecialOutputHdl.accept (ESchematronOutput.OIOUBL);
-      return SchematronResourceCreators.XSLT.create (aSCHRes, aErrorList, m_aParameters, bUseCache);
-    }
-    throw new IllegalStateException ("Unsupported Schematron validation type: " + aVT);
+      case EValidationType.SCHEMATRON_PURE_XPATH2 -> SchematronResourceCreators.Pure.create (aSCHRes,
+                                                                                            aErrorList,
+                                                                                            m_sPhase,
+                                                                                            bUseCache);
+      case EValidationType.SCHEMATRON_PURE_XSLT1 -> SchematronResourceCreators.PureXslt.create (aSCHRes,
+                                                                                               aErrorList,
+                                                                                               EPureXsltVersion.XSLT_1_0,
+                                                                                               m_sPhase,
+                                                                                               aXsltProcessor,
+                                                                                               bUseCache);
+      case EValidationType.SCHEMATRON_PURE_XSLT2 -> SchematronResourceCreators.PureXslt.create (aSCHRes,
+                                                                                               aErrorList,
+                                                                                               EPureXsltVersion.XSLT_2_0,
+                                                                                               m_sPhase,
+                                                                                               aXsltProcessor,
+                                                                                               bUseCache);
+      case EValidationType.SCHEMATRON_PURE_XSLT3 -> SchematronResourceCreators.PureXslt.create (aSCHRes,
+                                                                                               aErrorList,
+                                                                                               EPureXsltVersion.XSLT_3_0,
+                                                                                               m_sPhase,
+                                                                                               aXsltProcessor,
+                                                                                               bUseCache);
+      case EValidationType.SCHEMATRON_SCH_ISO_XSLT2 -> SchematronResourceCreators.ISO.create (aSCHRes,
+                                                                                             aErrorList,
+                                                                                             sLanguageCode,
+                                                                                             m_sPhase,
+                                                                                             m_aParameters,
+                                                                                             aXsltProcessor,
+                                                                                             bUseCache);
+      case EValidationType.SCHEMATRON_SCHXSLT1_XSLT1 -> SchematronResourceCreators.SchXslt1Xslt1.create (aSCHRes,
+                                                                                                        aErrorList,
+                                                                                                        sLanguageCode,
+                                                                                                        m_sPhase,
+                                                                                                        m_aParameters,
+                                                                                                        aXsltProcessor,
+                                                                                                        bUseCache);
+      case EValidationType.SCHEMATRON_SCHXSLT1_XSLT2 -> SchematronResourceCreators.SchXslt1.create (aSCHRes,
+                                                                                                   aErrorList,
+                                                                                                   sLanguageCode,
+                                                                                                   m_sPhase,
+                                                                                                   m_aParameters,
+                                                                                                   aXsltProcessor,
+                                                                                                   bUseCache);
+      case EValidationType.SCHEMATRON_SCHXSLT2_XSLT3 -> SchematronResourceCreators.SchXslt2.create (aSCHRes,
+                                                                                                   aErrorList,
+                                                                                                   sLanguageCode,
+                                                                                                   m_sPhase,
+                                                                                                   m_aParameters,
+                                                                                                   aXsltProcessor,
+                                                                                                   bUseCache);
+      case EValidationType.SCHEMATRON_XSLT2 -> SchematronResourceCreators.XSLT.create (aSCHRes,
+                                                                                      aErrorList,
+                                                                                      m_aParameters,
+                                                                                      aXsltProcessor,
+                                                                                      bUseCache);
+      case EValidationType.SCHEMATRON_OIOUBL ->
+      {
+        // Special output layout
+        aSpecialOutputHdl.accept (ESchematronOutput.OIOUBL);
+        yield SchematronResourceCreators.XSLT.create (aSCHRes, aErrorList, m_aParameters, aXsltProcessor, bUseCache);
+      }
+      default -> throw new IllegalStateException ("Unsupported Schematron validation type: " + aVT);
+    };
   }
 
   /**
    * Wrap a DOM source into a {@link SaxonDOMSource} so that Saxon builds its native tree once,
    * instead of navigating the wrapped DOM. With the wrapped DOM every sibling axis step is linear in
    * the number of siblings, which makes rules over large documents quadratic. Other XSLT processors
-   * and the pure engine treat it like a regular {@link DOMSource}.
+   * (like phoxtrot, that copies every DOM into its own tree) and the pure XPath engine treat it like
+   * a regular {@link DOMSource}.
    *
    * @param aSource
    *        The source to be validated. May not be <code>null</code>.
@@ -558,7 +679,7 @@ public class ValidationExecutorSchematron extends
 
       switch (aOutput.get ())
       {
-        case SVRL:
+        case SVRL ->
         {
           final ErrorList aSvrlErrors = new ErrorList ();
           final SchematronOutputType aSVRL = bHasResultDoc ? new SVRLMarshaller ().setUseSchema (m_bValidateSVRL)
@@ -587,9 +708,8 @@ public class ValidationExecutorSchematron extends
             // Add all JAXB error collected during SVRL parsing
             aErrorList.addAll (aSvrlErrors);
           }
-          break;
         }
-        case OIOUBL:
+        case OIOUBL ->
         {
           if (bHasResultDoc)
           {
@@ -630,10 +750,8 @@ public class ValidationExecutorSchematron extends
                                        .errorText ("Internal error - no Schematron output created for OIOUBL")
                                        .build ());
           }
-          break;
         }
-        default:
-          throw new IllegalStateException ("Unsupported output type");
+        default -> throw new IllegalStateException ("Unsupported output type");
       }
     }
     catch (final Exception ex)
@@ -687,6 +805,12 @@ public class ValidationExecutorSchematron extends
                                    aSW.stopAndGetDuration ());
   }
 
+  @Nullable
+  private String _getXsltProcessorID ()
+  {
+    return m_aXsltProcessor == null ? null : m_aXsltProcessor.getID ();
+  }
+
   @NonNull
   @ReturnsMutableCopy
   public ValidationExecutorSchematron getClone ()
@@ -701,6 +825,7 @@ public class ValidationExecutorSchematron extends
       ret.addCustomErrorDetails (m_aCustomErrorDetails.getClone ());
     ret.setPhase (m_sPhase);
     ret.addParameters (m_aParameters);
+    ret.setXsltProcessor (m_aXsltProcessor);
     return ret;
   }
 
@@ -718,7 +843,8 @@ public class ValidationExecutorSchematron extends
            EqualsHelper.equals (m_aNamespaceContext, rhs.m_aNamespaceContext) &&
            EqualsHelper.equals (m_aCustomErrorDetails, rhs.m_aCustomErrorDetails) &&
            EqualsHelper.equals (m_sPhase, rhs.m_sPhase) &&
-           m_aParameters.equals (rhs.m_aParameters);
+           m_aParameters.equals (rhs.m_aParameters) &&
+           EqualsHelper.equals (_getXsltProcessorID (), rhs._getXsltProcessorID ());
   }
 
   @Override
@@ -732,6 +858,7 @@ public class ValidationExecutorSchematron extends
                             .append (m_aCustomErrorDetails)
                             .append (m_sPhase)
                             .append (m_aParameters)
+                            .append (_getXsltProcessorID ())
                             .getHashCode ();
   }
 
@@ -746,162 +873,7 @@ public class ValidationExecutorSchematron extends
                             .appendIfNotNull ("CustomErrorLevels", m_aCustomErrorDetails)
                             .appendIfNotNull ("Phase", m_sPhase)
                             .append ("Parameters", m_aParameters)
+                            .appendIfNotNull ("XsltProcessorID", _getXsltProcessorID ())
                             .getToString ();
-  }
-
-  /**
-   * Create a new instance for a single resource that uses Pure Schematron validation.
-   *
-   * @param aRes
-   *        The resource pointing to the Schematron rules. May not be <code>null</code>.
-   * @param aNamespaceContext
-   *        An optional namespace context for nice error messages. May be <code>null</code>.
-   * @return A new instance and never <code>null</code>.
-   * @since 6.0.4
-   */
-  @Deprecated (forRemoval = true, since = "12.1.1")
-  @NonNull
-  public static ValidationExecutorSchematron createPure (@NonNull final IReadableResource aRes,
-                                                         @Nullable final IIterableNamespaceContext aNamespaceContext)
-  {
-    return ValidationExecutorSchematronBuilder.pureXPath2 (aRes).namespaceContext (aNamespaceContext).build ();
-  }
-
-  /**
-   * Create a new instance for a single resource that uses the simple Schematron validation. This is
-   * discouraged for speed reasons. It is recommended to precompile the SCH to XSLT at build time
-   * and than use the {@link #createXSLT(IReadableResource, IIterableNamespaceContext)} instead.
-   *
-   * @param aRes
-   *        The resource pointing to the Schematron rules. May not be <code>null</code>.
-   * @param aNamespaceContext
-   *        An optional namespace context for nice error messages. May be <code>null</code>.
-   * @return A new instance and never <code>null</code>.
-   * @since 6.0.4
-   */
-  @Deprecated (forRemoval = true, since = "12.1.1")
-  @NonNull
-  public static ValidationExecutorSchematron createSCH (@NonNull final IReadableResource aRes,
-                                                        @Nullable final IIterableNamespaceContext aNamespaceContext)
-  {
-    return ValidationExecutorSchematronBuilder.schIso (aRes).namespaceContext (aNamespaceContext).build ();
-  }
-
-  /**
-   * Create a new instance for a single resource that uses the SchXslt v1 Schematron validation.
-   *
-   * @param aRes
-   *        The resource pointing to the Schematron rules. May not be <code>null</code>.
-   * @param aNamespaceContext
-   *        An optional namespace context for nice error messages. May be <code>null</code>.
-   * @return A new instance and never <code>null</code>.
-   * @since 7.1.2
-   * @deprecated Use {@link #createSchXslt1(IReadableResource,IIterableNamespaceContext)} instead
-   */
-  @Deprecated (forRemoval = true, since = "12.0.3")
-  @NonNull
-  public static ValidationExecutorSchematron createSchXslt (@NonNull final IReadableResource aRes,
-                                                            @Nullable final IIterableNamespaceContext aNamespaceContext)
-  {
-    return createSchXslt1 (aRes, aNamespaceContext);
-  }
-
-  /**
-   * Create a new instance for a single resource that uses the SchXslt v1 Schematron validation.
-   *
-   * @param aRes
-   *        The resource pointing to the Schematron rules. May not be <code>null</code>.
-   * @param aNamespaceContext
-   *        An optional namespace context for nice error messages. May be <code>null</code>.
-   * @return A new instance and never <code>null</code>.
-   * @since 12.0.3
-   */
-  @Deprecated (forRemoval = true, since = "12.1.1")
-  @NonNull
-  public static ValidationExecutorSchematron createSchXslt1 (@NonNull final IReadableResource aRes,
-                                                             @Nullable final IIterableNamespaceContext aNamespaceContext)
-  {
-    return ValidationExecutorSchematronBuilder.schXslt1 (aRes).namespaceContext (aNamespaceContext).build ();
-  }
-
-  /**
-   * Create a new instance for a single resource that uses the SchXslt v2 Schematron validation.
-   *
-   * @param aRes
-   *        The resource pointing to the Schematron rules. May not be <code>null</code>.
-   * @param aNamespaceContext
-   *        An optional namespace context for nice error messages. May be <code>null</code>.
-   * @return A new instance and never <code>null</code>.
-   * @since 11.1.1
-   */
-  @Deprecated (forRemoval = true, since = "12.1.1")
-  @NonNull
-  public static ValidationExecutorSchematron createSchXslt2 (@NonNull final IReadableResource aRes,
-                                                             @Nullable final IIterableNamespaceContext aNamespaceContext)
-  {
-    return ValidationExecutorSchematronBuilder.schXslt2 (aRes).namespaceContext (aNamespaceContext).build ();
-  }
-
-  /**
-   * Create a new instance for a single resource that uses the precompiled XSLT ISO Schematron
-   * validation.
-   *
-   * @param aRes
-   *        The resource pointing to the XSLT rules. May not be <code>null</code>.
-   * @param aNamespaceContext
-   *        An optional namespace context for nice error messages. May be <code>null</code>.
-   * @return A new instance and never <code>null</code>.
-   * @since 6.0.4
-   */
-  @Deprecated (forRemoval = true, since = "12.1.1")
-  @NonNull
-  public static ValidationExecutorSchematron createXSLT (@NonNull final IReadableResource aRes,
-                                                         @Nullable final IIterableNamespaceContext aNamespaceContext)
-  {
-    return createXSLT (aRes, null, aNamespaceContext);
-  }
-
-  /**
-   * Create a new instance for a single resource that uses the precompiled XSLT ISO Schematron
-   * validation.
-   *
-   * @param aRes
-   *        The resource pointing to the XSLT rules. May not be <code>null</code>.
-   * @param sPrerequisiteXPath
-   *        An optional XPath expression that needs to be fulfilled in the source document to run
-   *        this validation rules. This can increase the execution speed. May be <code>null</code>.
-   * @param aNamespaceContext
-   *        An optional namespace context for nice error messages. May be <code>null</code>.
-   * @return A new instance and never <code>null</code>.
-   * @since 6.0.4
-   */
-  @Deprecated (forRemoval = true, since = "12.1.1")
-  @NonNull
-  public static ValidationExecutorSchematron createXSLT (@NonNull final IReadableResource aRes,
-                                                         @Nullable final String sPrerequisiteXPath,
-                                                         @Nullable final IIterableNamespaceContext aNamespaceContext)
-  {
-    return ValidationExecutorSchematronBuilder.xslt2 (aRes)
-                                              .prerequisiteXPath (sPrerequisiteXPath)
-                                              .namespaceContext (aNamespaceContext)
-                                              .build ();
-  }
-
-  /**
-   * Create a new instance for a single resource that uses the special OIOUBL Schematron validation.
-   *
-   * @param aRes
-   *        The resource pointing to the OIOUBL rules. May not be <code>null</code>.
-   * @param aNamespaceContext
-   *        An optional namespace context for nice error messages. May be <code>null</code>.
-   * @return A new instance and never <code>null</code>.
-   * @since 6.0.4
-   */
-  @Deprecated (forRemoval = true, since = "12.1.1")
-  @NonNull
-  public static ValidationExecutorSchematron createOIOUBL (@NonNull final IReadableResource aRes,
-                                                           @Nullable final IIterableNamespaceContext aNamespaceContext)
-  {
-    return ValidationExecutorSchematronBuilder.oioubl (aRes).namespaceContext (aNamespaceContext).build ();
   }
 }
