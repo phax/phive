@@ -66,18 +66,6 @@ public final class PhiveResultHelper
   private PhiveResultHelper ()
   {}
 
-  @Deprecated (forRemoval = true, since = "12.0.0")
-  public static boolean isConsideredError (@NonNull final IErrorLevel aErrorLevel)
-  {
-    return PhiveSeverityHelper.isConsideredError (aErrorLevel);
-  }
-
-  @Deprecated (forRemoval = true, since = "12.0.0")
-  public static boolean isConsideredWarning (@NonNull final IErrorLevel aErrorLevel)
-  {
-    return PhiveSeverityHelper.isConsideredWarning (aErrorLevel);
-  }
-
   /**
    * Get the string of the error level. One of <code>"ERROR"</code>, <code>"WARN"</code> or
    * <code>"SUCCESS"</code>.<br>
@@ -182,17 +170,15 @@ public final class PhiveResultHelper
   @Nonempty
   public static String getArtifactPathType (@NonNull final IReadableResource aRes)
   {
-    if (aRes instanceof ClassPathResource)
-      return "classpath";
-    if (aRes instanceof FileSystemResource)
-      return "file";
-    if (aRes instanceof URLResource)
-      return "url";
-    if (aRes instanceof IMemoryReadableResource)
-      return "in-memory";
-    if (aRes instanceof IWrappedReadableResource)
-      return "wrapped";
-    return "unknown";
+    return switch (aRes)
+    {
+      case final ClassPathResource aCPRes -> "classpath";
+      case final FileSystemResource aFSRes -> "file";
+      case final URLResource aURLRes -> "url";
+      case final IMemoryReadableResource aMemRes -> "in-memory";
+      case final IWrappedReadableResource aWrappedRes -> "wrapped";
+      case null, default -> "unknown";
+    };
   }
 
   @Nullable

@@ -200,27 +200,6 @@ public class PhiveHtmlHelper
   }
 
   /**
-   * Set all label texts at once. The provided map is copied internally. Any labels not present in
-   * the map will retain their English defaults.
-   *
-   * @param aLabels
-   *        The map of labels to use. May not be <code>null</code>.
-   * @return this for chaining
-   * @deprecated Use {@link #allLabels(Map)} instead
-   */
-  @NonNull
-  @Deprecated (forRemoval = true, since = "12.4.0")
-  @SuppressWarnings ("removal")
-  public PhiveHtmlHelper labels (@NonNull final Map <EPhiveHtmlLabel, String> aLabels)
-  {
-    ValueEnforcer.notNull (aLabels, "Labels");
-    final CommonsEnumMap <EPhiveResultLabel, String> aNewLabels = new CommonsEnumMap <> (EPhiveResultLabel.class);
-    for (final Map.Entry <EPhiveHtmlLabel, String> aEntry : aLabels.entrySet ())
-      aNewLabels.put (aEntry.getKey ().getResultLabel (), aEntry.getValue ());
-    return allLabels (aNewLabels);
-  }
-
-  /**
    * Override a single label text.
    *
    * @param eLabel
@@ -237,25 +216,6 @@ public class PhiveHtmlHelper
     ValueEnforcer.notNull (sText, "Text");
     m_aLabels.put (eLabel, sText);
     return this;
-  }
-
-  /**
-   * Override a single label text.
-   *
-   * @param eLabel
-   *        The label key. May not be <code>null</code>.
-   * @param sText
-   *        The text to use. May not be <code>null</code>.
-   * @return this for chaining
-   * @deprecated Use {@link #label(EPhiveResultLabel, String)} instead
-   */
-  @NonNull
-  @Deprecated (forRemoval = true, since = "12.4.0")
-  @SuppressWarnings ("removal")
-  public PhiveHtmlHelper label (@NonNull final EPhiveHtmlLabel eLabel, @NonNull final String sText)
-  {
-    ValueEnforcer.notNull (eLabel, "Label");
-    return label (eLabel.getResultLabel (), sText);
   }
 
   /**

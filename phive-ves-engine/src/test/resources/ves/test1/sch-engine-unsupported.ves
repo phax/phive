@@ -31,6 +31,6 @@
       <version>2023.8</version>
       <type>sch</type>
     </resource>
-    <engine>pure-xslt</engine>
+    <engine>xslt</engine>
   </schematron>
 </ves>

@@ -166,14 +166,4 @@ public class ValidationExecutorSchematronBuilderTest
                                                                                   .build ();
     assertNotNull (aExec);
   }
-
-  @SuppressWarnings ("removal")
-  @Test
-  public void testEquivalenceWithStaticFactoryMethods ()
-  {
-    // Builder-created should be equivalent to static factory-created
-    final ValidationExecutorSchematron aFromFactory = ValidationExecutorSchematron.createPure (RES, null);
-    final ValidationExecutorSchematron aFromBuilder = ValidationExecutorSchematronBuilder.pureXPath2 (RES).build ();
-    assertEquals (aFromFactory, aFromBuilder);
-  }
 }

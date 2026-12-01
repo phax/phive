@@ -33,6 +33,7 @@ import com.helger.phive.api.EValidationType;
 import com.helger.phive.api.IValidationType;
 import com.helger.phive.api.artefact.ValidationArtefact;
 import com.helger.phive.api.execute.IValidationExecutorCacheSupport;
+import com.helger.schematron.api.xslt.processor.ISchematronXsltProcessor;
 import com.helger.xml.namespace.IIterableNamespaceContext;
 
 /**
@@ -53,6 +54,7 @@ public class ValidationExecutorSchematronBuilder implements IBuilder <Validation
   private ICommonsMap <String, CustomErrorDetails> m_aCustomErrorDetails;
   private String m_sPhase;
   private final ICommonsOrderedMap <String, String> m_aParameters = new CommonsLinkedHashMap <> ();
+  private ISchematronXsltProcessor m_aXsltProcessor;
 
   public ValidationExecutorSchematronBuilder ()
   {}
@@ -75,6 +77,7 @@ public class ValidationExecutorSchematronBuilder implements IBuilder <Validation
     m_bStopValidationOnErrorSet = true;
     m_sPhase = aSrc.getPhase ();
     m_aParameters.putAll (aSrc.getAllParameters ());
+    m_aXsltProcessor = aSrc.getXsltProcessor ();
   }
 
   /**
@@ -265,6 +268,24 @@ public class ValidationExecutorSchematronBuilder implements IBuilder <Validation
     return this;
   }
 
+  /**
+   * Set the XSLT processor (e.g. Saxon or phoxtrot) that compiles and runs the Schematron XSLT. Not
+   * supported by the pure XPath engine.
+   *
+   * @param a
+   *        The XSLT processor to use. May be <code>null</code> to use the XSLT processor with the ID
+   *        {@link ValidationExecutorSchematron#DEFAULT_XSLT_PROCESSOR_ID}.
+   * @return this for chaining
+   * @see ValidationExecutorSchematron#setXsltProcessor(ISchematronXsltProcessor)
+   * @since 13.0.0
+   */
+  @NonNull
+  public ValidationExecutorSchematronBuilder xsltProcessor (@Nullable final ISchematronXsltProcessor a)
+  {
+    m_aXsltProcessor = a;
+    return this;
+  }
+
   @NonNull
   public ValidationExecutorSchematron build ()
   {
@@ -284,23 +305,8 @@ public class ValidationExecutorSchematronBuilder implements IBuilder <Validation
       ret.addCustomErrorDetails (m_aCustomErrorDetails);
     ret.setPhase (m_sPhase);
     ret.addParameters (m_aParameters);
+    ret.setXsltProcessor (m_aXsltProcessor);
     return ret;
-  }
-
-  /**
-   * Create a new builder with the validation type set to
-   * {@link EValidationType#SCHEMATRON_PURE_XPATH2}.
-   *
-   * @param aRes
-   *        The resource pointing to the Schematron rules. May not be <code>null</code>.
-   * @return A new builder instance. Never <code>null</code>.
-   * @deprecated Use {@link #pureXPath2(IReadableResource)} instead
-   */
-  @Deprecated (forRemoval = true, since = "12.1.1")
-  @NonNull
-  public static ValidationExecutorSchematronBuilder pure (@NonNull final IReadableResource aRes)
-  {
-    return pureXPath2 (aRes);
   }
 
   /**
@@ -320,6 +326,22 @@ public class ValidationExecutorSchematronBuilder implements IBuilder <Validation
 
   /**
    * Create a new builder with the validation type set to
+   * {@link EValidationType#SCHEMATRON_PURE_XSLT3}.
+   *
+   * @param aRes
+   *        The resource pointing to the Schematron rules. May not be <code>null</code>.
+   * @return A new builder instance. Never <code>null</code>.
+   * @since 13.0.0
+   */
+  @NonNull
+  public static ValidationExecutorSchematronBuilder pureXslt3 (@NonNull final IReadableResource aRes)
+  {
+    return new ValidationExecutorSchematronBuilder ().validationType (EValidationType.SCHEMATRON_PURE_XSLT3)
+                                                     .resource (aRes);
+  }
+
+  /**
+   * Create a new builder with the validation type set to
    * {@link EValidationType#SCHEMATRON_SCH_ISO_XSLT2}.
    *
    * @param aRes
@@ -330,6 +352,22 @@ public class ValidationExecutorSchematronBuilder implements IBuilder <Validation
   public static ValidationExecutorSchematronBuilder schIso (@NonNull final IReadableResource aRes)
   {
     return new ValidationExecutorSchematronBuilder ().validationType (EValidationType.SCHEMATRON_SCH_ISO_XSLT2)
+                                                     .resource (aRes);
+  }
+
+  /**
+   * Create a new builder with the validation type set to
+   * {@link EValidationType#SCHEMATRON_SCHXSLT1_XSLT1}.
+   *
+   * @param aRes
+   *        The resource pointing to the Schematron rules. May not be <code>null</code>.
+   * @return A new builder instance. Never <code>null</code>.
+   * @since 13.0.0
+   */
+  @NonNull
+  public static ValidationExecutorSchematronBuilder schXslt1Xslt1 (@NonNull final IReadableResource aRes)
+  {
+    return new ValidationExecutorSchematronBuilder ().validationType (EValidationType.SCHEMATRON_SCHXSLT1_XSLT1)
                                                      .resource (aRes);
   }
 

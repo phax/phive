@@ -231,7 +231,7 @@ public class ValidationExecutorXSDPartialBuilder implements IBuilder <Validation
       if (m_aXSDResources.isEmpty ())
         throw new IllegalStateException ("Resource is missing");
       // The last one is the important one for the name
-      aArtefactResource = m_aXSDResources.get (m_aXSDResources.size () - 1);
+      aArtefactResource = m_aXSDResources.getLast ();
     }
 
     // Determine the XML Schema provider

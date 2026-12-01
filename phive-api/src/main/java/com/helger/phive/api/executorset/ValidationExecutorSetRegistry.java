@@ -453,8 +453,8 @@ public class ValidationExecutorSetRegistry <SOURCETYPE extends IValidationSource
         ret = EChange.CHANGED;
         if (bCleanVES)
           for (final IValidationExecutorSet <?> aVES : m_aMap.values ())
-            if (aVES instanceof ValidationExecutorSet)
-              ((ValidationExecutorSet <?>) aVES).removeAllExecutors ();
+            if (aVES instanceof final ValidationExecutorSet <?> aRealVES)
+              aRealVES.removeAllExecutors ();
         m_aMap.clear ();
       }
     }

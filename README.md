@@ -417,6 +417,35 @@ With 64bit Java, the default stack size of the Oracle JVM is already 1MB.
 
 # News and noteworthy
 
+v13.0.0 - work in progress
+* Requires Java 21 as the minimum version (was Java 17)
+* Updated to ph-schematron 11.1.0, which separates the Schematron engine from the XSLT processor that runs it (Saxon or phoxtrot).
+  See the [ph-schematron migrations](https://github.com/phax/ph-schematron/wiki/Migrations) for details.
+* `phive-xml` additionally depends on `ph-schematron-pure-xslt` and `ph-schematron-phoxtrot`
+* `ValidationExecutorSchematron` and `ValidationExecutorSchematronBuilder` can select the XSLT processor (`setXsltProcessor`/`xsltProcessor`, check with `isXsltProcessorSupported`).
+  If none is set, Saxon is used (`ValidationExecutorSchematron.DEFAULT_XSLT_PROCESSOR_ID`).
+  As Saxon and phoxtrot are both on the class path, the XSLT processor is always passed explicitly to ph-schematron.
+* `ValidationExecutorSchematron` now supports the validation types `SCHEMATRON_SCHXSLT1_XSLT1`, `SCHEMATRON_PURE_XSLT1`, `SCHEMATRON_PURE_XSLT2` and `SCHEMATRON_PURE_XSLT3`.
+  New builder methods `ValidationExecutorSchematronBuilder.schXslt1Xslt1` and `pureXslt3`.
+  The pure XSLT types support a phase but no XSLT parameters.
+* `EValidationType.SCHEMATRON_SCHXSLT1_XSLT1` now refers to `ESchematronEngine.SCHXSLT1_XSLT1` (was `SCHXSLT1`)
+* The VES engine now supports the Schematron engines `pure-xslt` (creates XSLT 3.0) and `schxslt-xslt1` (query binding `xslt` only) and the XSLT processor `phoxtrot`.
+  Any XSLT processor on the class path can be used; the error message for an unknown XSLT processor lists the available ones.
+  Changed `ves-1.0.xsd` (v1.0.0-RC9, only documentation changes).
+* `IValidationExecutorSetMutable.setValidationExecutorDoCache` now returns the object itself for chaining (was `void`)
+* The code now uses Java 21 language features (e.g. `switch` with type patterns and with qualified enum constants)
+* Removed all elements that were deprecated for removal:
+    * `EValidationType.SCHEMATRON_SCH`, `SCHEMATRON_SCHXSLT`, `SCHEMATRON_XSLT`, `SCHEMATRON_SCHXSLT2` and `SCHEMATRON_PURE` - use `SCHEMATRON_SCH_ISO_XSLT2`, `SCHEMATRON_SCHXSLT1_XSLT2`, `SCHEMATRON_XSLT2`, `SCHEMATRON_SCHXSLT2_XSLT3` and `SCHEMATRON_PURE_XPATH2` instead
+    * `ValidationResult (IValidationArtefact, IErrorList, EExtendedValidity, long)` and `AbstractValidationExecutor.createValidationResult (IErrorList, EExtendedValidity, long)` - use the versions with a `Duration` instead
+    * `ValidationResult.isSkipped ()` - use `getValidity ().isSkipped ()` instead
+    * `IValidationExecutorSetStatus.hasDisplayName ()` and `getDisplayName ()`, `CPhiveJson.JSON_STATUS_DISPLAY_NAME` and `CPhiveXML.XML_STATUS_DISPLAY_NAME`
+    * `PhiveResultHelper.isConsideredError` and `isConsideredWarning` - use `PhiveSeverityHelper` instead
+    * `EPhiveHtmlLabel`, `PhiveHtmlHelper.labels (Map)` and `PhiveHtmlHelper.label (EPhiveHtmlLabel, String)` - use `EPhiveResultLabel` with `PhiveHtmlHelper.allLabels (Map)` and `label (EPhiveResultLabel, String)` instead
+    * `CustomErrorDetails (IErrorLevel, String, String)` - use the constructor with the description instead
+    * The static factory methods `ValidationExecutorSchematron.createPure`, `createSCH`, `createSchXslt`, `createSchXslt1`, `createSchXslt2`, `createXSLT` and `createOIOUBL` and `ValidationExecutorSchematronBuilder.pure` - use the static methods of `ValidationExecutorSchematronBuilder` instead
+    * All methods and constructors taking or returning an `XPathExpression` in `XSDPartialContext`, `XSDPartialContextBuilder`, `ValidationExecutorPartial`, `VesXmlBuilder` and `LoadedVES.PartialRequiredVES` - use the versions with an XPath String and a `NamespaceContext` instead.
+      `XSDPartialContext.getXPath ()` now never returns `null`.
+
 v12.5.0 - 2026-12-01
 * Extended `ves-1.0.xsd` (v1.0.0-RC8) with the optional `namespaces` element in `xsd`, used by the XPath expression of the `precondition`
 * The VES engine now applies the `precondition` of `xsd` elements (resource types `xsd` and `zip`); previously it was ignored with a warning.

@@ -113,7 +113,7 @@ public enum EValidationType implements IValidationType
   SCHEMATRON_SCHXSLT1_XSLT1 ("schematron-schxslt-xslt1",
                              EValidationBaseType.SCHEMATRON,
                              "Schematron (SchXslt1; XSLT 1.0)",
-                             ESchematronEngine.SCHXSLT1),
+                             ESchematronEngine.SCHXSLT1_XSLT1),
 
   /**
    * Convert Schematron to XSLT using SchXslt1 with XSLT 2.0 output
@@ -173,17 +173,6 @@ public enum EValidationType implements IValidationType
                      EValidationBaseType.SCHEMATRON,
                      "Schematron (OIOUBL XSLT)",
                      ESchematronEngine.XSLT_PREBUILT);
-
-  @Deprecated (forRemoval = true, since = "12.0.0")
-  public static final EValidationType SCHEMATRON_SCH = SCHEMATRON_SCH_ISO_XSLT2;
-  @Deprecated (forRemoval = true, since = "12.0.0")
-  public static final EValidationType SCHEMATRON_SCHXSLT = SCHEMATRON_SCHXSLT1_XSLT2;
-  @Deprecated (forRemoval = true, since = "12.0.0")
-  public static final EValidationType SCHEMATRON_XSLT = SCHEMATRON_XSLT2;
-  @Deprecated (forRemoval = true, since = "12.0.0")
-  public static final EValidationType SCHEMATRON_SCHXSLT2 = SCHEMATRON_SCHXSLT2_XSLT3;
-  @Deprecated (forRemoval = true, since = "12.1.0")
-  public static final EValidationType SCHEMATRON_PURE = SCHEMATRON_PURE_XPATH2;
 
   private final String m_sID;
   private final EValidationBaseType m_eBaseType;

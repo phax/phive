@@ -18,7 +18,6 @@ package com.helger.phive.api.executorset;
 
 import org.jspecify.annotations.NonNull;
 
-import com.helger.annotation.misc.ChangeNextMajorRelease;
 import com.helger.base.state.EChange;
 import com.helger.phive.api.executor.IValidationExecutor;
 import com.helger.phive.api.source.IValidationSource;
@@ -50,9 +49,10 @@ public interface IValidationExecutorSetMutable <SOURCETYPE extends IValidationSo
    *
    * @param bCache
    *        <code>true</code> to enable caching, <code>false</code> to disable it.
+   * @return this for chaining
    */
-  @ChangeNextMajorRelease ("Change return type to this type")
-  void setValidationExecutorDoCache (boolean bCache);
+  @NonNull
+  IValidationExecutorSetMutable <SOURCETYPE> setValidationExecutorDoCache (boolean bCache);
 
   /**
    * As some {@link IValidationExecutor} instances may contain a hard reference to a

@@ -19,12 +19,8 @@ package com.helger.phive.xml.partial;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
-
-import javax.xml.xpath.XPath;
-import javax.xml.xpath.XPathExpression;
 
 import org.jspecify.annotations.NonNull;
 import org.junit.Test;
@@ -48,7 +44,6 @@ import com.helger.phive.xml.xsd.XSDPartialContext;
 import com.helger.phive.xml.xsd.XSDPartialContext.XSDPartialContextBuilder;
 import com.helger.xml.namespace.MapBasedNamespaceContext;
 import com.helger.xml.serialize.read.DOMReader;
-import com.helger.xml.xpath.XPathHelper;
 
 /**
  * Test class for class {@link ValidationExecutorPartial}.
@@ -156,28 +151,6 @@ public final class ValidationExecutorPartialTest
   public void testInvalidPrerequisite ()
   {
     new ValidationExecutorPartial (_createSchematron (), _ctx ().build (), "/env:Envelope/[", NSCTX);
-  }
-
-  @Test
-  @SuppressWarnings ("removal")
-  public void testPrecompiledPrerequisite ()
-  {
-    final XPath aXPath = XPathHelper.createNewXPath (NSCTX);
-    final XPathExpression aXE = XPathHelper.createNewXPathExpression (aXPath, PREREQUISITE);
-    final ValidationExecutorPartial aVE = new ValidationExecutorPartial (_createSchematron (),
-                                                                         _ctx ().exactNodeCount (1).build (),
-                                                                         aXE);
-    assertSame (aXE, aVE.getPrerequisiteXPath ());
-    assertNull (aVE.getPrerequisiteXPathString ());
-
-    ValidationResult aResult = _validate (aVE, ENV_START + INVALID_INVOICE + ENV_END);
-    assertEquals (1, aResult.getErrorList ().size ());
-
-    aResult = _validate (aVE, ORDER_ENVELOPE);
-    assertTrue (aResult.getValidity ().isSkipped ());
-
-    // The clone keeps the pre-compiled expression
-    assertSame (aXE, aVE.getClone ().getPrerequisiteXPath ());
   }
 
   @Test

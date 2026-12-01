@@ -20,7 +20,6 @@ import java.util.Collection;
 import java.util.Locale;
 import java.util.Map;
 
-import javax.xml.xpath.XPathExpression;
 
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
@@ -62,7 +61,6 @@ import com.helger.phive.xml.schematron.ValidationExecutorSchematron;
 import com.helger.phive.xml.source.IValidationSourceXML;
 import com.helger.phive.xml.xsd.XSDPartialContext;
 import com.helger.xml.namespace.MapBasedNamespaceContext;
-import com.helger.xml.xpath.XPathHelper;
 
 /**
  * This class represents a single Loaded VES.
@@ -341,22 +339,6 @@ public final class LoadedVES
     public XSDPartialContext getPartialContext ()
     {
       return m_aPartialContext;
-    }
-
-    /**
-     * @return The optional prerequisite XPath expression that is evaluated on the complete
-     *         document. May be <code>null</code>. A new {@link XPathExpression} is compiled on each
-     *         call.
-     * @deprecated An {@link XPathExpression} is not thread-safe. Use
-     *             {@link #getPrerequisiteXPathString()} instead.
-     */
-    @Nullable
-    @Deprecated (forRemoval = true, since = "12.5.0")
-    public XPathExpression getPrerequisiteXPath ()
-    {
-      if (m_sPrerequisiteXPath == null)
-        return null;
-      return XPathHelper.createNewXPathExpression (m_aRequiredVES.getNamespaceContext (), m_sPrerequisiteXPath);
     }
 
     /**

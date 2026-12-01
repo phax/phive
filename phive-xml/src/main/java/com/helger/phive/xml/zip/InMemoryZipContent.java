@@ -232,20 +232,29 @@ public final class InMemoryZipContent
     final ZipWalkResult aZipResult = ZipWalker.walk (aIS, aZipSettings, aZipCallback);
     switch (aZipResult.getResult ())
     {
-      case SUCCESS:
+      case SUCCESS ->
+      {
         return new InMemoryZipContent (aEntries, aZipResult.getTotalUncompressedBytes ());
-      case STOPPED_BY_CALLBACK:
+      }
+      case STOPPED_BY_CALLBACK ->
+      {
         // Error was already added
         return null;
-      case NOT_A_ZIP:
+      }
+      case NOT_A_ZIP ->
+      {
         aErrorList.add (SingleError.builderError ().errorText (sDisplayName + " is not a ZIP archive").build ());
         return null;
-      case MAX_ENTRY_COUNT_EXCEEDED:
+      }
+      case MAX_ENTRY_COUNT_EXCEEDED ->
+      {
         aErrorList.add (SingleError.builderError ()
                                    .errorText (sDisplayName + " contains more than " + nMaxEntryCount + " entries")
                                    .build ());
         return null;
-      case MAX_TOTAL_UNCOMPRESSED_BYTES_EXCEEDED:
+      }
+      case MAX_TOTAL_UNCOMPRESSED_BYTES_EXCEEDED ->
+      {
         aErrorList.add (SingleError.builderError ()
                                    .errorText (sDisplayName +
                                                " exceeds maximum unzipped size of " +
@@ -253,13 +262,16 @@ public final class InMemoryZipContent
                                                          .getAsMatching (nMaxUnzippedSize))
                                    .build ());
         return null;
-      default:
+      }
+      default ->
+      {
         // BROKEN, or a nested ZIP
         aErrorList.add (SingleError.builderError ()
                                    .errorText (sDisplayName + " seems to be a broken ZIP")
                                    .linkedException (aZipResult.getException ())
                                    .build ());
         return null;
+      }
     }
   }
 }

@@ -723,12 +723,12 @@ public final class VESLoaderTest
   @Test
   public void testSchEngineUnsupported ()
   {
-    // "pure-xslt" is known to ph-schematron but not supported by the loader
+    // "xslt" is known to ph-schematron but not supported by the loader for resource type "sch"
     final ErrorList aErrorList = new ErrorList ();
     final LoadedVES aLoaded = new VESLoader (s_aRepoStorage).loadVESFromRepo (DVRCoordinate.parseOrNull ("com.helger.phive.test:sch-engine-unsupported:1.0"),
                                                                               aErrorList);
     assertNull (aLoaded);
-    assertTrue (aErrorList.toString (), aErrorList.toString ().contains ("Schematron engine 'pure-xslt' is not supported"));
+    assertTrue (aErrorList.toString (), aErrorList.toString ().contains ("Schematron engine 'xslt' is not supported"));
   }
 
   @Test

@@ -353,7 +353,7 @@ public class ValidationExecutorXSD extends AbstractValidationExecutor <IValidati
     ValueEnforcer.notEmptyNoNullValue (aXSDRes, "XSDRes");
 
     // The last one is the important one for the name
-    return new ValidationExecutorXSD (new ValidationArtefact (EValidationType.XSD, aXSDRes.get (aXSDRes.size () - 1)),
+    return new ValidationExecutorXSD (new ValidationArtefact (EValidationType.XSD, aXSDRes.getLast ()),
                                       () -> XMLSchemaCache.getInstance ().getSchema (aXSDRes));
   }
 }

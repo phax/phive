@@ -56,6 +56,8 @@ import com.helger.phive.xml.schematron.ValidationExecutorSchematronBuilder;
 import com.helger.phive.xml.source.IValidationSourceXML;
 import com.helger.phive.xml.xsd.XSDPartialContext;
 import com.helger.schematron.ESchematronEngine;
+import com.helger.schematron.api.xslt.processor.ISchematronXsltProcessor;
+import com.helger.schematron.api.xslt.processor.SchematronXsltProcessorRegistry;
 import com.helger.xml.namespace.MapBasedNamespaceContext;
 
 /**
@@ -77,8 +79,7 @@ public class DefaultVESLoaderSchematron implements IVESLoaderSchematron
    */
   public static final String XSLT_PROCESSOR_SAXON = "saxon";
   /**
-   * The ID of the phoxtrot XSLT processor. It is only supported with ph-schematron 11 and currently
-   * rejected.
+   * The ID of the phoxtrot XSLT processor.
    *
    * @since 12.5.0
    */
@@ -88,23 +89,28 @@ public class DefaultVESLoaderSchematron implements IVESLoaderSchematron
    *
    * @since 12.5.0
    */
-  public static final String DEFAULT_XSLT_PROCESSOR = XSLT_PROCESSOR_SAXON;
+  public static final String DEFAULT_XSLT_PROCESSOR = ValidationExecutorSchematron.DEFAULT_XSLT_PROCESSOR_ID;
 
   private static final Logger LOGGER = LoggerFactory.getLogger (DefaultVESLoaderSchematron.class);
 
   /** The Schematron engines supported for the resource type {@link #RESOURCE_TYPE_SCH} */
   private static final ICommonsList <ESchematronEngine> SUPPORTED_SCH_ENGINES = new CommonsArrayList <> (ESchematronEngine.PURE_XPATH,
+                                                                                                        ESchematronEngine.PURE_XSLT,
                                                                                                         ESchematronEngine.ISO_SCHEMATRON,
+                                                                                                        ESchematronEngine.SCHXSLT1_XSLT1,
                                                                                                         ESchematronEngine.SCHXSLT1,
                                                                                                         ESchematronEngine.SCHXSLT2);
 
   /**
-   * Check the XSLT processor requested by a Schematron. If none is requested,
-   * {@link #DEFAULT_XSLT_PROCESSOR} is used.
+   * Apply the XSLT processor requested by a Schematron onto the executor. If none is requested,
+   * {@link #DEFAULT_XSLT_PROCESSOR} is used. All XSLT processors on the class path (see
+   * {@link SchematronXsltProcessorRegistry}) are supported.
    *
+   * @param aExecutor
+   *        The Schematron executor to modify. May not be <code>null</code>.
    * @param sXsltProcessor
    *        The requested XSLT processor ID. May be <code>null</code>.
-   * @param bXsltBased
+   * @param bXsltProcessorSelectable
    *        <code>true</code> if the Schematron is executed via XSLT and the XSLT processor can be
    *        selected.
    * @param sContext
@@ -115,8 +121,9 @@ public class DefaultVESLoaderSchematron implements IVESLoaderSchematron
    * @return <code>true</code> if the XSLT processor is supported, <code>false</code> if an error
    *         was added.
    */
-  private static boolean _checkXsltProcessor (@Nullable final String sXsltProcessor,
-                                              final boolean bXsltBased,
+  private static boolean _applyXsltProcessor (@NonNull final ValidationExecutorSchematron aExecutor,
+                                              @Nullable final String sXsltProcessor,
+                                              final boolean bXsltProcessorSelectable,
                                               @NonNull final String sContext,
                                               @NonNull final ErrorList aErrorList)
   {
@@ -127,16 +134,25 @@ public class DefaultVESLoaderSchematron implements IVESLoaderSchematron
     }
 
     final String sError;
-    if (!bXsltBased)
+    if (!bXsltProcessorSelectable)
       sError = "The XSLT processor '" + sXsltProcessor + "' cannot be used for " + sContext;
     else
-      if (XSLT_PROCESSOR_SAXON.equals (sXsltProcessor))
+    {
+      final ISchematronXsltProcessor aXsltProcessor = SchematronXsltProcessorRegistry.getProcessorOfID (sXsltProcessor);
+      if (aXsltProcessor != null)
+      {
+        aExecutor.setXsltProcessor (aXsltProcessor);
         sError = null;
+      }
       else
-        if (XSLT_PROCESSOR_PHOXTROT.equals (sXsltProcessor))
-          sError = "The XSLT processor '" + sXsltProcessor + "' requires ph-schematron 11 and is not supported yet";
-        else
-          sError = "The XSLT processor '" + sXsltProcessor + "' is unknown. Supported IDs are: '" + XSLT_PROCESSOR_SAXON + "'";
+        sError = "The XSLT processor '" +
+                 sXsltProcessor +
+                 "' is unknown. Supported IDs are: " +
+                 StringImplode.imploder ()
+                              .source (SchematronXsltProcessorRegistry.getAllProcessors (), x -> "'" + x.getID () + "'")
+                              .separator (", ")
+                              .build ();
+    }
     if (sError == null)
       return true;
 
@@ -341,7 +357,13 @@ public class DefaultVESLoaderSchematron implements IVESLoaderSchematron
             case PURE_XPATH -> ValidationExecutorSchematronBuilder.pureXPath2 (aRepoRes)
                                                                   .namespaceContext (aNSCtx)
                                                                   .build ();
+            case PURE_XSLT -> ValidationExecutorSchematronBuilder.pureXslt3 (aRepoRes)
+                                                                 .namespaceContext (aNSCtx)
+                                                                 .build ();
             case ISO_SCHEMATRON -> ValidationExecutorSchematronBuilder.schIso (aRepoRes)
+                                                                      .namespaceContext (aNSCtx)
+                                                                      .build ();
+            case SCHXSLT1_XSLT1 -> ValidationExecutorSchematronBuilder.schXslt1Xslt1 (aRepoRes)
                                                                       .namespaceContext (aNSCtx)
                                                                       .build ();
             case SCHXSLT1 -> ValidationExecutorSchematronBuilder.schXslt1 (aRepoRes).namespaceContext (aNSCtx).build ();
@@ -350,7 +372,7 @@ public class DefaultVESLoaderSchematron implements IVESLoaderSchematron
           };
           if (aExecutorSCH == null)
           {
-            // Known to ph-schematron but not supported here (e.g. "pure-xslt" or "xslt")
+            // Known to ph-schematron but not supported here ("xslt")
             aErrorList.add (SingleError.builderError ()
                                        .errorText ("Schematron engine '" +
                                                    sEngine +
@@ -369,8 +391,9 @@ public class DefaultVESLoaderSchematron implements IVESLoaderSchematron
             continue;
           }
 
-          if (!_checkXsltProcessor (aSCH.getXsltProcessor (),
-                                    eEngine.isXSLTBased (),
+          if (!_applyXsltProcessor (aExecutorSCH,
+                                    aSCH.getXsltProcessor (),
+                                    eEngine.isXsltProcessorSelectable (),
                                     "Schematron engine '" + sEngine + "'",
                                     aErrorList))
             continue;
@@ -388,14 +411,15 @@ public class DefaultVESLoaderSchematron implements IVESLoaderSchematron
                                        .build ());
           }
 
-          if (!_checkXsltProcessor (aSCH.getXsltProcessor (),
+          // Simple
+          aExecutorSCH = ValidationExecutorSchematronBuilder.xslt2 (aRepoRes).namespaceContext (aNSCtx).build ();
+
+          if (!_applyXsltProcessor (aExecutorSCH,
+                                    aSCH.getXsltProcessor (),
                                     true,
                                     "Schematron resource type '" + sResourceType + "'",
                                     aErrorList))
             continue;
-
-          // Simple
-          aExecutorSCH = ValidationExecutorSchematronBuilder.xslt2 (aRepoRes).namespaceContext (aNSCtx).build ();
           break;
         }
         default:

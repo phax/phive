@@ -97,7 +97,14 @@ public final class DefaultVESLoaderSchematronInputTest
     final RepoStorageInMemory aRepo = RepoStorageInMemory.createDefault ("test",
                                                                         ERepoWritable.WITH_WRITE,
                                                                         ERepoDeletable.WITHOUT_DELETE);
-    final String sContent = DefaultVESLoaderSchematron.RESOURCE_TYPE_SCH.equals (sType) ? SCH : XSLT;
+    final String sContent;
+    if (DefaultVESLoaderSchematron.RESOURCE_TYPE_SCH.equals (sType))
+    {
+      // SchXslt for XSLT 1 only accepts the query binding "xslt"
+      sContent = "schxslt-xslt1".equals (sEngine) ? SCH.replace ("'xslt2'", "'xslt'") : SCH;
+    }
+    else
+      sContent = XSLT;
     assertTrue (aRepo.write (RepoStorageKeyOfArtefact.of (DVRCoordinate.parseOrNull (GROUP_ID + ":rules:1.0"),
                                                           "." + sType),
                              RepoStorageContentByteArray.of (sContent.getBytes (StandardCharsets.UTF_8)))
@@ -158,7 +165,12 @@ public final class DefaultVESLoaderSchematronInputTest
   @Test
   public void testPhase ()
   {
-    for (final String sEngine : new String [] { "pure-xpath", "iso-schematron", "schxslt", "schxslt2" })
+    for (final String sEngine : new String [] { "pure-xpath",
+                                                "pure-xslt",
+                                                "iso-schematron",
+                                                "schxslt-xslt1",
+                                                "schxslt",
+                                                "schxslt2" })
     {
       ErrorList aErrorList = new ErrorList ();
       IValidationExecutor <IValidationSourceXML> aExecutor = _load (DefaultVESLoaderSchematron.RESOURCE_TYPE_SCH,
@@ -217,6 +229,10 @@ public final class DefaultVESLoaderSchematronInputTest
                       "pure-xpath",
                       "The Schematron input option 'p' is not supported for Schematron engine 'pure-xpath'",
                       _option ("p", "v"));
+    _assertLoadError (DefaultVESLoaderSchematron.RESOURCE_TYPE_SCH,
+                      "pure-xslt",
+                      "The Schematron input option 'p' is not supported for Schematron engine 'pure-xslt'",
+                      _option ("p", "v"));
 
     // No phase for prebuilt XSLTs
     _assertLoadError (DefaultVESLoaderSchematron.RESOURCE_TYPE_XSLT,
@@ -257,40 +273,53 @@ public final class DefaultVESLoaderSchematronInputTest
   @Test
   public void testXsltProcessor ()
   {
-    // Saxon (explicit) for all XSLT based engines and prebuilt XSLTs
-    for (final String sEngine : new String [] { "iso-schematron", "schxslt", "schxslt2" })
+    // Saxon and phoxtrot for all XSLT based engines and prebuilt XSLTs
+    for (final String sXsltProcessor : new String [] { DefaultVESLoaderSchematron.XSLT_PROCESSOR_SAXON,
+                                                       DefaultVESLoaderSchematron.XSLT_PROCESSOR_PHOXTROT })
     {
+      for (final String sEngine : new String [] { "pure-xslt", "iso-schematron", "schxslt-xslt1", "schxslt", "schxslt2" })
+      {
+        final ErrorList aErrorList = new ErrorList ();
+        final IValidationExecutor <IValidationSourceXML> aExecutor = _load (DefaultVESLoaderSchematron.RESOURCE_TYPE_SCH,
+                                                                           sEngine,
+                                                                           sXsltProcessor,
+                                                                           aErrorList,
+                                                                           _option ("phase", "failing"));
+        assertNotNull (aExecutor);
+        assertTrue (sEngine + ": " + aErrorList, aErrorList.isEmpty ());
+        assertEquals (sXsltProcessor, ((ValidationExecutorSchematron) aExecutor).getXsltProcessor ().getID ());
+        assertTrue (sEngine + " on " + sXsltProcessor, _validate (aExecutor).getErrorList ().containsAtLeastOneError ());
+      }
+
       final ErrorList aErrorList = new ErrorList ();
-      assertNotNull (_load (DefaultVESLoaderSchematron.RESOURCE_TYPE_SCH,
-                            sEngine,
-                            DefaultVESLoaderSchematron.XSLT_PROCESSOR_SAXON,
-                            aErrorList));
-      assertTrue (sEngine + ": " + aErrorList, aErrorList.isEmpty ());
+      final IValidationExecutor <IValidationSourceXML> aExecutor = _load (DefaultVESLoaderSchematron.RESOURCE_TYPE_XSLT,
+                                                                         null,
+                                                                         sXsltProcessor,
+                                                                         aErrorList,
+                                                                         _option ("p", "fail"));
+      assertNotNull (aExecutor);
+      assertTrue (aErrorList.toString (), aErrorList.isEmpty ());
+      assertEquals (sXsltProcessor, ((ValidationExecutorSchematron) aExecutor).getXsltProcessor ().getID ());
+      assertTrue (sXsltProcessor, _validate (aExecutor).getErrorList ().containsAtLeastOneError ());
     }
+
+    // Absent - the default is used
     ErrorList aErrorList = new ErrorList ();
-    assertNotNull (_load (DefaultVESLoaderSchematron.RESOURCE_TYPE_XSLT,
-                          null,
-                          DefaultVESLoaderSchematron.XSLT_PROCESSOR_SAXON,
-                          aErrorList));
+    final IValidationExecutor <IValidationSourceXML> aExecutor = _load (DefaultVESLoaderSchematron.RESOURCE_TYPE_SCH,
+                                                                       "schxslt2",
+                                                                       null,
+                                                                       aErrorList);
+    assertNotNull (aExecutor);
     assertTrue (aErrorList.toString (), aErrorList.isEmpty ());
-
-    // Absent - Saxon is the default
-    aErrorList = new ErrorList ();
-    assertNotNull (_load (DefaultVESLoaderSchematron.RESOURCE_TYPE_SCH, "schxslt2", null, aErrorList));
-    assertTrue (aErrorList.toString (), aErrorList.isEmpty ());
-
-    // Not supported yet
-    aErrorList = new ErrorList ();
-    assertNull (_load (DefaultVESLoaderSchematron.RESOURCE_TYPE_SCH,
-                       "schxslt2",
-                       DefaultVESLoaderSchematron.XSLT_PROCESSOR_PHOXTROT,
-                       aErrorList));
-    assertTrue (aErrorList.toString (), aErrorList.toString ().contains ("requires ph-schematron 11"));
+    assertNull (((ValidationExecutorSchematron) aExecutor).getXsltProcessor ());
+    assertEquals (DefaultVESLoaderSchematron.XSLT_PROCESSOR_SAXON, DefaultVESLoaderSchematron.DEFAULT_XSLT_PROCESSOR);
 
     // Unknown
     aErrorList = new ErrorList ();
     assertNull (_load (DefaultVESLoaderSchematron.RESOURCE_TYPE_XSLT, null, "xalan", aErrorList));
-    assertTrue (aErrorList.toString (), aErrorList.toString ().contains ("The XSLT processor 'xalan' is unknown"));
+    assertTrue (aErrorList.toString (),
+                aErrorList.toString ().contains ("The XSLT processor 'xalan' is unknown. Supported IDs are: "));
+    assertTrue (aErrorList.toString (), aErrorList.toString ().contains ("'phoxtrot'"));
 
     // No XSLT processor for the pure engine
     aErrorList = new ErrorList ();
