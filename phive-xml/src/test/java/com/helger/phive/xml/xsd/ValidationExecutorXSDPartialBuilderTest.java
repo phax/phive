@@ -22,8 +22,6 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
-import javax.xml.xpath.XPathExpressionException;
-
 import org.junit.Test;
 
 import com.helger.io.resource.ClassPathResource;
@@ -41,13 +39,13 @@ public class ValidationExecutorXSDPartialBuilderTest
   private static final IReadableResource RES = new ClassPathResource ("simplelogger.properties");
   private static final IReadableResource RES2 = new ClassPathResource ("dummy-second.xsd");
 
-  private static XSDPartialContext _ctx () throws XPathExpressionException
+  private static XSDPartialContext _ctx ()
   {
     return XSDPartialContext.builder ().xpath ("/root/child", null).build ();
   }
 
   @Test
-  public void testMinimal () throws XPathExpressionException
+  public void testMinimal ()
   {
     final XSDPartialContext aCtx = _ctx ();
     final ValidationExecutorXSDPartial aExec = new ValidationExecutorXSDPartialBuilder ().resource (RES)
@@ -63,7 +61,7 @@ public class ValidationExecutorXSDPartialBuilderTest
   }
 
   @Test
-  public void testMultipleResourcesUsesLastForName () throws XPathExpressionException
+  public void testMultipleResourcesUsesLastForName ()
   {
     final ValidationExecutorXSDPartial aExec = new ValidationExecutorXSDPartialBuilder ().resources (RES, RES2)
                                                                                          .partialContext (_ctx ())
@@ -74,7 +72,7 @@ public class ValidationExecutorXSDPartialBuilderTest
   }
 
   @Test
-  public void testStopValidationOnError () throws XPathExpressionException
+  public void testStopValidationOnError ()
   {
     final ValidationExecutorXSDPartial aExec = new ValidationExecutorXSDPartialBuilder ().resource (RES)
                                                                                          .partialContext (_ctx ())
@@ -85,7 +83,7 @@ public class ValidationExecutorXSDPartialBuilderTest
   }
 
   @Test
-  public void testStaticFactory () throws XPathExpressionException
+  public void testStaticFactory ()
   {
     final ValidationExecutorXSDPartial aExec = ValidationExecutorXSDPartialBuilder.create (_ctx (), RES).build ();
     assertNotNull (aExec);
@@ -93,7 +91,7 @@ public class ValidationExecutorXSDPartialBuilderTest
   }
 
   @Test
-  public void testCopyConstructor () throws XPathExpressionException
+  public void testCopyConstructor ()
   {
     final XSDPartialContext aCtx = _ctx ();
     final ValidationExecutorXSDPartial aOriginal = new ValidationExecutorXSDPartialBuilder ().resource (RES)
@@ -109,7 +107,7 @@ public class ValidationExecutorXSDPartialBuilderTest
   }
 
   @Test
-  public void testEquivalenceWithStaticFactoryMethods () throws XPathExpressionException
+  public void testEquivalenceWithStaticFactoryMethods ()
   {
     final XSDPartialContext aCtx = _ctx ();
     // Builder-created should be equivalent to static factory-created
@@ -125,7 +123,7 @@ public class ValidationExecutorXSDPartialBuilderTest
   }
 
   @Test (expected = IllegalStateException.class)
-  public void testBuildMissingResource () throws XPathExpressionException
+  public void testBuildMissingResource ()
   {
     new ValidationExecutorXSDPartialBuilder ().partialContext (_ctx ()).build ();
   }
