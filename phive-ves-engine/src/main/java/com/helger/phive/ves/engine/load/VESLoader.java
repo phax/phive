@@ -1089,7 +1089,15 @@ public final class VESLoader
           }
 
           // Convert JAXB data model to Java date model
-          aStatus = VESStatus1Helper.convert (aVESStatus);
+          final ErrorList aStatusErrors = new ErrorList ();
+          aStatus = VESStatus1Helper.convert (aVESStatus, aStatusErrors);
+          if (aStatusErrors.isNotEmpty ())
+          {
+            // Invalid content of the Status XML - breaking error
+            for (final IError aError : aStatusErrors)
+              aLoadingErrors.add (SingleError.builder (aError).errorFieldName (aRepoKeyStatus.getPath ()).build ());
+            return null;
+          }
         }
         else
         {

@@ -184,6 +184,11 @@ public final class VESLoaderTest
       _addResource (aInMemoryRepo,
                     DVRCoordinate.create ("com.helger.phive.test", "metadata-invalid", "1.0"),
                     new ClassPathResource ("ves/test1/metadata-invalid.ves"));
+      // VES whose status has an invalid replacement
+      _addVES (aInMemoryRepo, new ClassPathResource ("ves/test1/status-replacement-invalid.ves"));
+      _addResource (aInMemoryRepo,
+                    DVRCoordinate.create ("com.helger.phive.test", "status-replacement-invalid", "1.0"),
+                    new ClassPathResource ("ves/test1/status-replacement-invalid.status"));
     }
 
     // test2
@@ -702,6 +707,17 @@ public final class VESLoaderTest
     assertTrue (sErrors, sErrors.contains ("The 'metadata' key 'a b' is invalid"));
     assertTrue (sErrors, sErrors.contains ("The value of the 'metadata' key 'multi' is invalid"));
     assertTrue (sErrors, sErrors.contains ("The 'metadata' key 'owner' is contained more than once"));
+  }
+
+  @Test
+  public void testStatusReplacementInvalid ()
+  {
+    final ErrorList aErrorList = new ErrorList ();
+    final LoadedVES aLoaded = new VESLoader (s_aRepoStorage).loadVESFromRepo (DVRCoordinate.parseOrNull ("com.helger.phive.test:status-replacement-invalid:1.0"),
+                                                                              aErrorList);
+    assertNull (aLoaded);
+    final String sErrors = aErrorList.toString ();
+    assertTrue (sErrors, sErrors.contains ("The replacement VESID 'com.helger.phive.test:test_sch:3.0:a b' is invalid"));
   }
 
   @Test

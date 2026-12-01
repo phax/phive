@@ -19,12 +19,14 @@ package com.helger.phive.ves.model.v1;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.junit.Test;
 
 import com.helger.datetime.xml.XMLOffsetDateTime;
+import com.helger.diagnostics.error.list.ErrorList;
 import com.helger.diver.api.coord.DVRCoordinate;
 import com.helger.phive.api.executorset.status.IValidationExecutorSetStatus;
 import com.helger.phive.ves.v10.VesStatusHistoryItemType;
@@ -85,5 +87,48 @@ public final class VESStatus1HelperTest
     assertNotNull (aReplacement);
     assertEquals ("com.helger.phive.test:new:2", aReplacement.getAsSingleID ());
     assertNull (aReplacement.getClassifier ());
+  }
+
+  @Test
+  public void testReplacementInvalidVersion ()
+  {
+    final VesStatusType aSrc = _createStatus (null);
+    aSrc.getReplacement ().setVersion ("1 0");
+
+    final ErrorList aErrorList = new ErrorList ();
+    final IValidationExecutorSetStatus aStatus = VESStatus1Helper.convert (aSrc, aErrorList);
+    assertNotNull (aStatus);
+    assertNull (aStatus.getReplacementVESID ());
+    assertEquals (aErrorList.toString (), 1, aErrorList.size ());
+    assertTrue (aErrorList.toString (),
+                aErrorList.toString ().contains ("The replacement VESID 'com.helger.phive.test:new:1 0' is invalid"));
+
+    // The rest of the status is still converted
+    assertTrue (aStatus.isDeprecated ());
+    assertEquals (1, aStatus.getAllHistoryItems ().size ());
+
+    // Without error list it is only logged
+    assertNull (VESStatus1Helper.convert (aSrc).getReplacementVESID ());
+  }
+
+  @Test
+  public void testReplacementInvalidClassifier ()
+  {
+    // Previously an uncaught IllegalArgumentException
+    final ErrorList aErrorList = new ErrorList ();
+    final IValidationExecutorSetStatus aStatus = VESStatus1Helper.convert (_createStatus ("a b"), aErrorList);
+    assertNull (aStatus.getReplacementVESID ());
+    assertTrue (aErrorList.toString (),
+                aErrorList.toString ().contains ("The replacement VESID 'com.helger.phive.test:new:2.0:a b' is invalid"));
+
+    assertNull (VESStatus1Helper.convert (_createStatus ("a b")).getReplacementVESID ());
+  }
+
+  @Test
+  public void testReplacementValidNoError ()
+  {
+    final ErrorList aErrorList = new ErrorList ();
+    assertNotNull (VESStatus1Helper.convert (_createStatus ("special"), aErrorList).getReplacementVESID ());
+    assertTrue (aErrorList.toString (), aErrorList.isEmpty ());
   }
 }

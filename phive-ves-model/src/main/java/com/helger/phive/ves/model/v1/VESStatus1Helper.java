@@ -23,16 +23,21 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import com.helger.base.enforce.ValueEnforcer;
 import com.helger.collection.commons.CommonsArrayList;
 import com.helger.collection.commons.ICommonsList;
 import com.helger.datetime.helper.PDTFactory;
 import com.helger.datetime.xml.XMLOffsetDateTime;
+import com.helger.diagnostics.error.IError;
+import com.helger.diagnostics.error.SingleError;
+import com.helger.diagnostics.error.list.ErrorList;
 import com.helger.diver.api.coord.DVRCoordinate;
 import com.helger.diver.api.version.DVRVersionException;
 import com.helger.phive.api.executorset.status.EValidationExecutorStatusType;
 import com.helger.phive.api.executorset.status.IValidationExecutorSetStatus;
 import com.helger.phive.api.executorset.status.ValidationExecutorSetStatus;
 import com.helger.phive.api.executorset.status.ValidationExecutorSetStatusHistoryItem;
+import com.helger.phive.ves.v10.VesStatusReplacementType;
 import com.helger.phive.ves.v10.VesStatusType;
 
 /**
@@ -53,9 +58,43 @@ public final class VESStatus1Helper
     return a == null ? null : a.toOffsetDateTime ();
   }
 
+  /**
+   * Convert the JAXB VES status into the generic status. An invalid replacement VESID is logged and
+   * ignored.
+   *
+   * @param aVESStatus
+   *        The JAXB VES status. May not be <code>null</code>.
+   * @return The converted status. Never <code>null</code>.
+   * @see #convert(VesStatusType, ErrorList)
+   */
   @NonNull
   public static IValidationExecutorSetStatus convert (@NonNull final VesStatusType aVESStatus)
   {
+    final ErrorList aErrorList = new ErrorList ();
+    final IValidationExecutorSetStatus ret = convert (aVESStatus, aErrorList);
+    for (final IError aError : aErrorList)
+      LOGGER.error (aError.getAsStringLocaleIndepdent ());
+    return ret;
+  }
+
+  /**
+   * Convert the JAXB VES status into the generic status. An invalid replacement VESID is added as an
+   * error to the provided error list and not part of the returned status.
+   *
+   * @param aVESStatus
+   *        The JAXB VES status. May not be <code>null</code>.
+   * @param aErrorList
+   *        The error list to be filled. May not be <code>null</code>.
+   * @return The converted status. Never <code>null</code>.
+   * @since 12.5.0
+   */
+  @NonNull
+  public static IValidationExecutorSetStatus convert (@NonNull final VesStatusType aVESStatus,
+                                                      @NonNull final ErrorList aErrorList)
+  {
+    ValueEnforcer.notNull (aVESStatus, "VESStatus");
+    ValueEnforcer.notNull (aErrorList, "ErrorList");
+
     final EValidationExecutorStatusType eType;
     // Determine the status type
     final OffsetDateTime aCheckDT = PDTFactory.getCurrentOffsetDateTime ();
@@ -77,18 +116,33 @@ public final class VESStatus1Helper
 
     // Is a replacement ID present?
     DVRCoordinate aReplacementVESID = null;
-    if (aVESStatus.getReplacement () != null)
+    final VesStatusReplacementType aReplacement = aVESStatus.getReplacement ();
+    if (aReplacement != null)
     {
       try
       {
-        aReplacementVESID = DVRCoordinate.create (aVESStatus.getReplacement ().getGroupId (),
-                                                  aVESStatus.getReplacement ().getArtifactId (),
-                                                  aVESStatus.getReplacement ().getVersion (),
-                                                  aVESStatus.getReplacement ().getClassifier ());
+        aReplacementVESID = DVRCoordinate.create (aReplacement.getGroupId (),
+                                                  aReplacement.getArtifactId (),
+                                                  aReplacement.getVersion (),
+                                                  aReplacement.getClassifier ());
       }
-      catch (final DVRVersionException ex)
+      catch (final DVRVersionException | IllegalArgumentException ex)
       {
-        LOGGER.error ("DVR version error", ex);
+        aErrorList.add (SingleError.builderError ()
+                                   .errorFieldName ("replacement")
+                                   .errorText ("The replacement VESID '" +
+                                               aReplacement.getGroupId () +
+                                               ":" +
+                                               aReplacement.getArtifactId () +
+                                               ":" +
+                                               aReplacement.getVersion () +
+                                               (aReplacement.getClassifier () != null ? ":" +
+                                                                                        aReplacement.getClassifier ()
+                                                                                      : "") +
+                                               "' is invalid: " +
+                                               ex.getMessage ())
+                                   .linkedException (ex)
+                                   .build ());
       }
     }
 
