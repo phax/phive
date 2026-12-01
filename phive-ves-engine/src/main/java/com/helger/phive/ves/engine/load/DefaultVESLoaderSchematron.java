@@ -322,6 +322,19 @@ public class DefaultVESLoaderSchematron implements IVESLoaderSchematron
                                        .build ());
             continue;
           }
+          if (!eEngine.getID ().equals (sEngine))
+          {
+            // Only the canonical IDs are accepted, as the aliases are defined by ph-schematron and
+            // may change between its versions
+            aErrorList.add (SingleError.builderError ()
+                                       .errorText ("Schematron engine '" +
+                                                   sEngine +
+                                                   "' is an alias, which is not supported. Use the ID '" +
+                                                   eEngine.getID () +
+                                                   "' instead.")
+                                       .build ());
+            continue;
+          }
 
           aExecutorSCH = switch (eEngine)
           {

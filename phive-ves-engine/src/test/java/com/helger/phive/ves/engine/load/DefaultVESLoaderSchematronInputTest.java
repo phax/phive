@@ -239,6 +239,22 @@ public final class DefaultVESLoaderSchematronInputTest
   }
 
   @Test
+  public void testEngineAliasNotSupported ()
+  {
+    _assertLoadError (DefaultVESLoaderSchematron.RESOURCE_TYPE_SCH,
+                      "iso",
+                      "Schematron engine 'iso' is an alias, which is not supported. Use the ID 'iso-schematron' instead.");
+    _assertLoadError (DefaultVESLoaderSchematron.RESOURCE_TYPE_SCH,
+                      "sch",
+                      "Use the ID 'iso-schematron' instead.");
+    _assertLoadError (DefaultVESLoaderSchematron.RESOURCE_TYPE_SCH, "pure", "Use the ID 'pure-xpath' instead.");
+    _assertLoadError (DefaultVESLoaderSchematron.RESOURCE_TYPE_SCH, "schxslt1", "Use the ID 'schxslt' instead.");
+
+    // Case sensitive
+    _assertLoadError (DefaultVESLoaderSchematron.RESOURCE_TYPE_SCH, "ISO-Schematron", "is unknown");
+  }
+
+  @Test
   public void testXsltProcessor ()
   {
     // Saxon (explicit) for all XSLT based engines and prebuilt XSLTs
