@@ -456,6 +456,11 @@ v13.0.0 - work in progress
     * The static factory methods `ValidationExecutorSchematron.createPure`, `createSCH`, `createSchXslt`, `createSchXslt1`, `createSchXslt2`, `createXSLT` and `createOIOUBL` and `ValidationExecutorSchematronBuilder.pure` - use the static methods of `ValidationExecutorSchematronBuilder` instead
     * All methods and constructors taking or returning an `XPathExpression` in `XSDPartialContext`, `XSDPartialContextBuilder`, `ValidationExecutorPartial`, `VesXmlBuilder` and `LoadedVES.PartialRequiredVES` - use the versions with an XPath String and a `NamespaceContext` instead.
       `XSDPartialContext.getXPath ()` now never returns `null`.
+* Requires ph-schematron 11.1.1 for the general XSLT version `EXsltVersion`
+* `IValidationType` and `EValidationType` have the new method `getXsltVersion ()` with the XSLT version of the executed stylesheet (`null` for types not based on XSLT and for `SCHEMATRON_OIOUBL`)
+* `ValidationExecutorSchematron` now supports the validation types `SCHEMATRON_XSLT1` and `SCHEMATRON_XSLT3` for prebuilt XSLTs (in addition to `SCHEMATRON_XSLT2`); new builder methods `ValidationExecutorSchematronBuilder.xslt1` and `xslt3`
+* Removed `EValidationType.SCHEMATRON_SCH_ISO_XSLT1`, which was never supported - use `SCHEMATRON_SCH_ISO_XSLT2` instead
+* The constructor of `ValidationExecutorSchematron` now rejects validation types it cannot execute (new method `isValidationTypeSupported`); previously this failed only at validation time
 * A VES is no longer loaded if one of its validation layers fails to load (e.g. one of several Schematrons); previously the VES was loaded with the remaining layers only
 * The VES engine no longer reports a circular dependency if the same VES is required multiple times without a cycle (e.g. via `requires` and `partialRequires`), or if a lazily loaded requirement is loaded again.
   `VESLoader.VESLoaderStatus` now contains the chain of VES that are currently being loaded (`pushVESID`/`popVESID` instead of `addVESID`); `getDepedencyChain` was renamed to `getDependencyChain`

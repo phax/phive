@@ -24,6 +24,8 @@ import static org.junit.Assert.assertSame;
 
 import org.junit.Test;
 
+import com.helger.schematron.ESchematronEngine;
+import com.helger.schematron.EXsltVersion;
 import com.helger.unittest.support.TestHelper;
 
 /**
@@ -91,5 +93,23 @@ public final class ValidationTypeTest
       else
         assertNull ("Non-Schematron validation type '" + eVT.getID () + "' must not have a Schematron engine",
                     eVT.getSchematronEngine ());
+  }
+
+  @Test
+  public void testXsltVersion ()
+  {
+    for (final EValidationType eVT : EValidationType.values ())
+    {
+      final ESchematronEngine eEngine = eVT.getSchematronEngine ();
+      if (eEngine == null || eEngine == ESchematronEngine.PURE_XPATH || eVT == EValidationType.SCHEMATRON_OIOUBL)
+        assertNull (eVT.getID (), eVT.getXsltVersion ());
+      else
+        assertNotNull (eVT.getID (), eVT.getXsltVersion ());
+    }
+    assertSame (EXsltVersion.XSLT_1_0, EValidationType.SCHEMATRON_XSLT1.getXsltVersion ());
+    assertSame (EXsltVersion.XSLT_2_0, EValidationType.SCHEMATRON_XSLT2.getXsltVersion ());
+    assertSame (EXsltVersion.XSLT_3_0, EValidationType.SCHEMATRON_XSLT3.getXsltVersion ());
+    // Custom validation types have no XSLT version by default
+    assertNull (new ValidationType ("mock", EValidationBaseType.OTHER, "Mock VT", false, false).getXsltVersion ());
   }
 }

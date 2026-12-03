@@ -142,13 +142,43 @@ public class ValidationExecutorSchematron extends
   private ISchematronXsltProcessor m_aXsltProcessor;
   private ZoneId m_aTimeZone;
 
+  /**
+   * Check if the provided validation type can be executed by this class.
+   *
+   * @param aValidationType
+   *        The validation type to check. May not be <code>null</code>.
+   * @return <code>true</code> if it is a Schematron validation type supported by this executor.
+   * @since 13.0.0
+   */
+  public static boolean isValidationTypeSupported (@NonNull final IValidationType aValidationType)
+  {
+    return switch (aValidationType)
+    {
+      case EValidationType.SCHEMATRON_PURE_XPATH2,
+           EValidationType.SCHEMATRON_PURE_XSLT1,
+           EValidationType.SCHEMATRON_PURE_XSLT2,
+           EValidationType.SCHEMATRON_PURE_XSLT3,
+           EValidationType.SCHEMATRON_SCH_ISO_XSLT2,
+           EValidationType.SCHEMATRON_SCHXSLT1_XSLT1,
+           EValidationType.SCHEMATRON_SCHXSLT1_XSLT2,
+           EValidationType.SCHEMATRON_SCHXSLT2_XSLT3,
+           EValidationType.SCHEMATRON_XSLT1,
+           EValidationType.SCHEMATRON_XSLT2,
+           EValidationType.SCHEMATRON_XSLT3,
+           EValidationType.SCHEMATRON_OIOUBL -> true;
+      default -> false;
+    };
+  }
+
   public ValidationExecutorSchematron (@NonNull final IValidationArtefact aValidationArtefact,
                                        @Nullable final String sPrerequisiteXPath,
                                        @Nullable final IIterableNamespaceContext aNamespaceContext)
   {
     super (aValidationArtefact);
-    ValueEnforcer.isTrue (() -> aValidationArtefact.getValidationType ().getBaseType ().isSchematron (),
-                          "Artifact is not a Schematron");
+    ValueEnforcer.isTrue (() -> isValidationTypeSupported (aValidationArtefact.getValidationType ()),
+                          () -> "The validation type " +
+                                aValidationArtefact.getValidationType () +
+                                " is not supported by this executor");
 
     m_sPrerequisiteXPath = sPrerequisiteXPath;
     // Create a copy on demand
@@ -260,7 +290,9 @@ public class ValidationExecutorSchematron extends
            EValidationType.SCHEMATRON_SCHXSLT1_XSLT1,
            EValidationType.SCHEMATRON_SCHXSLT1_XSLT2,
            EValidationType.SCHEMATRON_SCHXSLT2_XSLT3,
+           EValidationType.SCHEMATRON_XSLT1,
            EValidationType.SCHEMATRON_XSLT2,
+           EValidationType.SCHEMATRON_XSLT3,
            EValidationType.SCHEMATRON_OIOUBL -> true;
       default -> false;
     };
@@ -287,7 +319,9 @@ public class ValidationExecutorSchematron extends
            EValidationType.SCHEMATRON_SCHXSLT1_XSLT1,
            EValidationType.SCHEMATRON_SCHXSLT1_XSLT2,
            EValidationType.SCHEMATRON_SCHXSLT2_XSLT3,
+           EValidationType.SCHEMATRON_XSLT1,
            EValidationType.SCHEMATRON_XSLT2,
+           EValidationType.SCHEMATRON_XSLT3,
            EValidationType.SCHEMATRON_OIOUBL -> true;
       default -> false;
     };
@@ -353,7 +387,9 @@ public class ValidationExecutorSchematron extends
            EValidationType.SCHEMATRON_SCHXSLT1_XSLT1,
            EValidationType.SCHEMATRON_SCHXSLT1_XSLT2,
            EValidationType.SCHEMATRON_SCHXSLT2_XSLT3,
+           EValidationType.SCHEMATRON_XSLT1,
            EValidationType.SCHEMATRON_XSLT2,
+           EValidationType.SCHEMATRON_XSLT3,
            EValidationType.SCHEMATRON_OIOUBL -> true;
       default -> false;
     };
@@ -594,23 +630,11 @@ public class ValidationExecutorSchematron extends
                                                                                             aErrorList,
                                                                                             m_sPhase,
                                                                                             bUseCache);
-      case EValidationType.SCHEMATRON_PURE_XSLT1 -> SchematronResourceCreators.PureXslt.create (aSCHRes,
+      case EValidationType.SCHEMATRON_PURE_XSLT1,
+           EValidationType.SCHEMATRON_PURE_XSLT2,
+           EValidationType.SCHEMATRON_PURE_XSLT3 -> SchematronResourceCreators.PureXslt.create (aSCHRes,
                                                                                                aErrorList,
-                                                                                               EPureXsltVersion.XSLT_1_0,
-                                                                                               m_sPhase,
-                                                                                               aXsltProcessor,
-                                                                                               aClock,
-                                                                                               bUseCache);
-      case EValidationType.SCHEMATRON_PURE_XSLT2 -> SchematronResourceCreators.PureXslt.create (aSCHRes,
-                                                                                               aErrorList,
-                                                                                               EPureXsltVersion.XSLT_2_0,
-                                                                                               m_sPhase,
-                                                                                               aXsltProcessor,
-                                                                                               aClock,
-                                                                                               bUseCache);
-      case EValidationType.SCHEMATRON_PURE_XSLT3 -> SchematronResourceCreators.PureXslt.create (aSCHRes,
-                                                                                               aErrorList,
-                                                                                               EPureXsltVersion.XSLT_3_0,
+                                                                                               EPureXsltVersion.getFromXsltVersion (aVT.getXsltVersion ()),
                                                                                                m_sPhase,
                                                                                                aXsltProcessor,
                                                                                                aClock,
@@ -647,7 +671,9 @@ public class ValidationExecutorSchematron extends
                                                                                                    aXsltProcessor,
                                                                                                    aClock,
                                                                                                    bUseCache);
-      case EValidationType.SCHEMATRON_XSLT2 -> SchematronResourceCreators.XSLT.create (aSCHRes,
+      case EValidationType.SCHEMATRON_XSLT1,
+           EValidationType.SCHEMATRON_XSLT2,
+           EValidationType.SCHEMATRON_XSLT3 -> SchematronResourceCreators.XSLT.create (aSCHRes,
                                                                                       aErrorList,
                                                                                       m_aParameters,
                                                                                       aXsltProcessor,

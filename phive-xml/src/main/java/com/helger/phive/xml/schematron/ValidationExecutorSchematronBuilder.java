@@ -446,6 +446,20 @@ public class ValidationExecutorSchematronBuilder implements IBuilder <Validation
   }
 
   /**
+   * Create a new builder with the validation type set to {@link EValidationType#SCHEMATRON_XSLT1}.
+   *
+   * @param aRes
+   *        The resource pointing to the prebuilt XSLT 1.0. May not be <code>null</code>.
+   * @return A new builder instance. Never <code>null</code>.
+   * @since 13.0.0
+   */
+  @NonNull
+  public static ValidationExecutorSchematronBuilder xslt1 (@NonNull final IReadableResource aRes)
+  {
+    return new ValidationExecutorSchematronBuilder ().validationType (EValidationType.SCHEMATRON_XSLT1).resource (aRes);
+  }
+
+  /**
    * Create a new builder with the validation type set to {@link EValidationType#SCHEMATRON_XSLT2}.
    *
    * @param aRes
@@ -456,6 +470,20 @@ public class ValidationExecutorSchematronBuilder implements IBuilder <Validation
   public static ValidationExecutorSchematronBuilder xslt2 (@NonNull final IReadableResource aRes)
   {
     return new ValidationExecutorSchematronBuilder ().validationType (EValidationType.SCHEMATRON_XSLT2).resource (aRes);
+  }
+
+  /**
+   * Create a new builder with the validation type set to {@link EValidationType#SCHEMATRON_XSLT3}.
+   *
+   * @param aRes
+   *        The resource pointing to the prebuilt XSLT 3.0. May not be <code>null</code>.
+   * @return A new builder instance. Never <code>null</code>.
+   * @since 13.0.0
+   */
+  @NonNull
+  public static ValidationExecutorSchematronBuilder xslt3 (@NonNull final IReadableResource aRes)
+  {
+    return new ValidationExecutorSchematronBuilder ().validationType (EValidationType.SCHEMATRON_XSLT3).resource (aRes);
   }
 
   /**

@@ -17,10 +17,12 @@
 package com.helger.phive.api;
 
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 
 import com.helger.annotation.style.MustImplementEqualsAndHashcode;
 import com.helger.base.id.IHasID;
 import com.helger.base.name.IHasName;
+import com.helger.schematron.EXsltVersion;
 
 /**
  * Interface for a validation type. That basically is a combination of syntax, rule language and
@@ -51,4 +53,16 @@ public interface IValidationType extends IHasID <String>, IHasName
    *         context parameters.
    */
   boolean isContextRequired ();
+
+  /**
+   * @return The XSLT version of the stylesheet executed for this validation type, if it is based
+   *         on XSLT, <code>null</code> otherwise. The default implementation returns
+   *         <code>null</code>.
+   * @since 13.0.0
+   */
+  @Nullable
+  default EXsltVersion getXsltVersion ()
+  {
+    return null;
+  }
 }
