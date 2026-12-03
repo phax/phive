@@ -30,6 +30,7 @@ import java.util.Locale;
 
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDDocumentNameDictionary;
 import org.apache.pdfbox.text.PDFTextStripper;
 import org.jspecify.annotations.NonNull;
 import org.junit.Test;
@@ -54,6 +55,7 @@ import com.helger.phive.api.executorset.ValidationExecutorSet;
 import com.helger.phive.api.executorset.status.ValidationExecutorSetStatus;
 import com.helger.phive.api.result.ValidationResult;
 import com.helger.phive.api.result.ValidationResultList;
+import com.helger.phive.api.result.ValidationSourceDocument;
 import com.helger.phive.api.result.label.EPhiveResultLabel;
 import com.helger.phive.api.validity.EExtendedValidity;
 
@@ -70,6 +72,36 @@ public final class PhivePdfHelperTest
                                             "  <total>100.00</total>\n" +
                                             "  <note>Grüße &amp; Ünïcödé</note>\n" +
                                             "</invoice>";
+
+  @NonNull
+  private static ValidationSourceDocument _createSourceDocument ()
+  {
+    return new ValidationSourceDocument (SOURCE_DATA.getBytes (StandardCharsets.UTF_8),
+                                         "invoice.xml",
+                                         "The validated document");
+  }
+
+  private static boolean _hasEmbeddedFile (final byte @NonNull [] aPdf, @NonNull final String sName) throws Exception
+  {
+    try (final PDDocument aDoc = Loader.loadPDF (aPdf))
+    {
+      final PDDocumentNameDictionary aNames = aDoc.getDocumentCatalog ().getNames ();
+      return aNames != null &&
+             aNames.getEmbeddedFiles () != null &&
+             aNames.getEmbeddedFiles ().getNames () != null &&
+             aNames.getEmbeddedFiles ().getNames ().containsKey (sName);
+    }
+  }
+
+  @NonNull
+  private static PdfAssociatedFile _createSourceFile ()
+  {
+    return new PdfAssociatedFile (SOURCE_DATA.getBytes (StandardCharsets.UTF_8),
+                                  "source.xml",
+                                  "text/xml",
+                                  "The validated document",
+                                  EPdfAFRelationship.SOURCE);
+  }
 
   @NonNull
   private static IValidationExecutorSet <?> _createVES (final boolean bDeprecated) throws DVRVersionException
@@ -261,6 +293,7 @@ public final class PhivePdfHelperTest
   {
     final byte [] aPdf = _render (new PhivePdfHelper (Locale.US).ves (_createVES (false))
                                                                 .sourceData (SOURCE_DATA)
+                                                                .validationSourceDocument (_createSourceDocument ())
                                                                 .pdfALevel (EPdfALevel.PDF_A_3A)
                                                                 .pdfUA (true), _createVRLWithErrors (true), "pdfua");
     ICommonsList <String> aErrors = PdfAValidatorHelper.validate (aPdf, null);
@@ -286,6 +319,126 @@ public final class PhivePdfHelperTest
     {
       assertNotNull (aDoc.getDocumentCatalog ().getNames ().getEmbeddedFiles ().getNames ().get ("source.xml"));
     }
+  }
+
+  @Test
+  public void testAssociatedFileIsNoSourceDocument () throws Exception
+  {
+    // Associated files are embedded as they are, also with relationship SOURCE, but they do not
+    // create a "Source Document" section
+    final byte [] aPdf = _render (new PhivePdfHelper (Locale.US).addAssociatedFile (_createSourceFile ())
+                                                                .addAssociatedFile (new PdfAssociatedFile (new byte [] { 1 },
+                                                                                                           "other.xml",
+                                                                                                           "text/xml",
+                                                                                                           null,
+                                                                                                           EPdfAFRelationship.SOURCE)),
+                                  _createEmptyVRL (),
+                                  "associated-file-only");
+    assertFalse (_getText (aPdf).contains ("Source Document"));
+    assertTrue (_hasEmbeddedFile (aPdf, "source.xml"));
+    assertTrue (_hasEmbeddedFile (aPdf, "other.xml"));
+  }
+
+  @Test
+  public void testSourceDocumentWithSameNameAsAssociatedFile () throws Exception
+  {
+    // The explicitly added file wins, the PDF is still created
+    final byte [] aPdf = _render (new PhivePdfHelper (Locale.US).validationSourceDocument (new ValidationSourceDocument (SOURCE_DATA.getBytes (StandardCharsets.UTF_8),
+                                                                                                                        "source.xml",
+                                                                                                                        null))
+                                                                .addAssociatedFile (_createSourceFile ())
+                                                                .pdfALevel (EPdfALevel.PDF_A_3B),
+                                  _createEmptyVRL (),
+                                  "source-document-same-name");
+    assertTrue (_getText (aPdf).contains ("Source Document"));
+    assertTrue (_hasEmbeddedFile (aPdf, "source.xml"));
+  }
+
+  @Test
+  public void testSourceDocumentAndAssociatedFile () throws Exception
+  {
+    final byte [] aPdf = _render (new PhivePdfHelper (Locale.US).ves (_createVES (false))
+                                                                .validationSourceDocument (_createSourceDocument ())
+                                                                .addAssociatedFile (new PdfAssociatedFile (new byte [] { 1 },
+                                                                                                           "other.bin",
+                                                                                                           "application/octet-stream",
+                                                                                                           null,
+                                                                                                           EPdfAFRelationship.SOURCE))
+                                                                .pdfALevel (EPdfALevel.PDF_A_3B),
+                                  _createVRLWithErrors (true),
+                                  "source-document");
+    final String sText = _getText (aPdf);
+    final byte [] aSrc = SOURCE_DATA.getBytes (StandardCharsets.UTF_8);
+    assertTrue (sText, sText.contains ("Source Document"));
+    assertTrue (sText, sText.contains ("File Name: invoice.xml"));
+    assertTrue (sText, sText.contains ("Description: The validated document"));
+    assertTrue (sText, sText.contains ("Size: " + aSrc.length + " bytes"));
+    assertTrue (sText, sText.contains (ValidationSourceDocument.getSha256Hex (aSrc)));
+    // The associated file is not shown
+    assertFalse (sText, sText.contains ("other.bin"));
+    // Shown before the summary
+    assertTrue (sText, sText.indexOf ("Source Document") < sText.indexOf ("Overall Result"));
+    // Both are embedded
+    assertTrue (_hasEmbeddedFile (aPdf, "invoice.xml"));
+    assertTrue (_hasEmbeddedFile (aPdf, "other.bin"));
+  }
+
+  @Test
+  public void testSourceDocumentViaSetter () throws Exception
+  {
+    // PDF/A-3: box and automatically embedded
+    byte [] aPdf = _render (new PhivePdfHelper (Locale.GERMANY).validationSourceDocument (_createSourceDocument ())
+                                                               .pdfALevel (EPdfALevel.PDF_A_3B),
+                            _createEmptyVRL (),
+                            "source-document-pdfa3");
+    String sText = _getText (aPdf);
+    assertTrue (sText, sText.contains ("Quelldokument"));
+    assertTrue (sText, sText.contains ("Dateiname"));
+    assertTrue (sText, sText.contains ("Größe"));
+    assertFalse (sText, sText.contains ("?"));
+    assertTrue (_hasEmbeddedFile (aPdf, "invoice.xml"));
+
+    // PDF/A-3 without file name: embedded with the default name, no file name row
+    aPdf = _render (new PhivePdfHelper (Locale.US).validationSourceDocument (new ValidationSourceDocument (SOURCE_DATA.getBytes (StandardCharsets.UTF_8),
+                                                                                                          null,
+                                                                                                          null))
+                                                  .pdfALevel (EPdfALevel.PDF_A_3B),
+                    _createEmptyVRL (),
+                    "source-document-no-name");
+    sText = _getText (aPdf);
+    assertTrue (sText, sText.contains ("Source Document"));
+    assertFalse (sText, sText.contains ("File Name"));
+    assertFalse (sText, sText.contains ("Description"));
+    assertTrue (_hasEmbeddedFile (aPdf, PhivePdfHelper.DEFAULT_SOURCE_DOCUMENT_FILE_NAME));
+
+    // PDF/A-2: box only, PDF/A-2 does not allow arbitrary embedded files
+    aPdf = _render (new PhivePdfHelper (Locale.US).validationSourceDocument (_createSourceDocument ())
+                                                  .pdfALevel (EPdfALevel.PDF_A_2B), _createEmptyVRL (), "source-document-pdfa2");
+    assertTrue (_getText (aPdf).contains ("Source Document"));
+    assertFalse (_hasEmbeddedFile (aPdf, "invoice.xml"));
+
+    // No PDF/A: box only
+    aPdf = _render (new PhivePdfHelper (Locale.US).validationSourceDocument (_createSourceDocument ()),
+                    _createEmptyVRL (),
+                    "source-document-plain");
+    assertTrue (_getText (aPdf).contains ("Source Document"));
+    assertFalse (_hasEmbeddedFile (aPdf, "invoice.xml"));
+
+    // No source document: no box
+    sText = _getText (_render (new PhivePdfHelper (Locale.US).validationSourceDocument (null),
+                               _createEmptyVRL (),
+                               "source-document-none"));
+    assertFalse (sText, sText.contains ("Source Document"));
+  }
+
+  @Test
+  public void testSourceDocumentReplaced ()
+  {
+    final ValidationSourceDocument aOther = new ValidationSourceDocument (new byte [] { 1 }, "o.xml", null);
+    assertEquals (aOther,
+                  new PhivePdfHelper (Locale.US).validationSourceDocument (_createSourceDocument ())
+                                                .validationSourceDocument (aOther)
+                                                .getValidationSourceDocument ());
   }
 
   @Test

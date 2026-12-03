@@ -63,6 +63,7 @@ import com.helger.pdflayout.element.table.PLTable;
 import com.helger.pdflayout.element.table.PLTableCell;
 import com.helger.pdflayout.element.text.PLText;
 import com.helger.pdflayout.element.vbox.PLVBox;
+import com.helger.pdflayout.pdfa.EPdfAFRelationship;
 import com.helger.pdflayout.pdfa.EPdfALevel;
 import com.helger.pdflayout.pdfa.PdfAssociatedFile;
 import com.helger.pdflayout.spec.BorderStyleSpec;
@@ -79,6 +80,7 @@ import com.helger.phive.api.executorset.IValidationExecutorSet;
 import com.helger.phive.api.executorset.status.IValidationExecutorSetStatus;
 import com.helger.phive.api.result.ValidationResult;
 import com.helger.phive.api.result.ValidationResultList;
+import com.helger.phive.api.result.ValidationSourceDocument;
 import com.helger.phive.api.result.ValidationSummary;
 import com.helger.phive.api.result.label.EPhiveResultLabel;
 import com.helger.phive.api.severity.PhiveSeverityHelper;
@@ -111,6 +113,12 @@ public class PhivePdfHelper
   public static final boolean DEFAULT_PDF_UA = false;
   /** The URL the footer links to */
   public static final String PHIVE_URL = "https://github.com/phax/phive";
+  /**
+   * The file name of the embedded source document, if it has no file name
+   *
+   * @since 13.0.0
+   */
+  public static final String DEFAULT_SOURCE_DOCUMENT_FILE_NAME = "source.xml";
 
   private static final Logger LOGGER = LoggerFactory.getLogger (PhivePdfHelper.class);
 
@@ -138,6 +146,7 @@ public class PhivePdfHelper
   private ZonedDateTime m_aDocumentCreationDateTime;
   private IPLMissingCodePointCallback m_aMissingCodePointCallback;
   private final ICommonsList <PdfAssociatedFile> m_aAssociatedFiles = new CommonsArrayList <> ();
+  private ValidationSourceDocument m_aSourceDocument;
 
   private BiFunction <IError, Locale, String> m_aErrorTestExtractor;
 
@@ -223,6 +232,41 @@ public class PhivePdfHelper
   {
     m_bShowFooter = bShowFooter;
     return this;
+  }
+
+  /**
+   * Set the validated source document. A validation report originates from exactly one source
+   * document, but it is optional to show it. If it is set, a "Source Document" section with the
+   * optional file name and description, the size and the SHA-256 hash is added to the report. If
+   * the PDF/A level allows arbitrary embedded files (PDF/A-3, see
+   * {@link EPdfALevel#isArbitraryEmbeddedFilesAllowed()}), the source document is additionally
+   * embedded as associated file with the relationship {@link EPdfAFRelationship#SOURCE}, the MIME
+   * type {@link ValidationSourceDocument#MIME_TYPE} and the file name of the source document or
+   * {@link #DEFAULT_SOURCE_DOCUMENT_FILE_NAME} if it has none. This is independent of the files
+   * added via {@link #addAssociatedFile(PdfAssociatedFile)}; only if one of them has the same file
+   * name, the source document is not embedded, because the file names must be unique.
+   *
+   * @param aSourceDocument
+   *        The source document. May be <code>null</code> to have no source document.
+   * @return this for chaining
+   * @since 13.0.0
+   */
+  @NonNull
+  public PhivePdfHelper validationSourceDocument (@Nullable final ValidationSourceDocument aSourceDocument)
+  {
+    m_aSourceDocument = aSourceDocument;
+    return this;
+  }
+
+  /**
+   * @return The validated source document as set via
+   *         {@link #validationSourceDocument(ValidationSourceDocument)}. May be <code>null</code>.
+   * @since 13.0.0
+   */
+  @Nullable
+  public final ValidationSourceDocument getValidationSourceDocument ()
+  {
+    return m_aSourceDocument;
   }
 
   /**
@@ -351,7 +395,8 @@ public class PhivePdfHelper
 
   /**
    * Add a file that is embedded into the PDF, e.g. the validated document. Arbitrary embedded files
-   * require PDF/A-3 if PDF/A is created.
+   * require PDF/A-3 if PDF/A is created. To embed the validated document together with the "Source
+   * Document" section, use {@link #validationSourceDocument(ValidationSourceDocument)} instead.
    *
    * @param aAssociatedFile
    *        The file to embed. May not be <code>null</code>.
@@ -668,6 +713,41 @@ public class PhivePdfHelper
   }
 
   /**
+   * Create the section with the information on the source document (optional file name and
+   * description, size and SHA-256 hash). Only called if a source document is present.
+   *
+   * @param aInfo
+   *        The source document. May not be <code>null</code>.
+   * @return The created element. Never <code>null</code>.
+   * @since 13.0.0
+   */
+  @NonNull
+  protected IPLRenderableObject <?> createSourceDocumentSection (@NonNull final ValidationSourceDocument aInfo)
+  {
+    final PLVBox aContent = new PLVBox ();
+    aContent.addRow (createText (getLabel (EPhiveResultLabel.SOURCE_DOCUMENT), EPhivePdfTextStyle.HEADING)
+                                                                                                          .setStructureRole (EPLStructureRole.H2)
+                                                                                                          .setMarginBottom (4));
+    final PLTable aTable = createLabelValueTable ();
+    if (aInfo.hasFileName ())
+      addLabelValueRow (aTable,
+                        getLabel (EPhiveResultLabel.FILE_NAME),
+                        createText (aInfo.getFileName (), EPhivePdfTextStyle.VALUE_MONO));
+    if (aInfo.hasDescription ())
+      addLabelValueRow (aTable, getLabel (EPhiveResultLabel.DESCRIPTION), aInfo.getDescription ());
+    addLabelValueRow (aTable,
+                      getLabel (EPhiveResultLabel.SIZE),
+                      LocaleFormatter.getFormatted (aInfo.getSize (), m_aDisplayLocale) +
+                                                       getLabel (EPhiveResultLabel.BYTES_SUFFIX));
+    addLabelValueRow (aTable,
+                      getLabel (EPhiveResultLabel.SHA256),
+                      createText (aInfo.getSha256Hex (), EPhivePdfTextStyle.VALUE_MONO));
+    aContent.addRow (aTable);
+
+    return createSectionBox (aContent, EPhivePdfColor.BG_SUBTLE, EPhivePdfColor.BORDER);
+  }
+
+  /**
    * Create the section with the overall result.
    *
    * @param aValidationResultList
@@ -945,6 +1025,8 @@ public class PhivePdfHelper
     aPS.addElement (createTitle (aValidationResultList));
     if (m_aVES != null)
       aPS.addElement (createVESSection (m_aVES));
+    if (m_aSourceDocument != null)
+      aPS.addElement (createSourceDocumentSection (m_aSourceDocument));
     aPS.addElement (createSummarySection (aValidationResultList));
 
     int nLayerIndex = 0;
@@ -992,6 +1074,22 @@ public class PhivePdfHelper
       ret.setCreatePdfUA (true);
     for (final PdfAssociatedFile aFile : m_aAssociatedFiles)
       ret.addAssociatedFile (aFile);
+    // Embed the source document automatically, if PDF/A allows it
+    if (m_aSourceDocument != null && m_ePdfALevel != null && m_ePdfALevel.isArbitraryEmbeddedFilesAllowed ())
+    {
+      final String sFileName = m_aSourceDocument.hasFileName () ? m_aSourceDocument.getFileName ()
+                                                                : DEFAULT_SOURCE_DOCUMENT_FILE_NAME;
+      if (m_aAssociatedFiles.containsAny (x -> x.getFileName ().equals (sFileName)))
+        LOGGER.info ("Not embedding the validation source document, because an associated file with the name '" +
+                     sFileName +
+                     "' was added explicitly");
+      else
+        ret.addAssociatedFile (new PdfAssociatedFile (m_aSourceDocument.getContent (),
+                                                      sFileName,
+                                                      ValidationSourceDocument.MIME_TYPE,
+                                                      m_aSourceDocument.getDescription (),
+                                                      EPdfAFRelationship.SOURCE));
+    }
 
     ret.addPageSet (createPageSet (aValidationResultList));
     return ret;

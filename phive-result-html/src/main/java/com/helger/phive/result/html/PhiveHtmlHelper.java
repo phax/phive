@@ -43,6 +43,7 @@ import com.helger.phive.api.executorset.IValidationExecutorSet;
 import com.helger.phive.api.executorset.status.IValidationExecutorSetStatus;
 import com.helger.phive.api.result.ValidationResult;
 import com.helger.phive.api.result.ValidationResultList;
+import com.helger.phive.api.result.ValidationSourceDocument;
 import com.helger.phive.api.result.ValidationSummary;
 import com.helger.phive.api.result.label.EPhiveResultLabel;
 import com.helger.phive.api.severity.PhiveSeverityHelper;
@@ -72,6 +73,7 @@ public class PhiveHtmlHelper
   private Locale m_aDisplayLocale = Locale.US;
   private IValidationExecutorSet <?> m_aVES;
   private String m_sSourceData;
+  private ValidationSourceDocument m_aSourceDocument;
   private String m_sVendorName;
   private String m_sVendorURL;
   private boolean m_bShowFooter = DEFAULT_SHOW_FOOTER;
@@ -118,6 +120,24 @@ public class PhiveHtmlHelper
   public PhiveHtmlHelper sourceData (@Nullable final String sSourceData)
   {
     m_sSourceData = sSourceData;
+    return this;
+  }
+
+  /**
+   * Set the validated source document. A validation report originates from exactly one source
+   * document, but it is optional to show it. If it is set, a "Source Document" section with the
+   * optional file name and description, the size and the SHA-256 hash is shown between the VES and the summary section. The content itself is not part of the
+   * HTML (use {@link #sourceData(String)} for that).
+   *
+   * @param aSourceDocument
+   *        The source document. May be <code>null</code> to have no source document.
+   * @return this for chaining
+   * @since 13.0.0
+   */
+  @NonNull
+  public PhiveHtmlHelper validationSourceDocument (@Nullable final ValidationSourceDocument aSourceDocument)
+  {
+    m_aSourceDocument = aSourceDocument;
     return this;
   }
 
@@ -442,6 +462,36 @@ public class PhiveHtmlHelper
       if (aStatus.isDeprecated ())
         _addLabelValue (eVes, aLabels.get (EPhiveResultLabel.DEPRECATED), aLabels.get (EPhiveResultLabel.TRUE));
       eContainer.addChild (eVes);
+    }
+
+    // Source document info
+    if (m_aSourceDocument != null)
+    {
+      final ValidationSourceDocument aInfo = m_aSourceDocument;
+      final IMicroElement eSrcDoc = _createDiv (CPhiveHtmlCss.CSS_SOURCE_DOCUMENT);
+      final IMicroElement eSrcDocH2 = new MicroElement ("h2");
+      eSrcDocH2.addText (aLabels.get (EPhiveResultLabel.SOURCE_DOCUMENT));
+      eSrcDoc.addChild (eSrcDocH2);
+      if (aInfo.hasFileName ())
+      {
+        final IMicroElement eRow = new MicroElement ("div");
+        eRow.addChild (_createLabelSpan (aLabels.get (EPhiveResultLabel.FILE_NAME)));
+        eRow.addChild (_createValueSpan (aInfo.getFileName (), CPhiveHtmlCss.CSS_SOURCE_DOCUMENT_FILE_NAME));
+        eSrcDoc.addChild (eRow);
+      }
+      if (aInfo.hasDescription ())
+        _addLabelValue (eSrcDoc, aLabels.get (EPhiveResultLabel.DESCRIPTION), aInfo.getDescription ());
+      _addLabelValue (eSrcDoc,
+                      aLabels.get (EPhiveResultLabel.SIZE),
+                      LocaleFormatter.getFormatted (aInfo.getSize (), m_aDisplayLocale) +
+                                                     aLabels.get (EPhiveResultLabel.BYTES_SUFFIX));
+      {
+        final IMicroElement eRow = new MicroElement ("div");
+        eRow.addChild (_createLabelSpan (aLabels.get (EPhiveResultLabel.SHA256)));
+        eRow.addChild (_createValueSpan (aInfo.getSha256Hex (), CPhiveHtmlCss.CSS_SOURCE_DOCUMENT_HASH));
+        eSrcDoc.addChild (eRow);
+      }
+      eContainer.addChild (eSrcDoc);
     }
 
     // Summary section
