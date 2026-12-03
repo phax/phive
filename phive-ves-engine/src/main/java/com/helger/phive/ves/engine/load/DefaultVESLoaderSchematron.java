@@ -321,7 +321,7 @@ public class DefaultVESLoaderSchematron implements IVESLoaderSchematron
                                                                    @NonNull final MapBasedNamespaceContext aNSCtx,
                                                                    @NonNull final ErrorList aErrorList)
   {
-    final PartialContext aPartialContext = VESLoader.internalCreatePartialContext (aPartial, aNSCtx, aErrorList);
+    final PartialContext aPartialContext = VESLoaderHelper.internalCreatePartialContext (aPartial, aNSCtx, aErrorList);
     if (aPartialContext == null)
       return null;
 
@@ -329,7 +329,7 @@ public class DefaultVESLoaderSchematron implements IVESLoaderSchematron
     XPathPrerequisite aPrerequisite = null;
     if (aPrecondition != null)
     {
-      aPrerequisite = VESLoader.internalCreatePrerequisite (aPrecondition, aNSCtx, aErrorList);
+      aPrerequisite = VESLoaderHelper.internalCreatePrerequisite (aPrecondition, aNSCtx, aErrorList);
       if (aPrerequisite == null)
         return null;
     }
@@ -342,18 +342,20 @@ public class DefaultVESLoaderSchematron implements IVESLoaderSchematron
                                                                                     @NonNull final List <VesSchematronType> aSCHList,
                                                                                     final LoadedVES.@Nullable RequiredVES aLoadingRequiredVES,
                                                                                     @NonNull final ErrorList aErrorList,
-                                                                                    @NonNull final IVESAsyncLoader aAsyncLoader)
+                                                                                    @NonNull final IVESResourceLoader aResourceLoader)
   {
     ValueEnforcer.notNull (aRepo, "Repo");
     ValueEnforcer.notEmptyNoNullValue (aSCHList, "SCHList");
     ValueEnforcer.notNull (aErrorList, "ErrorList");
-    ValueEnforcer.notNull (aAsyncLoader, "AsyncLoader");
+    ValueEnforcer.notNull (aResourceLoader, "AsyncLoader");
 
     final ICommonsList <IValidationExecutor <IValidationSourceXML>> ret = new CommonsArrayList <> ();
 
     for (final VesSchematronType aSCH : aSCHList)
     {
-      final RepoStorageKey aSCHKey = VESLoader.createRepoStorageKey (aSCH.getResource ());
+      final RepoStorageKey aSCHKey = VESLoaderHelper.createRepoStorageKey (aSCH.getResource (), aErrorList);
+      if (aSCHKey == null)
+        continue;
 
       // Read referenced Item
       final IRepoStorageReadItem aSCHItem = aRepo.read (aSCHKey);
@@ -371,7 +373,8 @@ public class DefaultVESLoaderSchematron implements IVESLoaderSchematron
 
       // Resolve Namespace Context
       final MapBasedNamespaceContext aNSCtx = new MapBasedNamespaceContext ();
-      VESLoader.internalWrapNamespaceList (aSCH.getNamespaces (), aNSCtx);
+      if (!VESLoaderHelper.internalWrapNamespaceList (aSCH.getNamespaces (), aNSCtx, aErrorList))
+        continue;
 
       // All settings are collected in the builder, the executor is immutable
       final ValidationExecutorSchematronBuilder aBuilder = new ValidationExecutorSchematronBuilder ().resource (aRepoRes)
@@ -508,7 +511,7 @@ public class DefaultVESLoaderSchematron implements IVESLoaderSchematron
       // A precondition without partial is evaluated by the Schematron executor itself
       if (aSCH.getPrecondition () != null && aSCH.getPartial () == null)
       {
-        final XPathPrerequisite aPrerequisite = VESLoader.internalCreatePrerequisite (aSCH.getPrecondition (),
+        final XPathPrerequisite aPrerequisite = VESLoaderHelper.internalCreatePrerequisite (aSCH.getPrecondition (),
                                                                                      aNSCtx,
                                                                                      aErrorList);
         if (aPrerequisite == null)
@@ -528,8 +531,8 @@ public class DefaultVESLoaderSchematron implements IVESLoaderSchematron
           for (final VesCustomErrorType aCustomError : aOutput.getCustomError ())
           {
             final String sKey = aCustomError.getId ();
-            final EErrorLevel eErrorLevel = VESLoader.internalWrapErrorLevel (aCustomError.getLevel ());
-            if (StringHelper.isNotEmpty (sKey) && eErrorLevel != null)
+            final EErrorLevel eErrorLevel = VESLoaderHelper.internalWrapErrorLevel (aCustomError.getLevel ());
+            if (StringHelper.isNotEmpty (sKey))
               aCustomErrorDetails.put (sKey,
                                        new CustomErrorDetails (eErrorLevel,
                                                                aCustomError.getErrorTextPrefix (),

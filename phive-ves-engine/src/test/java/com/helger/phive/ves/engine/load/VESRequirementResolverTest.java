@@ -132,9 +132,11 @@ public final class VESRequirementResolverTest
                                   @Nullable final IVESRequirementResolver aResolver,
                                   @NonNull final ErrorList aErrorList)
   {
-    return new VESLoader (s_aRepo).setUseEagerRequirementLoading (bEager)
-                                  .setRequirementResolver (aResolver)
-                                  .loadVESFromRepo (DVRCoordinate.parseOrNull (GROUP_ID + ":" + sArtifactID + ":1.0"),
+    return new VESLoader (s_aRepo,
+                          VESLoaderConfig.builder ()
+                                         .useEagerRequirementLoading (bEager)
+                                         .requirementResolver (aResolver)
+                                         .build ()).loadVESFromRepo (DVRCoordinate.parseOrNull (GROUP_ID + ":" + sArtifactID + ":1.0"),
                                                     aErrorList);
   }
 

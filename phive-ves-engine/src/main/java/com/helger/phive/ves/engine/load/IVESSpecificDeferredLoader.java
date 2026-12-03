@@ -17,6 +17,7 @@
 package com.helger.phive.ves.engine.load;
 
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 
 import com.helger.diagnostics.error.list.ErrorList;
 
@@ -29,12 +30,12 @@ import com.helger.diagnostics.error.list.ErrorList;
 interface IVESSpecificDeferredLoader
 {
   /**
-   * Load a VESID asynchronously
+   * Load a required VES on first use.
    *
    * @param aErrorList
    *        The error list to be filled. May not be <code>null</code>.
-   * @return The loaded VES object. Never <code>null</code>.
+   * @return The loaded VES object. May be <code>null</code> if loading failed.
    */
-  @NonNull
+  @Nullable
   LoadedVES deferredLoad (@NonNull ErrorList aErrorList);
 }

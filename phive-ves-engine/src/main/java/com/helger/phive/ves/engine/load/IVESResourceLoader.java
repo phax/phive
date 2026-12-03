@@ -23,11 +23,13 @@ import com.helger.diver.api.coord.DVRCoordinate;
 import com.helger.diver.repo.IRepoStorageReadItem;
 
 /**
- * Interface for an asynchronous on-demand loader for resources.
+ * Interface for an on-demand loader for resources of the repository, e.g. the entries of an XML
+ * catalog. Loading is synchronous.
  *
  * @author Philip Helger
+ * @since 13.0.0 (was <code>IVESAsyncLoader</code>)
  */
-public interface IVESAsyncLoader
+public interface IVESResourceLoader
 {
   /**
    * Load the resource with the provided VESID.

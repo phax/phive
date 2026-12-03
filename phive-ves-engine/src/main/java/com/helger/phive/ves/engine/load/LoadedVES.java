@@ -27,6 +27,7 @@ import org.slf4j.LoggerFactory;
 import com.helger.annotation.Nonempty;
 import com.helger.annotation.concurrent.Immutable;
 import com.helger.annotation.concurrent.NotThreadSafe;
+import com.helger.annotation.concurrent.ThreadSafe;
 import com.helger.annotation.style.ReturnsMutableCopy;
 import com.helger.annotation.style.ReturnsMutableObject;
 import com.helger.base.enforce.ValueEnforcer;
@@ -61,11 +62,12 @@ import com.helger.phive.xml.source.IValidationSourceXML;
 import com.helger.xml.namespace.MapBasedNamespaceContext;
 
 /**
- * This class represents a single Loaded VES.
+ * This class represents a single Loaded VES. It is filled by the {@link VESLoader} only, and can be
+ * used for validation from multiple threads afterwards (lazy requirements are loaded only once).
  *
  * @author Philip Helger
  */
-@NotThreadSafe
+@ThreadSafe
 public final class LoadedVES
 {
   private static final Logger LOGGER = LoggerFactory.getLogger (LoadedVES.class);
@@ -351,7 +353,7 @@ public final class LoadedVES
     }
 
     @NonNull
-    private LoadedVES _getLoadedVESNotNull ()
+    private synchronized LoadedVES _getLoadedVESNotNull ()
     {
       LoadedVES ret = m_aLoaded;
       if (ret == null)
@@ -382,6 +384,8 @@ public final class LoadedVES
   private final ICommonsList <IValidationExecutor <? extends IValidationSource>> m_aExecutors = new CommonsArrayList <> ();
 
   private boolean m_bFromExecutorSet = false;
+  // The executor set is created once on first use
+  private IValidationExecutorSet <IValidationSource> m_aCachedVES;
 
   LoadedVES (@NonNull final Header aHeader, @NonNull final IValidationExecutorSetStatus aStatus)
   {
@@ -469,6 +473,7 @@ public final class LoadedVES
   void setLazyRequires (@NonNull final RequiredVES aRequirement,
                         @NonNull final IVESSpecificDeferredLoader aDeferredLoader)
   {
+    m_aCachedVES = null;
     ValueEnforcer.notNull (aRequirement, "Requirement");
     ValueEnforcer.notNull (aDeferredLoader, "DeferredLoader");
     if (m_aRequires != null)
@@ -480,6 +485,7 @@ public final class LoadedVES
 
   void setEagerRequires (@NonNull final RequiredVES aRequirement, @NonNull final LoadedVES aLoadedVES)
   {
+    m_aCachedVES = null;
     ValueEnforcer.notNull (aRequirement, "Requirement");
     ValueEnforcer.notNull (aLoadedVES, "LoadedVES");
     if (m_aRequires != null)
@@ -492,6 +498,7 @@ public final class LoadedVES
   void addLazyPartialRequires (@NonNull final PartialRequiredVES aRequirement,
                                @NonNull final IVESSpecificDeferredLoader aDeferredLoader)
   {
+    m_aCachedVES = null;
     ValueEnforcer.notNull (aRequirement, "Requirement");
     ValueEnforcer.notNull (aDeferredLoader, "DeferredLoader");
     aRequirement.m_aLoaded = null;
@@ -501,6 +508,7 @@ public final class LoadedVES
 
   void addEagerPartialRequires (@NonNull final PartialRequiredVES aRequirement, @NonNull final LoadedVES aLoadedVES)
   {
+    m_aCachedVES = null;
     ValueEnforcer.notNull (aRequirement, "Requirement");
     ValueEnforcer.notNull (aLoadedVES, "LoadedVES");
     aRequirement.m_aLoaded = aLoadedVES;
@@ -540,6 +548,7 @@ public final class LoadedVES
 
   void addExecutor (@Nullable final IValidationExecutor <? extends IValidationSource> aExecutor)
   {
+    m_aCachedVES = null;
     if (aExecutor != null)
       m_aExecutors.add (aExecutor);
   }
@@ -552,7 +561,7 @@ public final class LoadedVES
   }
 
   @NonNull
-  private LoadedVES _getLoadedVESRequiresNotNull ()
+  private synchronized LoadedVES _getLoadedVESRequiresNotNull ()
   {
     LoadedVES ret = m_aLoadedRequires;
     if (ret == null)
@@ -669,21 +678,30 @@ public final class LoadedVES
   }
 
   /**
-   * @return A new {@link IValidationExecutorSet} that can be used to perform validation. Never
+   * @return The {@link IValidationExecutorSet} that can be used to perform validation. It is created
+   *         on the first call (loading lazy requirements) and reused afterwards. Never
    *         <code>null</code>.
    * @since 12.1.0
    */
   @NonNull
-  public IValidationExecutorSet <IValidationSource> createVES ()
+  public synchronized IValidationExecutorSet <IValidationSource> createVES ()
   {
-    if (!hasExecutor ())
-      throw new VESLoadingException ("The loaded VES has no Executor and can therefore not be used for validating objects");
+    IValidationExecutorSet <IValidationSource> ret = m_aCachedVES;
+    if (ret == null)
+    {
+      if (!hasExecutor ())
+        throw new VESLoadingException ("The loaded VES has no Executor and can therefore not be used for validating objects");
 
-    // Build executors
-    final ICommonsList <IValidationExecutor <IValidationSource>> aExecutors = _getValidationExecutorsRecursive ();
+      // Build executors
+      final ICommonsList <IValidationExecutor <IValidationSource>> aExecutors = _getValidationExecutorsRecursive ();
 
-    // Assemble VES
-    return ValidationExecutorSet.create (m_aHeader.getVESID (), m_aHeader.getName (), m_aStatus, aExecutors);
+      // Assemble VES - the executors are immutable, so it can be reused
+      ret = m_aCachedVES = ValidationExecutorSet.create (m_aHeader.getVESID (),
+                                                         m_aHeader.getName (),
+                                                         m_aStatus,
+                                                         aExecutors);
+    }
+    return ret;
   }
 
   /**

@@ -49,15 +49,17 @@ public interface IVESLoaderSchematron
    *        data of the requirements. May be <code>null</code>.
    * @param aErrorList
    *        The error list to be filled. May not be <code>null</code>.
-   * @param aAsyncLoader
+   * @param aResourceLoader
    *        The callback to be invoked, if loading this artefacts needs to trigger the loading of
    *        another artefact.
-   * @return The validation executors to be used. May not be <code>null</code> and not be empty.
+   * @return The validation executors to be used. Never <code>null</code>. If a Schematron fails to
+   *         load, an error is added to the error list and the VES is not loaded, so the returned
+   *         list may be incomplete or empty in this case.
    */
   @NonNull
   ICommonsList <IValidationExecutor <IValidationSourceXML>> loadSchematrons (@NonNull IRepoStorageBase aRepo,
                                                                              @NonNull List <VesSchematronType> aSCHList,
                                                                              LoadedVES.@Nullable RequiredVES aLoadingRequiredVES,
                                                                              @NonNull ErrorList aErrorList,
-                                                                             @NonNull IVESAsyncLoader aAsyncLoader);
+                                                                             @NonNull IVESResourceLoader aResourceLoader);
 }

@@ -541,6 +541,19 @@ v13.0.0 - work in progress
       In the PDF report `createTitle`, `createSourceDocumentSection`, `createSummarySection`, `createLayerSection`, `createErrorTable` and `createPageSet` changed their parameters, and `getSeverityText` and `getValidityLabel` were removed (use `PhiveReportModel.getValidityLabel` and `EPhiveReportSeverity`)
     * The column "Test" is now shown by default, if at least one error of a layer has a test: the default error test extractor (`AbstractPhiveReportSettings.DEFAULT_ERROR_TEST_EXTRACTOR`) takes the test of Schematron errors, as in the JSON and XML output. Use `errorTestExtractor (null)` to hide it
     * The result of a single layer is labelled with the new `EPhiveResultLabel.LAYER_RESULT` instead of `OVERALL_RESULT`, also for skipped layers
+* The VES loader was reworked:
+    * New immutable configuration `VESLoaderConfig` (with builder); the setters of `VESLoader` (`setLoaderXSD`, `setLoaderSchematron`, `setLoaderEdifact`, `setUseEagerRequirementLoading`, `setResolvePseudoVersions`, `setRequirementResolver`) and their getters were removed - use `new VESLoader (aRepo, aConfig)` and `getConfig ()`. The constants `DEFAULT_USE_EAGER_REQUIREMENT_LOADING` and `DEFAULT_RESOLVE_PSEUDO_VERSIONS` moved to `VESLoaderConfig`
+    * Requirements are now loaded eagerly by default (`VESLoaderConfig.DEFAULT_USE_EAGER_REQUIREMENT_LOADING = true`, was lazy), so that loading errors are reported when loading
+    * New option `VESLoaderConfig.pseudoVersionCheckDateTime` to resolve the "active" pseudo versions for a specific date and time (was always "now")
+    * `LoadedVES` can be used from multiple threads: lazy requirements are loaded only once, and `createVES ()` creates the executor set only once and reuses it
+    * Loading problems are now always reported in the error list instead of throwing an exception or only logging them: invalid coordinates of a VES, a requirement or a resource (was `IllegalStateException`), a duplicate namespace prefix (was only logged) and pseudo versions that cannot be resolved (was only logged).
+      `VESLoaderPseudoVersionResolver.resolvePseudoVersion` returns `null` for unsupported pseudo versions (was `IllegalStateException`)
+    * The static `VESLoader.loadVESAndApplyValidation (repo, VESID, source, errors)` is now the instance method `loadVESAndApplyValidation (VESID, source, ValidationContext, errors)`, which uses the configuration of the loader and returns `null` if loading fails (was `VESLoadingException`)
+    * The ZIP limits and the external DTD handling of `DefaultVESLoaderXSD` (`setMaxUnzippedSize`, `setMaxZipEntryCount`, `setLoadExternalDtds`) are now settings of the instance (were static)
+    * `IVESAsyncLoader` was renamed to `IVESResourceLoader`, as loading is synchronous
+    * `IVESLoaderXSD.loadXSD` may return `null` if loading failed (as the default implementation always did)
+    * `VESLoader.isValidMetadataKey`, `isValidMetadataValue` and the `METADATA_...` constants moved to the new class `VESMetadataHelper`
+* New method `IPseudoVersionResolver.getOfPseudoVersion` that maps a pseudo version onto the respective method; used by `ValidationExecutorSetRegistry` and the VES loader
 * A VES is no longer loaded if one of its validation layers fails to load (e.g. one of several Schematrons); previously the VES was loaded with the remaining layers only
 * The VES engine no longer reports a circular dependency if the same VES is required multiple times without a cycle (e.g. via `requires` and `partialRequires`), or if a lazily loaded requirement is loaded again.
   `VESLoader.VESLoaderStatus` now contains the chain of VES that are currently being loaded (`pushVESID`/`popVESID` instead of `addVESID`); `getDepedencyChain` was renamed to `getDependencyChain`

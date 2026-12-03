@@ -56,6 +56,7 @@ import com.helger.diver.repo.toc.IRepoStorageWithToc;
 import com.helger.io.file.FilenameHelper;
 import com.helger.io.resource.ClassPathResource;
 import com.helger.io.resource.IReadableResource;
+import com.helger.io.resource.inmemory.ReadableResourceString;
 import com.helger.phive.api.execute.ValidationContext;
 import com.helger.phive.api.executor.IValidationExecutor;
 import com.helger.phive.api.executorset.status.ValidationExecutorSetStatus;
@@ -108,8 +109,7 @@ public final class VESLoaderTest
     assertNotNull (aVES);
 
     // Convert to loaded VES - checking that it is okay
-    final LoadedVES aLoadedVES = new VESLoader (aRepo).setUseEagerRequirementLoading (false)
-                                                      .convertToLoadedVES (ValidationExecutorSetStatus.createValidNow (),
+    final LoadedVES aLoadedVES = new VESLoader (aRepo, VESLoaderConfig.builder ().useEagerRequirementLoading (false).build ()).convertToLoadedVES (ValidationExecutorSetStatus.createValidNow (),
                                                                            aVES,
                                                                            new VESLoaderStatus (),
                                                                            aErrorList);
@@ -372,10 +372,7 @@ public final class VESLoaderTest
     assertNotNull (aValidationSource.getNode ());
 
     final ErrorList aErrorList = new ErrorList ();
-    final ValidationResultList aValidationResultList = VESLoader.loadVESAndApplyValidation (s_aRepoStorage,
-                                                                                            aVESID,
-                                                                                            aValidationSource,
-                                                                                            aErrorList)
+    final ValidationResultList aValidationResultList = new VESLoader (s_aRepoStorage).loadVESAndApplyValidation (aVESID, aValidationSource, ValidationContext.createDefault (), aErrorList)
                                                                 .getValidationResultList ();
     assertEquals (aErrorList.toString (), 0, aErrorList.size ());
 
@@ -393,10 +390,7 @@ public final class VESLoaderTest
     assertNotNull (aValidationSource.getNode ());
 
     final ErrorList aErrorList = new ErrorList ();
-    final ValidationResultList aValidationResultList = VESLoader.loadVESAndApplyValidation (s_aRepoStorage,
-                                                                                            aVESID,
-                                                                                            aValidationSource,
-                                                                                            aErrorList)
+    final ValidationResultList aValidationResultList = new VESLoader (s_aRepoStorage).loadVESAndApplyValidation (aVESID, aValidationSource, ValidationContext.createDefault (), aErrorList)
                                                                 .getValidationResultList ();
     assertEquals (aErrorList.toString (), 0, aErrorList.size ());
 
@@ -414,10 +408,7 @@ public final class VESLoaderTest
     assertNotNull (aValidationSource.getNode ());
 
     final ErrorList aErrorList = new ErrorList ();
-    final ValidationResultList aValidationResultList = VESLoader.loadVESAndApplyValidation (s_aRepoStorage,
-                                                                                            aVESID,
-                                                                                            aValidationSource,
-                                                                                            aErrorList)
+    final ValidationResultList aValidationResultList = new VESLoader (s_aRepoStorage).loadVESAndApplyValidation (aVESID, aValidationSource, ValidationContext.createDefault (), aErrorList)
                                                                 .getValidationResultList ();
     assertEquals (aErrorList.toString (), 0, aErrorList.size ());
 
@@ -437,10 +428,7 @@ public final class VESLoaderTest
     assertNotNull (aValidationSource.getNode ());
 
     final ErrorList aErrorList = new ErrorList ();
-    final ValidationResultList aValidationResultList = VESLoader.loadVESAndApplyValidation (s_aRepoStorage,
-                                                                                            aVESID,
-                                                                                            aValidationSource,
-                                                                                            aErrorList)
+    final ValidationResultList aValidationResultList = new VESLoader (s_aRepoStorage).loadVESAndApplyValidation (aVESID, aValidationSource, ValidationContext.createDefault (), aErrorList)
                                                                 .getValidationResultList ();
     assertEquals (aErrorList.toString (), 0, aErrorList.size ());
 
@@ -529,10 +517,7 @@ public final class VESLoaderTest
                                                                                                      sParts +
                                                                                                      "</envelope>"));
     final ErrorList aErrorList = new ErrorList ();
-    final ValidationResultList ret = VESLoader.loadVESAndApplyValidation (s_aRepoStorage,
-                                                                          aVESID,
-                                                                          aValidationSource,
-                                                                          aErrorList).getValidationResultList ();
+    final ValidationResultList ret = new VESLoader (s_aRepoStorage).loadVESAndApplyValidation (aVESID, aValidationSource, ValidationContext.createDefault (), aErrorList).getValidationResultList ();
     assertEquals (aErrorList.toString (), 0, aErrorList.size ());
     assertNotNull (ret);
     assertEquals (1, ret.size ());
@@ -610,12 +595,12 @@ public final class VESLoaderTest
     assertEquals (ZoneId.of ("Asia/Riyadh"), ((ValidationExecutorSchematron) aExecutor).getTimeZone ());
 
     // The Schematron requires the offset of Riyadh, independent of the time zone of the system
-    final ValidationResultList aResults = VESLoader.loadVESAndApplyValidation (s_aRepoStorage,
-                                                                               aVESID,
-                                                                               ValidationSourceXML.create (null,
-                                                                                                           DOMReader.readXMLDOM ("<root />")),
-                                                                               aErrorList)
-                                                   .getValidationResultList ();
+    final ValidationResultList aResults = new VESLoader (s_aRepoStorage).loadVESAndApplyValidation (aVESID,
+                                                                                                    ValidationSourceXML.create (null,
+                                                                                                                                DOMReader.readXMLDOM ("<root />")),
+                                                                                                    ValidationContext.createDefault (),
+                                                                                                    aErrorList)
+                                                                        .getValidationResultList ();
     assertEquals (aErrorList.toString (), 0, aErrorList.size ());
     assertNotNull (aResults);
     assertTrue (aResults.getAllErrors ().toString (), aResults.containsNoError ());
@@ -638,10 +623,7 @@ public final class VESLoaderTest
     final DVRCoordinate aVESID = DVRCoordinate.parseOrNull ("com.helger.phive.test:" + sArtifactID + ":1.0");
     final IValidationSourceXML aValidationSource = ValidationSourceXML.create (new ClassPathResource ("ves/test1/mini-valid.xml"));
     final ErrorList aErrorList = new ErrorList ();
-    final ValidationResultList aValidationResultList = VESLoader.loadVESAndApplyValidation (s_aRepoStorage,
-                                                                                            aVESID,
-                                                                                            aValidationSource,
-                                                                                            aErrorList)
+    final ValidationResultList aValidationResultList = new VESLoader (s_aRepoStorage).loadVESAndApplyValidation (aVESID, aValidationSource, ValidationContext.createDefault (), aErrorList)
                                                                 .getValidationResultList ();
     assertEquals (aErrorList.toString (), 0, aErrorList.size ());
     assertNotNull (aValidationResultList);
@@ -730,31 +712,31 @@ public final class VESLoaderTest
   @Test
   public void testIsValidMetadataKey ()
   {
-    assertFalse (VESLoader.isValidMetadataKey (null));
-    assertFalse (VESLoader.isValidMetadataKey (""));
-    assertTrue (VESLoader.isValidMetadataKey ("a"));
-    assertTrue (VESLoader.isValidMetadataKey (StringHelper.getRepeated ('a', VESLoader.METADATA_KEY_MAX_LEN)));
-    assertFalse (VESLoader.isValidMetadataKey (StringHelper.getRepeated ('a', VESLoader.METADATA_KEY_MAX_LEN + 1)));
-    assertTrue (VESLoader.isValidMetadataKey ("_.-0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"));
-    assertTrue (VESLoader.isValidMetadataKey ("ves-internal"));
-    assertFalse (VESLoader.isValidMetadataKey ("$"));
-    assertFalse (VESLoader.isValidMetadataKey ("a b"));
-    assertFalse (VESLoader.isValidMetadataKey (" a"));
-    assertFalse (VESLoader.isValidMetadataKey ("\u00e4"));
+    assertFalse (VESMetadataHelper.isValidMetadataKey (null));
+    assertFalse (VESMetadataHelper.isValidMetadataKey (""));
+    assertTrue (VESMetadataHelper.isValidMetadataKey ("a"));
+    assertTrue (VESMetadataHelper.isValidMetadataKey (StringHelper.getRepeated ('a', VESMetadataHelper.METADATA_KEY_MAX_LEN)));
+    assertFalse (VESMetadataHelper.isValidMetadataKey (StringHelper.getRepeated ('a', VESMetadataHelper.METADATA_KEY_MAX_LEN + 1)));
+    assertTrue (VESMetadataHelper.isValidMetadataKey ("_.-0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"));
+    assertTrue (VESMetadataHelper.isValidMetadataKey ("ves-internal"));
+    assertFalse (VESMetadataHelper.isValidMetadataKey ("$"));
+    assertFalse (VESMetadataHelper.isValidMetadataKey ("a b"));
+    assertFalse (VESMetadataHelper.isValidMetadataKey (" a"));
+    assertFalse (VESMetadataHelper.isValidMetadataKey ("\u00e4"));
   }
 
   @Test
   public void testIsValidMetadataValue ()
   {
-    assertFalse (VESLoader.isValidMetadataValue (null));
-    assertTrue (VESLoader.isValidMetadataValue (""));
-    assertTrue (VESLoader.isValidMetadataValue ("$"));
-    assertTrue (VESLoader.isValidMetadataValue ("abc def\tghi"));
-    assertTrue (VESLoader.isValidMetadataValue (StringHelper.getRepeated ('a', VESLoader.METADATA_VALUE_MAX_LEN)));
-    assertFalse (VESLoader.isValidMetadataValue (StringHelper.getRepeated ('a', VESLoader.METADATA_VALUE_MAX_LEN + 1)));
-    assertFalse (VESLoader.isValidMetadataValue ("abc\ndef"));
-    assertFalse (VESLoader.isValidMetadataValue ("abc\rdef"));
-    assertFalse (VESLoader.isValidMetadataValue ("abc\0def"));
+    assertFalse (VESMetadataHelper.isValidMetadataValue (null));
+    assertTrue (VESMetadataHelper.isValidMetadataValue (""));
+    assertTrue (VESMetadataHelper.isValidMetadataValue ("$"));
+    assertTrue (VESMetadataHelper.isValidMetadataValue ("abc def\tghi"));
+    assertTrue (VESMetadataHelper.isValidMetadataValue (StringHelper.getRepeated ('a', VESMetadataHelper.METADATA_VALUE_MAX_LEN)));
+    assertFalse (VESMetadataHelper.isValidMetadataValue (StringHelper.getRepeated ('a', VESMetadataHelper.METADATA_VALUE_MAX_LEN + 1)));
+    assertFalse (VESMetadataHelper.isValidMetadataValue ("abc\ndef"));
+    assertFalse (VESMetadataHelper.isValidMetadataValue ("abc\rdef"));
+    assertFalse (VESMetadataHelper.isValidMetadataValue ("abc\0def"));
   }
 
   @Test
@@ -807,8 +789,7 @@ public final class VESLoaderTest
   private static void _testDiamond (final boolean bEager)
   {
     final ErrorList aErrorList = new ErrorList ();
-    final LoadedVES aLoaded = new VESLoader (s_aRepoStorage).setUseEagerRequirementLoading (bEager)
-                                                            .loadVESFromRepo (DVRCoordinate.parseOrNull ("com.helger.phive.test7:a:1.0"),
+    final LoadedVES aLoaded = new VESLoader (s_aRepoStorage, VESLoaderConfig.builder ().useEagerRequirementLoading (bEager).build ()).loadVESFromRepo (DVRCoordinate.parseOrNull ("com.helger.phive.test7:a:1.0"),
                                                                               aErrorList);
     assertNotNull (aErrorList.toString (), aLoaded);
     assertTrue (aErrorList.toString (), aErrorList.containsNoError ());
@@ -844,8 +825,7 @@ public final class VESLoaderTest
     assertNotNull (aVES);
 
     // Lazy loading - the requirement itself is not loaded
-    final LoadedVES aLoaded = new VESLoader (s_aRepoStorage).setUseEagerRequirementLoading (false)
-                                                            .convertToLoadedVES (ValidationExecutorSetStatus.createValidNow (),
+    final LoadedVES aLoaded = new VESLoader (s_aRepoStorage, VESLoaderConfig.builder ().useEagerRequirementLoading (false).build ()).convertToLoadedVES (ValidationExecutorSetStatus.createValidNow (),
                                                                                  aVES,
                                                                                  new VESLoaderStatus (),
                                                                                  aErrorList);
@@ -881,10 +861,7 @@ public final class VESLoaderTest
     assertNotNull (aValidationSource.getNode ());
 
     final ErrorList aErrorList = new ErrorList ();
-    final ValidationResultList ret = VESLoader.loadVESAndApplyValidation (s_aRepoStorage,
-                                                                          aVESID,
-                                                                          aValidationSource,
-                                                                          aErrorList).getValidationResultList ();
+    final ValidationResultList ret = new VESLoader (s_aRepoStorage).loadVESAndApplyValidation (aVESID, aValidationSource, ValidationContext.createDefault (), aErrorList).getValidationResultList ();
     assertEquals (aErrorList.toString (), 0, aErrorList.size ());
     assertNotNull (ret);
     return ret;
@@ -897,8 +874,7 @@ public final class VESLoaderTest
     for (final boolean bEager : new boolean [] { false, true })
     {
       final ErrorList aErrorList = new ErrorList ();
-      final LoadedVES aLoaded = new VESLoader (s_aRepoStorage).setUseEagerRequirementLoading (bEager)
-                                                              .loadVESFromRepo (aVESID, aErrorList);
+      final LoadedVES aLoaded = new VESLoader (s_aRepoStorage, VESLoaderConfig.builder ().useEagerRequirementLoading (bEager).build ()).loadVESFromRepo (aVESID, aErrorList);
       assertNotNull (aLoaded);
       assertEquals (aErrorList.toString (), 0, aErrorList.size ());
       assertEquals (1, aLoaded.getAllPartialRequires ().size ());
@@ -994,10 +970,7 @@ public final class VESLoaderTest
     assertNotNull (aValidationSource.getNode ());
 
     final ErrorList aErrorList = new ErrorList ();
-    final ValidationResultList aValidationResultList = VESLoader.loadVESAndApplyValidation (s_aRepoStorage,
-                                                                                            aVESID,
-                                                                                            aValidationSource,
-                                                                                            aErrorList)
+    final ValidationResultList aValidationResultList = new VESLoader (s_aRepoStorage).loadVESAndApplyValidation (aVESID, aValidationSource, ValidationContext.createDefault (), aErrorList)
                                                                 .getValidationResultList ();
     assertEquals (aErrorList.toString (), 0, aErrorList.size ());
 
@@ -1013,8 +986,7 @@ public final class VESLoaderTest
     final DVRCoordinate aVESID = DVRCoordinate.parseOrNull ("com.helger.phive.test3:xsd1:1.0");
 
     final ErrorList aErrorList = new ErrorList ();
-    final LoadedVES aLoadedVES = new VESLoader (s_aRepoStorage).setUseEagerRequirementLoading (true)
-                                                               .loadVESFromRepo (aVESID, aErrorList);
+    final LoadedVES aLoadedVES = new VESLoader (s_aRepoStorage, VESLoaderConfig.builder ().useEagerRequirementLoading (true).build ()).loadVESFromRepo (aVESID, aErrorList);
     // Loading of required fails immediately
     assertNull (aLoadedVES);
 
@@ -1027,8 +999,7 @@ public final class VESLoaderTest
     final DVRCoordinate aVESID = DVRCoordinate.parseOrNull ("com.helger.phive.test3:xsd1:1.0");
 
     final ErrorList aErrorList = new ErrorList ();
-    final LoadedVES aLoadedVES = new VESLoader (s_aRepoStorage).setUseEagerRequirementLoading (false)
-                                                               .loadVESFromRepo (aVESID, aErrorList);
+    final LoadedVES aLoadedVES = new VESLoader (s_aRepoStorage, VESLoaderConfig.builder ().useEagerRequirementLoading (false).build ()).loadVESFromRepo (aVESID, aErrorList);
     // Requirements are not yet loaded - so Loading so OK so far
     assertNotNull (aLoadedVES);
 
@@ -1038,5 +1009,58 @@ public final class VESLoaderTest
     final ValidationResultList aValidationResultList = new ValidationResultList (aValidationSource);
     // Should throw a VESLoadingException
     aLoadedVES.applyValidation (aValidationSource, aValidationResultList, ValidationContext.createDefault (Locale.US));
+  }
+
+  @Test
+  public void testInvalidCoordinatesAreLoadingErrors ()
+  {
+    // Previously an IllegalStateException
+    final String sVES = "<ves xmlns='urn:com:helger:phive:ves:v1.0'>" +
+                        "<groupId>com.helger.phive.test</groupId><artifactId>invalid</artifactId><version>1 0</version>" +
+                        "<name>Invalid version</name>" +
+                        "<xsd><resource><groupId>com.helger.phive.test</groupId><artifactId>mini</artifactId><version>1.0</version><type>xsd</type></resource></xsd>" +
+                        "</ves>";
+    final ErrorList aErrorList = new ErrorList ();
+    final LoadedVES aLoaded = new VESLoader (s_aRepoStorage).loadVESDirect (new ReadableResourceString ("invalid.ves",
+                                                                                                       sVES,
+                                                                                                       StandardCharsets.UTF_8),
+                                                                            aErrorList);
+    assertNull (aLoaded);
+    assertTrue (aErrorList.toString (), aErrorList.toString ().contains ("The coordinates of the VES"));
+  }
+
+  @Test
+  public void testDuplicateNamespacePrefixIsLoadingError ()
+  {
+    final String sVES = "<ves xmlns='urn:com:helger:phive:ves:v1.0'>" +
+                        "<groupId>com.helger.phive.test</groupId><artifactId>dup-ns</artifactId><version>1.0</version>" +
+                        "<name>Duplicate namespace prefix</name>" +
+                        "<schematron><resource><groupId>com.helger.phive.test</groupId><artifactId>mini-sch1</artifactId><version>2023.8</version><type>sch</type></resource>" +
+                        "<engine>iso-schematron</engine>" +
+                        "<namespaces><namespace prefix='a' uri='urn:a' /><namespace prefix='a' uri='urn:b' /></namespaces>" +
+                        "</schematron>" +
+                        "</ves>";
+    final ErrorList aErrorList = new ErrorList ();
+    final LoadedVES aLoaded = new VESLoader (s_aRepoStorage).loadVESDirect (new ReadableResourceString ("dup-ns.ves",
+                                                                                                       sVES,
+                                                                                                       StandardCharsets.UTF_8),
+                                                                            aErrorList);
+    assertNull (aLoaded);
+    assertTrue (aErrorList.toString (), aErrorList.toString ().contains ("The namespace prefix 'a' is already mapped"));
+  }
+
+  @Test
+  public void testConfigAndCachedVES ()
+  {
+    // Requirements are loaded eagerly by default
+    assertTrue (VESLoaderConfig.createDefault ().isUseEagerRequirementLoading ());
+    assertTrue (new VESLoader (s_aRepoStorage).getConfig ().isUseEagerRequirementLoading ());
+
+    final ErrorList aErrorList = new ErrorList ();
+    final LoadedVES aLoaded = new VESLoader (s_aRepoStorage).loadVESFromRepo (DVRCoordinate.parseOrNull ("com.helger.phive.test:test_sch:2.0"),
+                                                                              aErrorList);
+    assertNotNull (aErrorList.toString (), aLoaded);
+    // The executor set is created only once
+    assertSame (aLoaded.createVES (), aLoaded.createVES ());
   }
 }
