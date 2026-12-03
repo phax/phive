@@ -129,13 +129,15 @@ public final class ValidationExecutorSchematronXsltProcessorTest
     // The pure XPath engine has no XSLT processor
     final ValidationExecutorSchematron aPure = ValidationExecutorSchematronBuilder.pureXPath2 (_createSchematron ("xslt2"))
                                                                                   .build ();
-    aPure.setXsltProcessor (null);
+    assertNull (aPure.getXsltProcessor ());
     try
     {
-      aPure.setXsltProcessor (new SaxonXsltProcessor ());
+      ValidationExecutorSchematronBuilder.pureXPath2 (_createSchematron ("xslt2"))
+                                         .xsltProcessor (new SaxonXsltProcessor ())
+                                         .build ();
       fail ();
     }
-    catch (final IllegalStateException ex)
+    catch (final IllegalArgumentException ex)
     {
       // expected
     }
@@ -152,15 +154,22 @@ public final class ValidationExecutorSchematronXsltProcessorTest
     final ValidationExecutorSchematron aExecutor = _create (EValidationType.SCHEMATRON_SCHXSLT2_XSLT3, aPhoxtrot);
     assertSame (aPhoxtrot, aExecutor.getXsltProcessor ());
 
-    final ValidationExecutorSchematron aClone = aExecutor.getClone ();
-    assertSame (aPhoxtrot, aClone.getXsltProcessor ());
-    assertEquals (aExecutor, aClone);
-    assertEquals (aExecutor.hashCode (), aClone.hashCode ());
+    final ValidationExecutorSchematron aCopy = new ValidationExecutorSchematronBuilder (aExecutor).build ();
+    assertSame (aPhoxtrot, aCopy.getXsltProcessor ());
+    assertEquals (aExecutor, aCopy);
+    assertEquals (aExecutor.hashCode (), aCopy.hashCode ());
 
     // Equality is based on the processor ID
-    assertEquals (aExecutor.getClone ().setXsltProcessor (new PhoxtrotXsltProcessor ()), aExecutor);
-    assertNotEquals (aExecutor.getClone ().setXsltProcessor (new SaxonXsltProcessor ()), aExecutor);
+    assertEquals (new ValidationExecutorSchematronBuilder (aExecutor).xsltProcessor (new PhoxtrotXsltProcessor ())
+                                                                     .build (),
+                  aExecutor);
+    assertNotEquals (new ValidationExecutorSchematronBuilder (aExecutor).xsltProcessor (new SaxonXsltProcessor ())
+                                                                        .build (),
+                     aExecutor);
     assertNotEquals (aDefault, aExecutor);
+
+    // No XSLT processor behaves like the default one
+    assertEquals (aDefault, new ValidationExecutorSchematronBuilder (aDefault).xsltProcessor (new SaxonXsltProcessor ()).build ());
 
     // Builder copy
     assertSame (aPhoxtrot, new ValidationExecutorSchematronBuilder (aExecutor).build ().getXsltProcessor ());

@@ -21,7 +21,6 @@ import java.time.OffsetDateTime;
 import java.util.Locale;
 import java.util.Set;
 import javax.xml.xpath.XPath;
-import javax.xml.xpath.XPathExpression;
 
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
@@ -77,10 +76,10 @@ import com.helger.phive.ves.v10.VesStatusType;
 import com.helger.phive.ves.v10.VesType;
 import com.helger.phive.ves.v10.VesXmlPartialType;
 import com.helger.phive.ves.v10.VesXmlPreconditionType;
+import com.helger.phive.xml.partial.PartialContext;
+import com.helger.phive.xml.prerequisite.XPathPrerequisite;
 import com.helger.phive.xml.schematron.CustomErrorDetails;
-import com.helger.phive.xml.xsd.XSDPartialContext;
 import com.helger.xml.namespace.MapBasedNamespaceContext;
-import com.helger.xml.xpath.XPathHelper;
 
 /**
  * This class loads VES data into {@link LoadedVES} objects. It supports dynamic rule creation for
@@ -420,22 +419,7 @@ public final class VESLoader
   }
 
   /**
-   * Create a new XPath object using the provided namespace context.
-   *
-   * @param aNSCtx
-   *        The namespace context to use. May not be <code>null</code>.
-   * @return A new XPath object. Never <code>null</code>.
-   */
-  @NonNull
-  static XPath internalCreateXPath (@NonNull final MapBasedNamespaceContext aNSCtx)
-  {
-    final XPath ret = XPathHelper.createNewXPath ();
-    ret.setNamespaceContext (aNSCtx);
-    return ret;
-  }
-
-  /**
-   * Convert the VES partial definition into a {@link XSDPartialContext}.
+   * Convert the VES partial definition into a {@link PartialContext}.
    *
    * @param aPartial
    *        The VES partial definition. May not be <code>null</code>.
@@ -446,9 +430,9 @@ public final class VESLoader
    * @return <code>null</code> if the definition is invalid
    */
   @Nullable
-  static XSDPartialContext internalCreatePartialContext (@NonNull final VesXmlPartialType aPartial,
-                                                         @NonNull final MapBasedNamespaceContext aNSCtx,
-                                                         @NonNull final ErrorList aErrorList)
+  static PartialContext internalCreatePartialContext (@NonNull final VesXmlPartialType aPartial,
+                                                      @NonNull final MapBasedNamespaceContext aNSCtx,
+                                                      @NonNull final ErrorList aErrorList)
   {
     final String sXPath = StringHelper.trim (aPartial.getXpath ());
     if (StringHelper.isEmpty (sXPath))
@@ -461,11 +445,11 @@ public final class VESLoader
 
     try
     {
-      return XSDPartialContext.builder ()
-                              .xpath (sXPath, aNSCtx)
-                              .minNodeCount (aPartial.getMinNodeCount ())
-                              .maxNodeCount (aPartial.getMaxNodeCount ())
-                              .build ();
+      return PartialContext.builder ()
+                           .xpath (sXPath, aNSCtx)
+                           .minNodeCount (aPartial.getMinNodeCount ())
+                           .maxNodeCount (aPartial.getMaxNodeCount ())
+                           .build ();
     }
     catch (final IllegalArgumentException | IllegalStateException ex)
     {
@@ -487,8 +471,8 @@ public final class VESLoader
    * @return <code>null</code> if the precondition type is not supported or the expression is empty
    */
   @Nullable
-  static String internalGetPreconditionXPath (@NonNull final VesXmlPreconditionType aPrecondition,
-                                              @NonNull final ErrorList aErrorList)
+  private static String _getPreconditionXPath (@NonNull final VesXmlPreconditionType aPrecondition,
+                                               @NonNull final ErrorList aErrorList)
   {
     if (!PRECONDITION_TYPE_XPATH.equals (aPrecondition.getType ()))
     {
@@ -512,28 +496,29 @@ public final class VESLoader
   }
 
   /**
-   * Compile the XPath expression of a VES precondition.
+   * Create the prerequisite of a VES precondition. The XPath expression is compiled, to detect
+   * errors when loading.
    *
    * @param aPrecondition
    *        The VES precondition. May not be <code>null</code>.
-   * @param aXPath
-   *        The XPath object used to compile the XPath expression. May not be <code>null</code>.
+   * @param aNSCtx
+   *        The namespace context of the XPath expression. May not be <code>null</code>.
    * @param aErrorList
    *        The error list to be filled. May not be <code>null</code>.
    * @return <code>null</code> if the precondition is invalid
    */
   @Nullable
-  static XPathExpression internalCreatePreconditionXPath (@NonNull final VesXmlPreconditionType aPrecondition,
-                                                          @NonNull final XPath aXPath,
-                                                          @NonNull final ErrorList aErrorList)
+  static XPathPrerequisite internalCreatePrerequisite (@NonNull final VesXmlPreconditionType aPrecondition,
+                                                       @NonNull final MapBasedNamespaceContext aNSCtx,
+                                                       @NonNull final ErrorList aErrorList)
   {
-    final String sXPath = internalGetPreconditionXPath (aPrecondition, aErrorList);
+    final String sXPath = _getPreconditionXPath (aPrecondition, aErrorList);
     if (sXPath == null)
       return null;
 
     try
     {
-      return XPathHelper.createNewXPathExpression (aXPath, sXPath);
+      return new XPathPrerequisite (sXPath, aNSCtx);
     }
     catch (final IllegalArgumentException ex)
     {
@@ -818,26 +803,23 @@ public final class VESLoader
 
       // The namespaces of the partial requirement are used for all XPath expressions
       final MapBasedNamespaceContext aNSCtx = aSrcRequiredVES.getNamespaceContext ();
-      final XSDPartialContext aPartialContext = internalCreatePartialContext (aSrcPartialReq.getPartial (),
-                                                                              aNSCtx,
-                                                                              aLoadingErrors);
+      final PartialContext aPartialContext = internalCreatePartialContext (aSrcPartialReq.getPartial (),
+                                                                           aNSCtx,
+                                                                           aLoadingErrors);
       if (aPartialContext == null)
         return null;
 
-      String sPrerequisiteXPath = null;
+      XPathPrerequisite aPrerequisite = null;
       if (aSrcPartialReq.getPrecondition () != null)
       {
-        // Compile once, to detect errors when loading
-        if (internalCreatePreconditionXPath (aSrcPartialReq.getPrecondition (),
-                                             internalCreateXPath (aNSCtx),
-                                             aLoadingErrors) == null)
+        aPrerequisite = internalCreatePrerequisite (aSrcPartialReq.getPrecondition (), aNSCtx, aLoadingErrors);
+        if (aPrerequisite == null)
           return null;
-        sPrerequisiteXPath = internalGetPreconditionXPath (aSrcPartialReq.getPrecondition (), aLoadingErrors);
       }
 
       final LoadedVES.PartialRequiredVES aPartialRequiredVES = new LoadedVES.PartialRequiredVES (aSrcRequiredVES,
                                                                                                  aPartialContext,
-                                                                                                 sPrerequisiteXPath);
+                                                                                                 aPrerequisite);
       if (isUseEagerRequirementLoading ())
       {
         // Eager loading

@@ -467,6 +467,25 @@ v13.0.0 - work in progress
 * `ValidationResultList.getOverallValidity ()` is now determined from all results: `INVALID` if one result is invalid, `VALID` if at least one result is valid and all others are valid or not applicable, and `UNCLEAR` otherwise.
   An empty result list, or one in which no layer applies, is now `UNCLEAR` (was `VALID`), so the `success` of the JSON and XML output and the overall result of the HTML and PDF report are no longer positive for it.
   The HTML and PDF reports show unclear results neutrally (new CSS classes `CPhiveHtmlCss.CSS_SUMMARY_UNCLEAR`, `CSS_RESULT_NOT_APPLICABLE` and `CSS_RESULT_UNCLEAR`)
+* All validation executors are now immutable, so that they can be shared between validation executor sets and used from multiple threads at the same time.
+  Previously deriving a VES shared the executors, so e.g. `setValidationExecutorDoCache` on the derived VES also changed the base VES.
+    * Removed `IValidationExecutor.getClone ()` and `AbstractValidationExecutor.setStopValidationOnError`; added `IValidationExecutor.getWithStopValidationOnError (boolean)`.
+      `AbstractValidationExecutor` lost its second type parameter and has a constructor with the "stop on error" flag
+    * `IValidationExecutorCacheSupport` is now generic and extends `IValidationExecutor`; `setCacheArtefact` was replaced with `getWithCacheArtefact (boolean)`.
+      `IValidationExecutorSetMutable.setValidationExecutorDoCache` replaces the executors with variants
+    * `ValidationExecutorSchematron` is created with `ValidationExecutorSchematronBuilder` only.
+      Removed `setCacheArtefact`, `setValidateSVRL`, `setXsltProcessor`, `setTimeZone`, `setPhase`, `addParameter`, `addParameters`, `addCustomErrorDetail` and `addCustomErrorDetails` - use the builder (also as copy via `new ValidationExecutorSchematronBuilder (aExecutor)`) or the new `getWithCustomErrorDetails (Map)`.
+      Unsupported settings are rejected with an `IllegalArgumentException` when building (was `IllegalStateException`).
+      Executors with no XSLT processor and with the default XSLT processor (Saxon) are now equal
+* The prerequisite of `ValidationExecutorXSD`, `ValidationExecutorSchematron` and `ValidationExecutorPartial` is now the new immutable class `XPathPrerequisite` (package `com.helger.phive.xml.prerequisite`) with the same semantics for all of them: it is evaluated on the document that is validated, compiled when the executor is created (so an XPath with an unmapped prefix fails early), and evaluation errors are reported as error results.
+  `getPrerequisiteXPath ()`, `getNamespaceContext ()` (XSD and Schematron), `getPrerequisiteXPathString ()` and `getPrerequisiteNamespaceContext ()` (partial) were replaced with `getPrerequisite ()`.
+  A Schematron with a prerequisite on a source that is not XML now reports an error instead of throwing an exception
+* Removed `ValidationExecutorXSDPartial`, `ValidationExecutorXSDPartialBuilder`, `EValidationType.PARTIAL_XSD` and `IValidationType.isContextRequired ()` (also the respective constructor parameter of `ValidationType`) - use `ValidationExecutorPartial` with a `ValidationExecutorXSD` instead
+* `XSDPartialContext` was renamed to `PartialContext` and moved to the package `com.helger.phive.xml.partial`. It now copies the namespace context (an `IIterableNamespaceContext`), checks the node counts in the constructor and implements `equals` and `hashCode`.
+  `ValidationExecutorPartial.getContext ()` was renamed to `getPartialContext ()`, and its `equals` now considers the partial context and the prerequisite.
+  Errors when evaluating the XPath expressions of `ValidationExecutorPartial` are reported as error results instead of throwing an `IllegalStateException`.
+  New method `ValidationExecutorPartial.getWithWrappedExecutor`.
+  `VesXmlBuilder.addPartialVES` and `LoadedVES.PartialRequiredVES` use `XPathPrerequisite` (`getPrerequisite ()`)
 * A VES is no longer loaded if one of its validation layers fails to load (e.g. one of several Schematrons); previously the VES was loaded with the remaining layers only
 * The VES engine no longer reports a circular dependency if the same VES is required multiple times without a cycle (e.g. via `requires` and `partialRequires`), or if a lazily loaded requirement is loaded again.
   `VESLoader.VESLoaderStatus` now contains the chain of VES that are currently being loaded (`pushVESID`/`popVESID` instead of `addVESID`); `getDepedencyChain` was renamed to `getDependencyChain`

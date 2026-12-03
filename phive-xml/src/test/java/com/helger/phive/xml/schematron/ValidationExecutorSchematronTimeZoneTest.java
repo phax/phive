@@ -132,13 +132,13 @@ public final class ValidationExecutorSchematronTimeZoneTest
     // The pure XPath engine has no time zone
     final ValidationExecutorSchematron aPure = ValidationExecutorSchematronBuilder.pureXPath2 (_createSchematron ())
                                                                                   .build ();
-    aPure.setTimeZone (null);
+    assertNull (aPure.getTimeZone ());
     try
     {
-      aPure.setTimeZone (ZONE_RIYADH);
+      ValidationExecutorSchematronBuilder.pureXPath2 (_createSchematron ()).timeZone (ZONE_RIYADH).build ();
       fail ();
     }
-    catch (final IllegalStateException ex)
+    catch (final IllegalArgumentException ex)
     {
       // expected
     }
@@ -155,12 +155,12 @@ public final class ValidationExecutorSchematronTimeZoneTest
                                                             ZONE_RIYADH);
     assertEquals (ZONE_RIYADH, aExecutor.getTimeZone ());
 
-    final ValidationExecutorSchematron aClone = aExecutor.getClone ();
-    assertEquals (ZONE_RIYADH, aClone.getTimeZone ());
-    assertEquals (aExecutor, aClone);
-    assertEquals (aExecutor.hashCode (), aClone.hashCode ());
+    final ValidationExecutorSchematron aCopy = new ValidationExecutorSchematronBuilder (aExecutor).build ();
+    assertEquals (ZONE_RIYADH, aCopy.getTimeZone ());
+    assertEquals (aExecutor, aCopy);
+    assertEquals (aExecutor.hashCode (), aCopy.hashCode ());
 
-    assertNotEquals (aExecutor.getClone ().setTimeZone (ZONE_HONOLULU), aExecutor);
+    assertNotEquals (new ValidationExecutorSchematronBuilder (aExecutor).timeZone (ZONE_HONOLULU).build (), aExecutor);
     assertNotEquals (aDefault, aExecutor);
 
     // Builder copy

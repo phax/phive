@@ -18,7 +18,9 @@ package com.helger.phive.xml.partial;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
@@ -39,13 +41,13 @@ import com.helger.phive.api.result.ValidationResult;
 import com.helger.phive.api.result.ValidationResultList;
 import com.helger.phive.api.validity.IValidityDeterminator;
 import com.helger.phive.xml.executorset.VesXmlBuilder;
+import com.helger.phive.xml.partial.PartialContext.PartialContextBuilder;
+import com.helger.phive.xml.prerequisite.XPathPrerequisite;
 import com.helger.phive.xml.schematron.CustomErrorDetails;
 import com.helger.phive.xml.schematron.ValidationExecutorSchematron;
 import com.helger.phive.xml.schematron.ValidationExecutorSchematronBuilder;
 import com.helger.phive.xml.source.IValidationSourceXML;
 import com.helger.phive.xml.source.ValidationSourceXML;
-import com.helger.phive.xml.xsd.XSDPartialContext;
-import com.helger.phive.xml.xsd.XSDPartialContext.XSDPartialContextBuilder;
 import com.helger.xml.namespace.MapBasedNamespaceContext;
 import com.helger.xml.serialize.read.DOMReader;
 
@@ -71,9 +73,9 @@ public final class ValidationExecutorPartialTest
                                                                                                     "urn:test:invoice");
 
   @NonNull
-  private static XSDPartialContextBuilder _ctx ()
+  private static PartialContextBuilder _ctx ()
   {
-    return XSDPartialContext.builder ().xpath ("/env:Envelope/inv:Invoice", NSCTX);
+    return PartialContext.builder ().xpath ("/env:Envelope/inv:Invoice", NSCTX);
   }
 
   @NonNull
@@ -136,10 +138,11 @@ public final class ValidationExecutorPartialTest
   {
     final ValidationExecutorPartial aVE = new ValidationExecutorPartial (_createSchematron (),
                                                                          _ctx ().exactNodeCount (1).build (),
-                                                                         PREREQUISITE,
-                                                                         NSCTX);
-    assertEquals (PREREQUISITE, aVE.getPrerequisiteXPathString ());
-    assertSame (NSCTX, aVE.getPrerequisiteNamespaceContext ());
+                                                                         new XPathPrerequisite (PREREQUISITE, NSCTX));
+    assertEquals (PREREQUISITE, aVE.getPrerequisite ().getXPath ());
+    // A copy is stored
+    assertEquals (NSCTX, aVE.getPrerequisite ().getNamespaceContext ());
+    assertNotSame (NSCTX, aVE.getPrerequisite ().getNamespaceContext ());
 
     ValidationResult aResult = _validate (aVE, ENV_START + INVALID_INVOICE + ENV_END);
     assertFalse (aResult.getValidity ().isSkipped ());
@@ -154,27 +157,32 @@ public final class ValidationExecutorPartialTest
   @Test (expected = IllegalArgumentException.class)
   public void testInvalidPrerequisite ()
   {
-    new ValidationExecutorPartial (_createSchematron (), _ctx ().build (), "/env:Envelope/[", NSCTX);
+    new ValidationExecutorPartial (_createSchematron (), _ctx ().build (), new XPathPrerequisite ("/env:Envelope/[", NSCTX));
   }
 
   @Test
-  public void testClone ()
+  public void testEqualsAndVariants ()
   {
     final ValidationExecutorPartial aVE = ValidationExecutorPartial.create (_createSchematron (),
                                                                             _ctx ().exactNodeCount (1).build ());
-    final ValidationExecutorPartial aClone = aVE.getClone ();
-    assertEquals (aVE, aClone);
-    assertEquals (aVE.hashCode (), aClone.hashCode ());
-    assertTrue (aClone.getContext () == aVE.getContext ());
+    final ValidationExecutorPartial aVE2 = ValidationExecutorPartial.create (_createSchematron (),
+                                                                             _ctx ().exactNodeCount (1).build ());
+    assertEquals (aVE, aVE2);
+    assertEquals (aVE.hashCode (), aVE2.hashCode ());
 
-    // With prerequisite
-    final ValidationExecutorPartial aVE2 = new ValidationExecutorPartial (_createSchematron (),
-                                                                          _ctx ().build (),
-                                                                          PREREQUISITE,
-                                                                          NSCTX);
-    final ValidationExecutorPartial aClone2 = aVE2.getClone ();
-    assertEquals (PREREQUISITE, aClone2.getPrerequisiteXPathString ());
-    assertSame (NSCTX, aClone2.getPrerequisiteNamespaceContext ());
+    // The partial context and the prerequisite are part of equals
+    assertNotEquals (aVE, ValidationExecutorPartial.create (_createSchematron (), _ctx ().build ()));
+    assertNotEquals (aVE,
+                     new ValidationExecutorPartial (_createSchematron (),
+                                                    _ctx ().exactNodeCount (1).build (),
+                                                    new XPathPrerequisite (PREREQUISITE, NSCTX)));
+
+    // Immutable variants
+    assertSame (aVE, aVE.getWithStopValidationOnError (aVE.isStopValidationOnError ()));
+    final ValidationExecutorPartial aVE3 = aVE.getWithStopValidationOnError (!aVE.isStopValidationOnError ());
+    assertNotSame (aVE, aVE3);
+    assertEquals (!aVE.isStopValidationOnError (), aVE3.isStopValidationOnError ());
+    assertSame (aVE.getPartialContext (), aVE3.getPartialContext ());
   }
 
   @Test
@@ -194,7 +202,6 @@ public final class ValidationExecutorPartialTest
                                                                             .notDeprecated ()
                                                                             .addPartialVES (aBaseVES,
                                                                                             _ctx ().exactNodeCount (1).build (),
-                                                                                            null,
                                                                                             null)
                                                                             .createVES ();
     assertNotNull (aVES);
@@ -237,7 +244,6 @@ public final class ValidationExecutorPartialTest
                                                                                 .addPartialVES (aInnerVES,
                                                                                                 _ctx ().exactNodeCount (1)
                                                                                                        .build (),
-                                                                                                null,
                                                                                                 null)
                                                                                 .createVES ();
 

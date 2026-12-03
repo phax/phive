@@ -20,6 +20,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import java.nio.charset.StandardCharsets;
@@ -107,13 +108,11 @@ public final class ValidationExecutorXSDTest
     assertTrue (aResult.getErrorList ().isEmpty ());
   }
 
-  @Test
+  @Test (expected = IllegalArgumentException.class)
   public void testPrerequisiteInvalidXPath ()
   {
-    // Prefix "b" is not mapped
-    final ValidationResult aResult = _validate ("<root xmlns='urn:a'>x</root>", "/b:root", false);
-    assertFalse (aResult.getValidity ().isSkipped ());
-    assertTrue (aResult.getErrorList ().containsAtLeastOneError ());
+    // Prefix "b" is not mapped - since 13.0.0 this is detected when creating the executor
+    _validate ("<root xmlns='urn:a'>x</root>", "/b:root", false);
   }
 
   @Test
@@ -138,22 +137,25 @@ public final class ValidationExecutorXSDTest
                                                                         .prerequisiteXPath ("/a:root")
                                                                         .namespaceContext (aNSCtx)
                                                                         .build ();
-    assertEquals ("/a:root", aExecutor.getPrerequisiteXPath ());
-    assertEquals ("urn:a", aExecutor.getNamespaceContext ().getNamespaceURI ("a"));
-
-    final ValidationExecutorXSD aClone = aExecutor.getClone ();
-    assertEquals (aExecutor, aClone);
-    assertEquals (aExecutor.hashCode (), aClone.hashCode ());
-    assertEquals ("/a:root", aClone.getPrerequisiteXPath ());
+    assertEquals ("/a:root", aExecutor.getPrerequisite ().getXPath ());
+    assertEquals ("urn:a", aExecutor.getPrerequisite ().getNamespaceContext ().getNamespaceURI ("a"));
 
     final ValidationExecutorXSD aCopy = new ValidationExecutorXSDBuilder (aExecutor).build ();
-    assertEquals ("/a:root", aCopy.getPrerequisiteXPath ());
-    assertEquals ("urn:a", aCopy.getNamespaceContext ().getNamespaceURI ("a"));
+    assertEquals (aExecutor, aCopy);
+    assertEquals (aExecutor.hashCode (), aCopy.hashCode ());
+    assertEquals ("/a:root", aCopy.getPrerequisite ().getXPath ());
+    assertEquals ("urn:a", aCopy.getPrerequisite ().getNamespaceContext ().getNamespaceURI ("a"));
+
+    // Immutable variants
+    assertSame (aExecutor, aExecutor.getWithStopValidationOnError (aExecutor.isStopValidationOnError ()));
+    final ValidationExecutorXSD aNoStop = aExecutor.getWithStopValidationOnError (false);
+    assertFalse (aNoStop.isStopValidationOnError ());
+    assertTrue (aExecutor.isStopValidationOnError ());
+    assertSame (aExecutor.getPrerequisite (), aNoStop.getPrerequisite ());
 
     // Without prerequisite
     final ValidationExecutorXSD aPlain = ValidationExecutorXSDBuilder.create (XSD).build ();
-    assertNull (aPlain.getPrerequisiteXPath ());
-    assertNull (aPlain.getNamespaceContext ());
+    assertNull (aPlain.getPrerequisite ());
     assertFalse (aPlain.equals (aExecutor));
   }
 }

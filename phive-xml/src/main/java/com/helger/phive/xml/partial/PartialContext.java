@@ -14,9 +14,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package com.helger.phive.xml.xsd;
+package com.helger.phive.xml.partial;
 
-import javax.xml.namespace.NamespaceContext;
 import javax.xml.xpath.XPathConstants;
 import javax.xml.xpath.XPathExpression;
 import javax.xml.xpath.XPathExpressionException;
@@ -30,28 +29,35 @@ import com.helger.annotation.Nonempty;
 import com.helger.annotation.Nonnegative;
 import com.helger.annotation.concurrent.Immutable;
 import com.helger.annotation.concurrent.NotThreadSafe;
+import com.helger.annotation.style.ReturnsMutableCopy;
 import com.helger.base.builder.IBuilder;
 import com.helger.base.enforce.ValueEnforcer;
+import com.helger.base.equals.EqualsHelper;
+import com.helger.base.hashcode.HashCodeGenerator;
 import com.helger.base.string.StringHelper;
 import com.helger.base.tostring.ToStringGenerator;
+import com.helger.xml.namespace.IIterableNamespaceContext;
+import com.helger.xml.namespace.MapBasedNamespaceContext;
 import com.helger.xml.xpath.XPathHelper;
 
 /**
- * This class defines the constraints validated in the {@link ValidationExecutorXSDPartial} and the
- * {@link com.helger.phive.xml.partial.ValidationExecutorPartial}
+ * This class defines how the parts of a document are selected, that are validated by
+ * {@link ValidationExecutorPartial}: an XPath expression and the optional minimum and maximum
+ * number of matching nodes.
  * <p>
  * An {@link XPathExpression} is not thread-safe according to its specification. Therefore the
- * XPath is stored as a String together with its namespace context and a new
+ * XPath is stored as a String together with a copy of its namespace context and a new
  * {@link XPathExpression} is compiled for every evaluation, so that a context can be used from
  * multiple threads at the same time.
  *
  * @author Philip Helger
+ * @since 13.0.0 (was <code>XSDPartialContext</code> in the package <code>.xml.xsd</code>)
  */
 @Immutable
-public class XSDPartialContext
+public final class PartialContext
 {
   private final String m_sXPath;
-  private final NamespaceContext m_aNamespaceContext;
+  private final MapBasedNamespaceContext m_aNamespaceContext;
   private final Integer m_aMinNodeCount;
   private final Integer m_aMaxNodeCount;
 
@@ -62,35 +68,45 @@ public class XSDPartialContext
    *        The XPath expression that selects the parts. May neither be <code>null</code> nor
    *        empty.
    * @param aNamespaceContext
-   *        The namespace context used to resolve the prefixes of the XPath expression. May be
-   *        <code>null</code>.
+   *        The namespace context used to resolve the prefixes of the XPath expression. A copy is
+   *        stored. May be <code>null</code>.
    * @param aMinNodeCount
    *        Minimum node count that must be present. May be <code>null</code> to indicate no minimum
-   *        node count is necessary.
+   *        node count is necessary. Must be &ge; 0 if present.
    * @param aMaxNodeCount
    *        Maximum node count that must be present. May be <code>null</code> to indicate no maximum
-   *        node count is necessary.
+   *        node count is necessary. Must be &ge; 0 and &ge; the minimum node count if present.
    * @throws IllegalArgumentException
-   *         if the XPath expression cannot be compiled
-   * @since 12.5.0
+   *         if the XPath expression cannot be compiled or if the node counts are invalid
    */
-  public XSDPartialContext (@NonNull @Nonempty final String sXPath,
-                            @Nullable final NamespaceContext aNamespaceContext,
-                            @Nullable final Integer aMinNodeCount,
-                            @Nullable final Integer aMaxNodeCount)
+  public PartialContext (@NonNull @Nonempty final String sXPath,
+                         @Nullable final IIterableNamespaceContext aNamespaceContext,
+                         @Nullable final Integer aMinNodeCount,
+                         @Nullable final Integer aMaxNodeCount)
   {
     ValueEnforcer.notEmpty (sXPath, "XPath");
-    // Compile once, to detect errors early
-    XPathHelper.createNewXPathExpression (aNamespaceContext, sXPath);
+    if (aMinNodeCount != null)
+      ValueEnforcer.isGE0 (aMinNodeCount.intValue (), "MinNodeCount");
+    if (aMaxNodeCount != null)
+      ValueEnforcer.isGE0 (aMaxNodeCount.intValue (), "MaxNodeCount");
+    if (aMinNodeCount != null && aMaxNodeCount != null)
+      ValueEnforcer.isTrue (aMinNodeCount.intValue () <= aMaxNodeCount.intValue (),
+                            () -> "The minimum node count (" +
+                                  aMinNodeCount +
+                                  ") may not be greater than the maximum node count (" +
+                                  aMaxNodeCount +
+                                  ")");
     m_sXPath = sXPath;
-    m_aNamespaceContext = aNamespaceContext;
+    m_aNamespaceContext = aNamespaceContext == null ? null : new MapBasedNamespaceContext (aNamespaceContext);
     m_aMinNodeCount = aMinNodeCount;
     m_aMaxNodeCount = aMaxNodeCount;
+
+    // Compile once, to detect errors early
+    XPathHelper.createNewXPathExpression (m_aNamespaceContext, sXPath);
   }
 
   /**
    * @return The XPath expression that selects the parts. Neither <code>null</code> nor empty.
-   * @since 12.5.0
    */
   @NonNull
   @Nonempty
@@ -100,26 +116,25 @@ public class XSDPartialContext
   }
 
   /**
-   * @return The namespace context used to resolve the prefixes of {@link #getXPath()}. May be
-   *         <code>null</code>.
-   * @since 12.5.0
+   * @return A copy of the namespace context used to resolve the prefixes of the XPath expression.
+   *         May be <code>null</code>.
    */
   @Nullable
-  public NamespaceContext getNamespaceContext ()
+  @ReturnsMutableCopy
+  public MapBasedNamespaceContext getNamespaceContext ()
   {
-    return m_aNamespaceContext;
+    return m_aNamespaceContext == null ? null : m_aNamespaceContext.getClone ();
   }
 
   /**
    * Evaluate the XPath expression on the provided node. A new {@link XPathExpression} is compiled
-   * for each evaluation, as it is not thread-safe.
+   * for every call, so this method is thread-safe.
    *
    * @param aNode
-   *        The node to evaluate the expression on. May not be <code>null</code>.
+   *        The node to evaluate the XPath expression on. May not be <code>null</code>.
    * @return The matching nodes. Never <code>null</code>.
    * @throws XPathExpressionException
    *         If the expression cannot be evaluated
-   * @since 12.5.0
    */
   @NonNull
   public NodeList evaluateNodeSet (@NonNull final Node aNode) throws XPathExpressionException
@@ -134,6 +149,10 @@ public class XSDPartialContext
     return m_aMinNodeCount != null;
   }
 
+  /**
+   * @return The minimum number of matching nodes. Only valid if {@link #hasMinNodeCount()} is
+   *         <code>true</code>.
+   */
   public int getMinNodeCount ()
   {
     return m_aMinNodeCount.intValue ();
@@ -144,9 +163,37 @@ public class XSDPartialContext
     return m_aMaxNodeCount != null;
   }
 
+  /**
+   * @return The maximum number of matching nodes. Only valid if {@link #hasMaxNodeCount()} is
+   *         <code>true</code>.
+   */
   public int getMaxNodeCount ()
   {
     return m_aMaxNodeCount.intValue ();
+  }
+
+  @Override
+  public boolean equals (final Object o)
+  {
+    if (o == this)
+      return true;
+    if (o == null || !getClass ().equals (o.getClass ()))
+      return false;
+    final PartialContext rhs = (PartialContext) o;
+    return m_sXPath.equals (rhs.m_sXPath) &&
+           EqualsHelper.equals (m_aNamespaceContext, rhs.m_aNamespaceContext) &&
+           EqualsHelper.equals (m_aMinNodeCount, rhs.m_aMinNodeCount) &&
+           EqualsHelper.equals (m_aMaxNodeCount, rhs.m_aMaxNodeCount);
+  }
+
+  @Override
+  public int hashCode ()
+  {
+    return new HashCodeGenerator (this).append (m_sXPath)
+                                       .append (m_aNamespaceContext)
+                                       .append (m_aMinNodeCount)
+                                       .append (m_aMaxNodeCount)
+                                       .getHashCode ();
   }
 
   @Override
@@ -160,53 +207,42 @@ public class XSDPartialContext
   }
 
   /**
-   * @return A new builder for {@link XSDPartialContext} objects. Never <code>null</code>.
-   * @since 12.3.0
+   * @return A new empty builder. Never <code>null</code>.
    */
   @NonNull
-  public static XSDPartialContextBuilder builder ()
+  public static PartialContextBuilder builder ()
   {
-    return new XSDPartialContextBuilder ();
+    return new PartialContextBuilder ();
   }
 
   /**
-   * Create a new builder that is pre-filled with the values of the provided context.
-   *
    * @param aSrc
-   *        The source context to copy from. May not be <code>null</code>.
-   * @return A new builder for {@link XSDPartialContext} objects. Never <code>null</code>.
-   * @since 12.3.0
+   *        The source object to copy from. May not be <code>null</code>.
+   * @return A new builder filled with the values of the provided object. Never <code>null</code>.
    */
   @NonNull
-  public static XSDPartialContextBuilder builder (@NonNull final XSDPartialContext aSrc)
+  public static PartialContextBuilder builder (@NonNull final PartialContext aSrc)
   {
-    return new XSDPartialContextBuilder (aSrc);
+    return new PartialContextBuilder (aSrc);
   }
 
   /**
-   * Builder class for {@link XSDPartialContext} objects.
+   * Builder for {@link PartialContext} objects.
    *
    * @author Philip Helger
-   * @since 12.3.0
    */
   @NotThreadSafe
-  public static class XSDPartialContextBuilder implements IBuilder <XSDPartialContext>
+  public static class PartialContextBuilder implements IBuilder <PartialContext>
   {
     private String m_sXPath;
-    private NamespaceContext m_aNamespaceContext;
+    private IIterableNamespaceContext m_aNamespaceContext;
     private Integer m_aMinNodeCount;
     private Integer m_aMaxNodeCount;
 
-    public XSDPartialContextBuilder ()
+    public PartialContextBuilder ()
     {}
 
-    /**
-     * Copy constructor from an existing {@link XSDPartialContext}.
-     *
-     * @param aSrc
-     *        The source context to copy from. May not be <code>null</code>.
-     */
-    public XSDPartialContextBuilder (@NonNull final XSDPartialContext aSrc)
+    public PartialContextBuilder (@NonNull final PartialContext aSrc)
     {
       ValueEnforcer.notNull (aSrc, "Src");
       m_sXPath = aSrc.m_sXPath;
@@ -216,108 +252,71 @@ public class XSDPartialContext
     }
 
     /**
-     * Set the XPath expression that selects the nodes to validate. A new {@link XPathExpression} is
-     * compiled for every evaluation.
+     * Set the XPath expression that selects the parts.
      *
      * @param sXPath
-     *        The XPath expression to use. May be <code>null</code>.
+     *        The XPath expression. May be <code>null</code>.
      * @param aNamespaceContext
      *        The namespace context used to resolve the prefixes of the XPath expression. May be
      *        <code>null</code>.
      * @return this for chaining
-     * @since 12.5.0
      */
     @NonNull
-    public final XSDPartialContextBuilder xpath (@Nullable final String sXPath,
-                                                 @Nullable final NamespaceContext aNamespaceContext)
+    public final PartialContextBuilder xpath (@Nullable final String sXPath,
+                                              @Nullable final IIterableNamespaceContext aNamespaceContext)
     {
       m_sXPath = sXPath;
       m_aNamespaceContext = aNamespaceContext;
       return this;
     }
 
-    /**
-     * Set the minimum number of nodes that must be selected.
-     *
-     * @param a
-     *        The minimum node count. May be <code>null</code> to indicate that no minimum node
-     *        count is required.
-     * @return this for chaining
-     */
     @NonNull
-    public final XSDPartialContextBuilder minNodeCount (@Nullable final Integer a)
+    public final PartialContextBuilder minNodeCount (@Nullable final Integer a)
     {
       m_aMinNodeCount = a;
       return this;
     }
 
-    /**
-     * Set the minimum number of nodes that must be selected.
-     *
-     * @param n
-     *        The minimum node count. Must be &ge; 0.
-     * @return this for chaining
-     */
     @NonNull
-    public final XSDPartialContextBuilder minNodeCount (@Nonnegative final int n)
+    public final PartialContextBuilder minNodeCount (@Nonnegative final int n)
     {
       return minNodeCount (Integer.valueOf (n));
     }
 
-    /**
-     * Set the maximum number of nodes that may be selected.
-     *
-     * @param a
-     *        The maximum node count. May be <code>null</code> to indicate that no maximum node
-     *        count is required.
-     * @return this for chaining
-     */
     @NonNull
-    public final XSDPartialContextBuilder maxNodeCount (@Nullable final Integer a)
+    public final PartialContextBuilder maxNodeCount (@Nullable final Integer a)
     {
       m_aMaxNodeCount = a;
       return this;
     }
 
-    /**
-     * Set the maximum number of nodes that may be selected.
-     *
-     * @param n
-     *        The maximum node count. Must be &ge; 0.
-     * @return this for chaining
-     */
     @NonNull
-    public final XSDPartialContextBuilder maxNodeCount (@Nonnegative final int n)
+    public final PartialContextBuilder maxNodeCount (@Nonnegative final int n)
     {
       return maxNodeCount (Integer.valueOf (n));
     }
 
-    /**
-     * Set the minimum and maximum number of nodes to the same value.
-     *
-     * @param n
-     *        The exact node count. Must be &ge; 0.
-     * @return this for chaining
-     */
     @NonNull
-    public final XSDPartialContextBuilder exactNodeCount (@Nonnegative final int n)
+    public final PartialContextBuilder exactNodeCount (@Nonnegative final int n)
     {
       return minNodeCount (n).maxNodeCount (n);
     }
 
-    /**
-     * Remove the minimum and maximum node count constraints.
-     *
-     * @return this for chaining
-     */
     @NonNull
-    public final XSDPartialContextBuilder noNodeCountConstraint ()
+    public final PartialContextBuilder noNodeCountConstraint ()
     {
       return minNodeCount ((Integer) null).maxNodeCount ((Integer) null);
     }
 
+    /**
+     * @return The new partial context. Never <code>null</code>.
+     * @throws IllegalStateException
+     *         if the XPath expression is missing or if the node counts are invalid
+     * @throws IllegalArgumentException
+     *         if the XPath expression cannot be compiled
+     */
     @NonNull
-    public XSDPartialContext build ()
+    public PartialContext build ()
     {
       if (StringHelper.isEmpty (m_sXPath))
         throw new IllegalStateException ("XPath expression is missing");
@@ -334,7 +333,7 @@ public class XSDPartialContext
                                          m_aMaxNodeCount +
                                          ")");
 
-      return new XSDPartialContext (m_sXPath, m_aNamespaceContext, m_aMinNodeCount, m_aMaxNodeCount);
+      return new PartialContext (m_sXPath, m_aNamespaceContext, m_aMinNodeCount, m_aMaxNodeCount);
     }
   }
 }

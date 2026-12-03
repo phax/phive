@@ -22,7 +22,6 @@ import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 import com.helger.annotation.style.MustImplementEqualsAndHashcode;
-import com.helger.base.clone.ICloneable;
 import com.helger.phive.api.artefact.IValidationArtefact;
 import com.helger.phive.api.result.ValidationResult;
 import com.helger.phive.api.source.IValidationSource;
@@ -30,15 +29,16 @@ import com.helger.phive.api.validity.IValidityDeterminator;
 
 /**
  * Base interface for performing validation of a single document based on the rules of a single
- * validation artefact.
+ * validation artefact. Since 13.0.0 all implementations must be immutable, so that an executor can
+ * be shared between validation executor sets and used from multiple threads at the same time.
+ * Variants of an executor are created with the <code>getWith...</code> methods.
  *
  * @author Philip Helger
  * @param <SOURCETYPE>
  *        The validation source type to be used.
  */
 @MustImplementEqualsAndHashcode
-public interface IValidationExecutor <SOURCETYPE extends IValidationSource> extends
-                                     ICloneable <IValidationExecutor <SOURCETYPE>>
+public interface IValidationExecutor <SOURCETYPE extends IValidationSource>
 {
   /**
    * @return The validation artefact used to validate the document. Never <code>null</code>.
@@ -51,6 +51,19 @@ public interface IValidationExecutor <SOURCETYPE extends IValidationSource> exte
    * @since 5.3.1; previously on validation type level only
    */
   boolean isStopValidationOnError ();
+
+  /**
+   * Get a variant of this executor with a different "stop validation on error" flag.
+   *
+   * @param bStopValidationOnError
+   *        <code>true</code> to stop the validation if this executor finds an error,
+   *        <code>false</code> to continue.
+   * @return This object if the flag is unchanged, a new executor otherwise. Never
+   *         <code>null</code>.
+   * @since 13.0.0
+   */
+  @NonNull
+  IValidationExecutor <SOURCETYPE> getWithStopValidationOnError (boolean bStopValidationOnError);
 
   /**
    * Perform validation of the provided source.

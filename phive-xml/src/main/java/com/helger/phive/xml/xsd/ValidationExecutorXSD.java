@@ -22,7 +22,7 @@ import java.util.function.Supplier;
 import javax.xml.transform.Source;
 import javax.xml.transform.dom.DOMSource;
 import javax.xml.validation.Schema;
-import javax.xml.xpath.XPath;
+import javax.xml.xpath.XPathExpressionException;
 
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
@@ -32,14 +32,12 @@ import org.w3c.dom.Node;
 import org.xml.sax.SAXParseException;
 
 import com.helger.annotation.Nonempty;
-import com.helger.annotation.style.ReturnsMutableCopy;
-import com.helger.annotation.style.ReturnsMutableObject;
+import com.helger.annotation.concurrent.Immutable;
 import com.helger.base.array.ArrayHelper;
 import com.helger.base.enforce.ValueEnforcer;
 import com.helger.base.equals.EqualsHelper;
 import com.helger.base.hashcode.HashCodeGenerator;
 import com.helger.base.location.SimpleLocation;
-import com.helger.base.string.StringHelper;
 import com.helger.base.timing.StopWatch;
 import com.helger.base.tostring.ToStringGenerator;
 import com.helger.diagnostics.error.SingleError;
@@ -52,33 +50,39 @@ import com.helger.phive.api.artefact.ValidationArtefact;
 import com.helger.phive.api.executor.AbstractValidationExecutor;
 import com.helger.phive.api.result.ValidationResult;
 import com.helger.phive.api.validity.IValidityDeterminator;
+import com.helger.phive.xml.prerequisite.XPathPrerequisite;
 import com.helger.phive.xml.source.IValidationSourceXML;
-import com.helger.xml.XMLHelper;
-import com.helger.xml.namespace.IIterableNamespaceContext;
-import com.helger.xml.namespace.MapBasedNamespaceContext;
 import com.helger.xml.sax.AbstractSAXErrorHandler;
 import com.helger.xml.schema.XMLSchemaCache;
 import com.helger.xml.schema.XMLSchemaValidationHelper;
-import com.helger.xml.xpath.XPathExpressionHelper;
-import com.helger.xml.xpath.XPathHelper;
 
 /**
- * Implementation of {@link AbstractValidationExecutor} for XML Schema validation.
+ * Implementation of {@link AbstractValidationExecutor} for XML Schema validation. Instances are
+ * immutable.
  *
  * @author Philip Helger
  */
-public class ValidationExecutorXSD extends AbstractValidationExecutor <IValidationSourceXML, ValidationExecutorXSD>
+@Immutable
+public class ValidationExecutorXSD extends AbstractValidationExecutor <IValidationSourceXML>
 {
   private static final Logger LOGGER = LoggerFactory.getLogger (ValidationExecutorXSD.class);
 
   private final Supplier <? extends Schema> m_aSchemaProvider;
-  private final String m_sPrerequisiteXPath;
-  private final MapBasedNamespaceContext m_aNamespaceContext;
+  private final XPathPrerequisite m_aPrerequisite;
 
+  /**
+   * Constructor without prerequisite. By default, if an error occurs in an XSD, the validation does
+   * not continue with further validation layers.
+   *
+   * @param aValidationArtefact
+   *        The validation artefact. May not be <code>null</code>.
+   * @param aSchemaProvider
+   *        The provider of the XML Schema. May not be <code>null</code>.
+   */
   public ValidationExecutorXSD (@NonNull final IValidationArtefact aValidationArtefact,
                                 @NonNull final Supplier <? extends Schema> aSchemaProvider)
   {
-    this (aValidationArtefact, aSchemaProvider, null, null);
+    this (aValidationArtefact, aSchemaProvider, null, true);
   }
 
   /**
@@ -88,33 +92,25 @@ public class ValidationExecutorXSD extends AbstractValidationExecutor <IValidati
    *        The validation artefact. May not be <code>null</code>.
    * @param aSchemaProvider
    *        The provider of the XML Schema. May not be <code>null</code>.
-   * @param sPrerequisiteXPath
-   *        An optional XPath expression evaluating to a boolean. If it evaluates to
-   *        <code>false</code> on the document to be validated, the validation is skipped. May be
-   *        <code>null</code>.
-   * @param aNamespaceContext
-   *        The namespace context used to evaluate the prerequisite XPath expression. May be
-   *        <code>null</code>.
-   * @since 12.5.0
+   * @param aPrerequisite
+   *        An optional prerequisite. If it is not fulfilled by the document to be validated, the
+   *        validation layer is not applicable. May be <code>null</code>.
+   * @param bStopValidationOnError
+   *        <code>true</code> to stop the validation if this executor finds an error.
+   * @since 13.0.0
    */
   public ValidationExecutorXSD (@NonNull final IValidationArtefact aValidationArtefact,
                                 @NonNull final Supplier <? extends Schema> aSchemaProvider,
-                                @Nullable final String sPrerequisiteXPath,
-                                @Nullable final IIterableNamespaceContext aNamespaceContext)
+                                @Nullable final XPathPrerequisite aPrerequisite,
+                                final boolean bStopValidationOnError)
   {
-    super (aValidationArtefact);
-    ValueEnforcer.isTrue (() -> aValidationArtefact.getValidationType ().getBaseType ().isXSD (),
-                          "Artifact is not an XSD");
+    super (aValidationArtefact, bStopValidationOnError);
+    ValueEnforcer.isTrue ( () -> aValidationArtefact.getValidationType ().getBaseType ().isXSD (),
+                           "Artifact is not an XSD");
     ValueEnforcer.notNull (aSchemaProvider, "SchemaProvider");
 
     m_aSchemaProvider = aSchemaProvider;
-    m_sPrerequisiteXPath = sPrerequisiteXPath;
-    // Create a copy on demand
-    m_aNamespaceContext = aNamespaceContext == null ? null : new MapBasedNamespaceContext (aNamespaceContext);
-
-    // By default, if an error occurs in an XSD, we don't continue with further
-    // validation layers
-    setStopValidationOnError (true);
+    m_aPrerequisite = aPrerequisite;
   }
 
   @NonNull
@@ -124,25 +120,24 @@ public class ValidationExecutorXSD extends AbstractValidationExecutor <IValidati
   }
 
   /**
-   * @return The optional prerequisite XPath expression. May be <code>null</code>.
-   * @since 12.5.0
+   * @return The optional prerequisite. May be <code>null</code>.
+   * @since 13.0.0
    */
   @Nullable
-  public final String getPrerequisiteXPath ()
+  public final XPathPrerequisite getPrerequisite ()
   {
-    return m_sPrerequisiteXPath;
+    return m_aPrerequisite;
   }
 
-  /**
-   * @return A copy of the namespace context used for the prerequisite XPath expression. May be
-   *         <code>null</code>.
-   * @since 12.5.0
-   */
-  @Nullable
-  @ReturnsMutableObject
-  public final MapBasedNamespaceContext getNamespaceContext ()
+  @NonNull
+  public ValidationExecutorXSD getWithStopValidationOnError (final boolean bStopValidationOnError)
   {
-    return m_aNamespaceContext == null ? null : m_aNamespaceContext.getClone ();
+    if (bStopValidationOnError == isStopValidationOnError ())
+      return this;
+    return new ValidationExecutorXSD (getValidationArtefact (),
+                                      m_aSchemaProvider,
+                                      m_aPrerequisite,
+                                      bStopValidationOnError);
   }
 
   private void _addNotXMLError (@NonNull final ErrorList aErrorList, @NonNull final IllegalArgumentException ex)
@@ -174,10 +169,10 @@ public class ValidationExecutorXSD extends AbstractValidationExecutor <IValidati
 
     // The source that is validated - only resolved upfront if a prerequisite is present
     Source aTransformSource = null;
-    if (StringHelper.isNotEmpty (m_sPrerequisiteXPath))
+    if (m_aPrerequisite != null)
     {
       if (LOGGER.isDebugEnabled ())
-        LOGGER.debug ("Using XSD prerequisite path '" + m_sPrerequisiteXPath + "'");
+        LOGGER.debug ("Using XSD prerequisite path '" + m_aPrerequisite.getXPath () + "'");
 
       try
       {
@@ -196,32 +191,25 @@ public class ValidationExecutorXSD extends AbstractValidationExecutor <IValidati
       // document)
       final Node aNode = aTransformSource instanceof final DOMSource aDOMSource ? aDOMSource.getNode ()
                                                                                 : aSource.getNode ();
-
-      final XPath aXPathContext = XPathHelper.createNewXPath ();
-      if (m_aNamespaceContext != null)
-        aXPathContext.setNamespaceContext (m_aNamespaceContext);
       try
       {
-        final Boolean aResult = XPathExpressionHelper.evalXPathToBoolean (aXPathContext,
-                                                                          m_sPrerequisiteXPath,
-                                                                          XMLHelper.getOwnerDocument (aNode));
-        if (aResult != null && !aResult.booleanValue ())
+        if (!m_aPrerequisite.isFulfilled (aNode))
         {
           LOGGER.info ("Ignoring validation artefact " +
                        aVA.getRuleResourcePath () +
                        " because the prerequisite XPath expression '" +
-                       m_sPrerequisiteXPath +
+                       m_aPrerequisite.getXPath () +
                        "' is not fulfilled.");
           return ValidationResult.createNotApplicableResult (aVA, aSW.stopAndGetDuration ());
         }
       }
-      catch (final IllegalArgumentException ex)
+      catch (final XPathExpressionException | IllegalArgumentException ex)
       {
         // Catch errors in prerequisite XPaths - most likely because of missing namespace prefixes
         final String sErrorMsg = "Failed to verify if validation artefact " +
                                  aVA.getRuleResourcePath () +
                                  " matches the prerequisite XPath expression '" +
-                                 m_sPrerequisiteXPath +
+                                 m_aPrerequisite.getXPath () +
                                  "' - ignoring validation artefact.";
         LOGGER.error (sErrorMsg, ex);
         final ErrorList aErrorList = new ErrorList (SingleError.builderError ()
@@ -259,18 +247,6 @@ public class ValidationExecutorXSD extends AbstractValidationExecutor <IValidati
                                    aSW.stopAndGetDuration ());
   }
 
-  @NonNull
-  @ReturnsMutableCopy
-  public ValidationExecutorXSD getClone ()
-  {
-    final ValidationExecutorXSD ret = new ValidationExecutorXSD (getValidationArtefact (),
-                                                                 m_aSchemaProvider,
-                                                                 m_sPrerequisiteXPath,
-                                                                 m_aNamespaceContext);
-    ret.setStopValidationOnError (isStopValidationOnError ());
-    return ret;
-  }
-
   @Override
   public boolean equals (final Object o)
   {
@@ -279,16 +255,14 @@ public class ValidationExecutorXSD extends AbstractValidationExecutor <IValidati
     if (!super.equals (o))
       return false;
     final ValidationExecutorXSD rhs = (ValidationExecutorXSD) o;
-    return EqualsHelper.equals (m_sPrerequisiteXPath, rhs.m_sPrerequisiteXPath) &&
-           EqualsHelper.equals (m_aNamespaceContext, rhs.m_aNamespaceContext);
+    return EqualsHelper.equals (m_aPrerequisite, rhs.m_aPrerequisite);
   }
 
   @Override
   public int hashCode ()
   {
     return HashCodeGenerator.getDerived (super.hashCode ())
-                            .append (m_sPrerequisiteXPath)
-                            .append (m_aNamespaceContext)
+                            .append (m_aPrerequisite)
                             .getHashCode ();
   }
 
@@ -297,8 +271,7 @@ public class ValidationExecutorXSD extends AbstractValidationExecutor <IValidati
   {
     return ToStringGenerator.getDerived (super.toString ())
                             .append ("SchemaProvider", m_aSchemaProvider)
-                            .appendIfNotNull ("PrerequisiteXPath", m_sPrerequisiteXPath)
-                            .appendIfNotNull ("NamespaceContext", m_aNamespaceContext)
+                            .appendIfNotNull ("Prerequisite", m_aPrerequisite)
                             .getToString ();
   }
 

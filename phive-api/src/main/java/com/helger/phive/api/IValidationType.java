@@ -48,11 +48,6 @@ public interface IValidationType extends IHasID <String>, IHasName
    */
   boolean isStopValidationOnError ();
 
-  /**
-   * @return <code>true</code> if the application of this validation type requires additional
-   *         context parameters.
-   */
-  boolean isContextRequired ();
 
   /**
    * @return The XSLT version of the stylesheet executed for this validation type, if it is based

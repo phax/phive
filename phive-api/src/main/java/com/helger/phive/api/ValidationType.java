@@ -37,13 +37,11 @@ public class ValidationType implements IValidationType
   private final EValidationBaseType m_eBaseType;
   private final String m_sName;
   private final boolean m_bStopValidationOnError;
-  private final boolean m_bContextRequired;
 
   public ValidationType (@NonNull @Nonempty final String sID,
                          @NonNull final EValidationBaseType eBaseType,
                          @NonNull @Nonempty final String sName,
-                         final boolean bStopValidationOnError,
-                         final boolean bContextRequired)
+                         final boolean bStopValidationOnError)
   {
     ValueEnforcer.notEmpty (sID, "ID");
     ValueEnforcer.notNull (eBaseType, "BaseType");
@@ -52,7 +50,6 @@ public class ValidationType implements IValidationType
     m_eBaseType = eBaseType;
     m_sName = sName;
     m_bStopValidationOnError = bStopValidationOnError;
-    m_bContextRequired = bContextRequired;
   }
 
   @NonNull
@@ -80,11 +77,6 @@ public class ValidationType implements IValidationType
     return m_bStopValidationOnError;
   }
 
-  public boolean isContextRequired ()
-  {
-    return m_bContextRequired;
-  }
-
   @Override
   public boolean equals (final Object o)
   {
@@ -96,8 +88,7 @@ public class ValidationType implements IValidationType
     return m_sID.equals (rhs.m_sID) &&
            m_eBaseType.equals (rhs.m_eBaseType) &&
            m_sName.equals (rhs.m_sName) &&
-           m_bStopValidationOnError == rhs.m_bStopValidationOnError &&
-           m_bContextRequired == rhs.m_bContextRequired;
+           m_bStopValidationOnError == rhs.m_bStopValidationOnError;
   }
 
   @Override
@@ -107,7 +98,6 @@ public class ValidationType implements IValidationType
                                        .append (m_eBaseType)
                                        .append (m_sName)
                                        .append (m_bStopValidationOnError)
-                                       .append (m_bContextRequired)
                                        .getHashCode ();
   }
 
@@ -118,7 +108,6 @@ public class ValidationType implements IValidationType
                                        .append ("BaseType", m_eBaseType)
                                        .append ("Name", m_sName)
                                        .append ("StopValidationOnError", m_bStopValidationOnError)
-                                       .append ("ContextRequired", m_bContextRequired)
                                        .getToString ();
   }
 }

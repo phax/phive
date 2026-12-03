@@ -39,12 +39,6 @@ public enum EValidationType implements IValidationType
   XML ("xml", EValidationBaseType.XML, "XML Syntax", null, null),
   /** Validate XML against the rules of an XML Schema (XSD) */
   XSD ("xsd", EValidationBaseType.XSD, "XML Schema", null, null),
-  /**
-   * Validate part of an XML against the rules of an XML Schema (XSD) - e.g. for extension/plugins.
-   * The context object needed for this type is an
-   * <code>ValidationExecutorXSDPartial.ContextData</code>.
-   */
-  PARTIAL_XSD ("partial-xsd", EValidationBaseType.XSD, "Partial XML Schema", null, null),
 
   /**
    * Pure Java implementation of Schematron - can only handle XPath 2<br>
@@ -219,11 +213,6 @@ public enum EValidationType implements IValidationType
   public boolean isStopValidationOnError ()
   {
     return m_eBaseType.isXML () || m_eBaseType.isXSD ();
-  }
-
-  public boolean isContextRequired ()
-  {
-    return this == PARTIAL_XSD;
   }
 
   /**

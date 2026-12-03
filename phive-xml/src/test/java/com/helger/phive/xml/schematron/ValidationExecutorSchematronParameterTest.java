@@ -159,7 +159,7 @@ public final class ValidationExecutorSchematronParameterTest
       ValidationExecutorSchematronBuilder.pureXPath2 (SCH_PHASES).parameter ("p", "v").build ();
       fail ();
     }
-    catch (final IllegalStateException ex)
+    catch (final IllegalArgumentException ex)
     {
       // expected
     }
@@ -170,7 +170,7 @@ public final class ValidationExecutorSchematronParameterTest
       ValidationExecutorSchematronBuilder.xslt2 (XSLT_PARAM).phase ("x").build ();
       fail ();
     }
-    catch (final IllegalStateException ex)
+    catch (final IllegalArgumentException ex)
     {
       // expected
     }
@@ -200,11 +200,9 @@ public final class ValidationExecutorSchematronParameterTest
     assertTrue (aExecutor.hasParameters ());
     assertEquals ("v", aExecutor.getAllParameters ().get ("p"));
 
-    final ValidationExecutorSchematron aClone = aExecutor.getClone ();
-    assertEquals (aExecutor, aClone);
-    assertEquals (aExecutor.hashCode (), aClone.hashCode ());
-
     final ValidationExecutorSchematron aCopy = new ValidationExecutorSchematronBuilder (aExecutor).build ();
+    assertEquals (aExecutor, aCopy);
+    assertEquals (aExecutor.hashCode (), aCopy.hashCode ());
     assertEquals ("passing", aCopy.getPhase ());
     assertEquals ("v", aCopy.getAllParameters ().get ("p"));
 

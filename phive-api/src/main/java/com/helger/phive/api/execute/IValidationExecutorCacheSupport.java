@@ -18,14 +18,20 @@ package com.helger.phive.api.execute;
 
 import org.jspecify.annotations.NonNull;
 
+import com.helger.phive.api.executor.IValidationExecutor;
+import com.helger.phive.api.source.IValidationSource;
+
 /**
- * Interface for validation executors that support caching. Each implementation of
- * IValidationExecutor is free to also implement this interface.
+ * Interface for validation executors that support caching of their validation artefact. Each
+ * implementation of {@link IValidationExecutor} is free to also implement this interface.
  *
  * @author Philip Helger
+ * @param <SOURCETYPE>
+ *        The validation source type to be used. Since 13.0.0
  * @since 3.1.1
  */
-public interface IValidationExecutorCacheSupport
+public interface IValidationExecutorCacheSupport <SOURCETYPE extends IValidationSource> extends
+                                                 IValidationExecutor <SOURCETYPE>
 {
   /** By default caching should be enabled. */
   boolean DEFAULT_CACHE = true;
@@ -36,14 +42,16 @@ public interface IValidationExecutorCacheSupport
   boolean isCacheArtefact ();
 
   /**
-   * Enable or disable caching.
+   * Get a variant of this executor with caching enabled or disabled.
    *
    * @param bCacheArtefact
    *        <code>true</code> to enable caching, <code>false</code> to disable it.
-   * @return this for chaining
+   * @return This object if the flag is unchanged, a new executor otherwise. Never
+   *         <code>null</code>.
+   * @since 13.0.0
    */
   @NonNull
-  IValidationExecutorCacheSupport setCacheArtefact (boolean bCacheArtefact);
+  IValidationExecutorCacheSupport <SOURCETYPE> getWithCacheArtefact (boolean bCacheArtefact);
 
   /**
    * If caching of this artefact is enabled, ensure it is in the cache.

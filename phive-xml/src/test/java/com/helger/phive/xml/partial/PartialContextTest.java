@@ -14,7 +14,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package com.helger.phive.xml.xsd;
+package com.helger.phive.xml.partial;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -32,11 +32,11 @@ import com.helger.xml.namespace.MapBasedNamespaceContext;
 import com.helger.xml.serialize.read.DOMReader;
 
 /**
- * Test class for class {@link XSDPartialContext}.
+ * Test class for class {@link PartialContext}.
  *
  * @author Philip Helger
  */
-public final class XSDPartialContextTest
+public final class PartialContextTest
 {
   private static final String XPATH = "/root/child";
   private static final MapBasedNamespaceContext NSCTX = new MapBasedNamespaceContext ().addMapping ("a", "urn:a");
@@ -45,7 +45,7 @@ public final class XSDPartialContextTest
   @Test
   public void testBuilderMinimal ()
   {
-    final XSDPartialContext aCtx = XSDPartialContext.builder ().xpath (XPATH, null).build ();
+    final PartialContext aCtx = PartialContext.builder ().xpath (XPATH, null).build ();
     assertNotNull (aCtx);
     assertEquals (XPATH, aCtx.getXPath ());
     assertNull (aCtx.getNamespaceContext ());
@@ -56,21 +56,21 @@ public final class XSDPartialContextTest
   @Test
   public void testBuilderNodeCounts ()
   {
-    XSDPartialContext aCtx = XSDPartialContext.builder ().xpath (XPATH, null).minNodeCount (1).maxNodeCount (3).build ();
+    PartialContext aCtx = PartialContext.builder ().xpath (XPATH, null).minNodeCount (1).maxNodeCount (3).build ();
     assertTrue (aCtx.hasMinNodeCount ());
     assertEquals (1, aCtx.getMinNodeCount ());
     assertTrue (aCtx.hasMaxNodeCount ());
     assertEquals (3, aCtx.getMaxNodeCount ());
 
-    aCtx = XSDPartialContext.builder ().xpath (XPATH, null).minNodeCount (2).build ();
+    aCtx = PartialContext.builder ().xpath (XPATH, null).minNodeCount (2).build ();
     assertEquals (2, aCtx.getMinNodeCount ());
     assertFalse (aCtx.hasMaxNodeCount ());
 
-    aCtx = XSDPartialContext.builder ().xpath (XPATH, null).exactNodeCount (0).build ();
+    aCtx = PartialContext.builder ().xpath (XPATH, null).exactNodeCount (0).build ();
     assertEquals (0, aCtx.getMinNodeCount ());
     assertEquals (0, aCtx.getMaxNodeCount ());
 
-    aCtx = XSDPartialContext.builder ().xpath (XPATH, null).noNodeCountConstraint ().build ();
+    aCtx = PartialContext.builder ().xpath (XPATH, null).noNodeCountConstraint ().build ();
     assertFalse (aCtx.hasMinNodeCount ());
     assertFalse (aCtx.hasMaxNodeCount ());
   }
@@ -78,43 +78,46 @@ public final class XSDPartialContextTest
   @Test
   public void testEvaluate () throws XPathExpressionException
   {
-    XSDPartialContext aCtx = XSDPartialContext.builder ().xpath (XPATH, null).build ();
+    PartialContext aCtx = PartialContext.builder ().xpath (XPATH, null).build ();
     assertEquals (2, aCtx.evaluateNodeSet (DOC).getLength ());
 
     // With namespace context
-    aCtx = XSDPartialContext.builder ().xpath ("/root/a:child", NSCTX).exactNodeCount (1).build ();
-    assertSame (NSCTX, aCtx.getNamespaceContext ());
+    aCtx = PartialContext.builder ().xpath ("/root/a:child", NSCTX).exactNodeCount (1).build ();
+    // A copy is stored
+    assertEquals (NSCTX, aCtx.getNamespaceContext ());
     assertEquals (1, aCtx.evaluateNodeSet (DOC).getLength ());
   }
 
   @Test (expected = IllegalArgumentException.class)
   public void testBuilderInvalidXPath ()
   {
-    XSDPartialContext.builder ().xpath ("/root/[", null).build ();
+    PartialContext.builder ().xpath ("/root/[", null).build ();
   }
 
   @Test (expected = IllegalArgumentException.class)
   public void testBuilderUnknownPrefix ()
   {
-    XSDPartialContext.builder ().xpath ("/root/b:child", NSCTX).build ();
+    PartialContext.builder ().xpath ("/root/b:child", NSCTX).build ();
   }
 
   @Test
   public void testBuilderCopy ()
   {
-    final XSDPartialContext aSrc = XSDPartialContext.builder ()
+    final PartialContext aSrc = PartialContext.builder ()
                                                     .xpath (XPATH, NSCTX)
                                                     .minNodeCount (1)
                                                     .maxNodeCount (5)
                                                     .build ();
-    final XSDPartialContext aCopy = XSDPartialContext.builder (aSrc).build ();
+    final PartialContext aCopy = PartialContext.builder (aSrc).build ();
     assertEquals (XPATH, aCopy.getXPath ());
-    assertSame (NSCTX, aCopy.getNamespaceContext ());
+    assertEquals (NSCTX, aCopy.getNamespaceContext ());
+    assertEquals (aSrc, aCopy);
+    assertEquals (aSrc.hashCode (), aCopy.hashCode ());
     assertEquals (1, aCopy.getMinNodeCount ());
     assertEquals (5, aCopy.getMaxNodeCount ());
 
     // Modify only the maximum
-    final XSDPartialContext aModified = XSDPartialContext.builder (aSrc).maxNodeCount ((Integer) null).build ();
+    final PartialContext aModified = PartialContext.builder (aSrc).maxNodeCount ((Integer) null).build ();
     assertEquals (1, aModified.getMinNodeCount ());
     assertFalse (aModified.hasMaxNodeCount ());
   }
@@ -122,24 +125,24 @@ public final class XSDPartialContextTest
   @Test (expected = IllegalStateException.class)
   public void testBuilderMissingXPath ()
   {
-    XSDPartialContext.builder ().exactNodeCount (1).build ();
+    PartialContext.builder ().exactNodeCount (1).build ();
   }
 
   @Test (expected = IllegalStateException.class)
   public void testBuilderNegativeMinNodeCount ()
   {
-    XSDPartialContext.builder ().xpath (XPATH, null).minNodeCount (-1).build ();
+    PartialContext.builder ().xpath (XPATH, null).minNodeCount (-1).build ();
   }
 
   @Test (expected = IllegalStateException.class)
   public void testBuilderNegativeMaxNodeCount ()
   {
-    XSDPartialContext.builder ().xpath (XPATH, null).maxNodeCount (-1).build ();
+    PartialContext.builder ().xpath (XPATH, null).maxNodeCount (-1).build ();
   }
 
   @Test (expected = IllegalStateException.class)
   public void testBuilderMinGreaterMax ()
   {
-    XSDPartialContext.builder ().xpath (XPATH, null).minNodeCount (3).maxNodeCount (2).build ();
+    PartialContext.builder ().xpath (XPATH, null).minNodeCount (3).maxNodeCount (2).build ();
   }
 }

@@ -45,7 +45,8 @@ public interface IValidationExecutorSetMutable <SOURCETYPE extends IValidationSo
 
   /**
    * Set the cache status to all contained validation executors, that implement the
-   * <code>IValidationExecutorCacheSupport</code> interface.
+   * <code>IValidationExecutorCacheSupport</code> interface. As executors are immutable, they are
+   * replaced with variants with the respective cache status.
    *
    * @param bCache
    *        <code>true</code> to enable caching, <code>false</code> to disable it.

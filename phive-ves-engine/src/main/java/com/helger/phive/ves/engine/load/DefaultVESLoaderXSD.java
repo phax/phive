@@ -23,7 +23,6 @@ import java.util.Locale;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
-
 import javax.xml.XMLConstants;
 import javax.xml.validation.Schema;
 
@@ -51,6 +50,8 @@ import com.helger.io.misc.SizeHelper;
 import com.helger.io.resource.IReadableResource;
 import com.helger.io.resource.inmemory.ReadableResourceByteArray;
 import com.helger.io.resource.inmemory.ReadableResourceInputStream;
+import com.helger.phive.api.EValidationType;
+import com.helger.phive.api.artefact.ValidationArtefact;
 import com.helger.phive.api.executor.IValidationExecutor;
 import com.helger.phive.ves.engine.load.catalog.EVESCatalogType;
 import com.helger.phive.ves.engine.load.catalog.VESCatalog;
@@ -60,9 +61,9 @@ import com.helger.phive.ves.v10.VesXmlPreconditionType;
 import com.helger.phive.ves.v10.VesXsdCatalogItemPublicType;
 import com.helger.phive.ves.v10.VesXsdCatalogItemSystemType;
 import com.helger.phive.ves.v10.VesXsdType;
+import com.helger.phive.xml.prerequisite.XPathPrerequisite;
 import com.helger.phive.xml.source.IValidationSourceXML;
 import com.helger.phive.xml.xsd.ValidationExecutorXSD;
-import com.helger.phive.xml.xsd.ValidationExecutorXSDBuilder;
 import com.helger.phive.xml.zip.InMemoryZipContent;
 import com.helger.xml.ls.SimpleLSResourceResolver;
 import com.helger.xml.namespace.MapBasedNamespaceContext;
@@ -443,18 +444,19 @@ public class DefaultVESLoaderXSD implements IVESLoaderXSD
 
     // Check for precondition
     final VesXmlPreconditionType aPrecondition = aXSD.getPrecondition ();
-    final MapBasedNamespaceContext aNSCtx = new MapBasedNamespaceContext ();
-    String sPrerequisiteXPath = null;
+    XPathPrerequisite aPrerequisite = null;
     if (aPrecondition != null)
     {
+      final MapBasedNamespaceContext aNSCtx = new MapBasedNamespaceContext ();
       VESLoader.internalWrapNamespaceList (aXSD.getNamespaces (), aNSCtx);
-      // Compile once, to detect errors when loading
-      if (VESLoader.internalCreatePreconditionXPath (aPrecondition,
-                                                     VESLoader.internalCreateXPath (aNSCtx),
-                                                     aErrorList) == null)
+      aPrerequisite = VESLoader.internalCreatePrerequisite (aPrecondition, aNSCtx, aErrorList);
+      if (aPrerequisite == null)
         return null;
-      sPrerequisiteXPath = VESLoader.internalGetPreconditionXPath (aPrecondition, aErrorList);
     }
+
+    // Optionally override the validation type specific "stop on error" default
+    final boolean bStopOnError = aXSD.isStopOnError () != null ? aXSD.isStopOnError ().booleanValue ()
+                                                                 : EValidationType.XSD.isStopValidationOnError ();
 
     // Readable resource from repository content
     final IReadableResource aRepoRes = new RepoStorageReadableResource (aXSDKey, aXSDItem.getContent ());
@@ -486,11 +488,10 @@ public class DefaultVESLoaderXSD implements IVESLoaderXSD
           return null;
         }
 
-        aExecutorXSD = new ValidationExecutorXSDBuilder ().artefactResource (aRepoRes)
-                                                          .schemaProvider ( () -> aSchema)
-                                                          .prerequisiteXPath (sPrerequisiteXPath)
-                                                          .namespaceContext (aNSCtx)
-                                                          .build ();
+        aExecutorXSD = new ValidationExecutorXSD (new ValidationArtefact (EValidationType.XSD, aRepoRes),
+                                                  () -> aSchema,
+                                                  aPrerequisite,
+                                                  bStopOnError);
         break;
       }
       case RESOURCE_TYPE_ZIP:
@@ -563,11 +564,10 @@ public class DefaultVESLoaderXSD implements IVESLoaderXSD
           return null;
         }
 
-        aExecutorXSD = new ValidationExecutorXSDBuilder ().artefactResource (aRepoRes)
-                                                          .schemaProvider ( () -> aSchema)
-                                                          .prerequisiteXPath (sPrerequisiteXPath)
-                                                          .namespaceContext (aNSCtx)
-                                                          .build ();
+        aExecutorXSD = new ValidationExecutorXSD (new ValidationArtefact (EValidationType.XSD, aRepoRes),
+                                                  () -> aSchema,
+                                                  aPrerequisite,
+                                                  bStopOnError);
         break;
       }
       default:
@@ -578,11 +578,6 @@ public class DefaultVESLoaderXSD implements IVESLoaderXSD
         return null;
       }
     }
-
-    // Optionally override the validation type specific "stop on error" default
-    final Boolean aStopOnError = aXSD.isStopOnError ();
-    if (aStopOnError != null)
-      aExecutorXSD.setStopValidationOnError (aStopOnError.booleanValue ());
 
     aSW.stop ();
     LOGGER.info ("Loaded ValidationExecutorXSD using resource type '" +

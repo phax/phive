@@ -38,48 +38,36 @@ public final class ValidationTypeTest
   @Test
   public void testBasic ()
   {
-    final IValidationType aVT = new ValidationType ("mock", EValidationBaseType.PDF, "Mock VT", false, false);
+    final IValidationType aVT = new ValidationType ("mock", EValidationBaseType.PDF, "Mock VT", false);
     assertEquals ("mock", aVT.getID ());
     assertSame (EValidationBaseType.PDF, aVT.getBaseType ());
     assertEquals ("Mock VT", aVT.getName ());
     assertFalse (aVT.isStopValidationOnError ());
-    assertFalse (aVT.isContextRequired ());
 
     TestHelper.testDefaultImplementationWithEqualContentObject (aVT,
                                                                 new ValidationType ("mock",
                                                                                     EValidationBaseType.PDF,
                                                                                     "Mock VT",
-                                                                                    false,
                                                                                     false));
     TestHelper.testDefaultImplementationWithDifferentContentObject (aVT,
                                                                     new ValidationType ("mock2",
                                                                                         EValidationBaseType.PDF,
                                                                                         "Mock VT",
-                                                                                        false,
                                                                                         false));
     TestHelper.testDefaultImplementationWithDifferentContentObject (aVT,
                                                                     new ValidationType ("mock",
                                                                                         EValidationBaseType.EDIFACT,
                                                                                         "Mock VT",
-                                                                                        false,
                                                                                         false));
     TestHelper.testDefaultImplementationWithDifferentContentObject (aVT,
                                                                     new ValidationType ("mock",
                                                                                         EValidationBaseType.PDF,
                                                                                         "Other Mock VT",
-                                                                                        false,
                                                                                         false));
     TestHelper.testDefaultImplementationWithDifferentContentObject (aVT,
                                                                     new ValidationType ("mock",
                                                                                         EValidationBaseType.PDF,
                                                                                         "Mock VT",
-                                                                                        true,
-                                                                                        false));
-    TestHelper.testDefaultImplementationWithDifferentContentObject (aVT,
-                                                                    new ValidationType ("mock",
-                                                                                        EValidationBaseType.PDF,
-                                                                                        "Mock VT",
-                                                                                        false,
                                                                                         true));
   }
 
@@ -110,6 +98,6 @@ public final class ValidationTypeTest
     assertSame (EXsltVersion.XSLT_2_0, EValidationType.SCHEMATRON_XSLT2.getXsltVersion ());
     assertSame (EXsltVersion.XSLT_3_0, EValidationType.SCHEMATRON_XSLT3.getXsltVersion ());
     // Custom validation types have no XSLT version by default
-    assertNull (new ValidationType ("mock", EValidationBaseType.OTHER, "Mock VT", false, false).getXsltVersion ());
+    assertNull (new ValidationType ("mock", EValidationBaseType.OTHER, "Mock VT", false).getXsltVersion ());
   }
 }

@@ -20,7 +20,6 @@ import java.util.Collection;
 import java.util.Locale;
 import java.util.Map;
 
-
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -45,7 +44,6 @@ import com.helger.diagnostics.error.list.ErrorList;
 import com.helger.diver.api.coord.DVRCoordinate;
 import com.helger.phive.api.EValidationBaseType;
 import com.helger.phive.api.execute.ValidationExecutionManager;
-import com.helger.phive.api.executor.AbstractValidationExecutor;
 import com.helger.phive.api.executor.IValidationExecutor;
 import com.helger.phive.api.executorset.IValidationExecutorSet;
 import com.helger.phive.api.executorset.ValidationExecutorSet;
@@ -55,11 +53,12 @@ import com.helger.phive.api.result.ValidationResultList;
 import com.helger.phive.api.source.IValidationSource;
 import com.helger.phive.api.validity.IValidityDeterminator;
 import com.helger.phive.ves.model.v1.EVESSyntax;
+import com.helger.phive.xml.partial.PartialContext;
 import com.helger.phive.xml.partial.ValidationExecutorPartial;
+import com.helger.phive.xml.prerequisite.XPathPrerequisite;
 import com.helger.phive.xml.schematron.CustomErrorDetails;
 import com.helger.phive.xml.schematron.ValidationExecutorSchematron;
 import com.helger.phive.xml.source.IValidationSourceXML;
-import com.helger.phive.xml.xsd.XSDPartialContext;
 import com.helger.xml.namespace.MapBasedNamespaceContext;
 
 /**
@@ -306,20 +305,20 @@ public final class LoadedVES
   public static final class PartialRequiredVES
   {
     private final RequiredVES m_aRequiredVES;
-    private final XSDPartialContext m_aPartialContext;
-    private final String m_sPrerequisiteXPath;
+    private final PartialContext m_aPartialContext;
+    private final XPathPrerequisite m_aPrerequisite;
     private IVESSpecificDeferredLoader m_aLoader;
     private LoadedVES m_aLoaded;
 
     PartialRequiredVES (@NonNull final RequiredVES aRequiredVES,
-                        @NonNull final XSDPartialContext aPartialContext,
-                        @Nullable final String sPrerequisiteXPath)
+                        @NonNull final PartialContext aPartialContext,
+                        @Nullable final XPathPrerequisite aPrerequisite)
     {
       ValueEnforcer.notNull (aRequiredVES, "RequiredVES");
       ValueEnforcer.notNull (aPartialContext, "PartialContext");
       m_aRequiredVES = aRequiredVES;
       m_aPartialContext = aPartialContext;
-      m_sPrerequisiteXPath = sPrerequisiteXPath;
+      m_aPrerequisite = aPrerequisite;
     }
 
     /**
@@ -336,21 +335,20 @@ public final class LoadedVES
      *         <code>null</code>.
      */
     @NonNull
-    public XSDPartialContext getPartialContext ()
+    public PartialContext getPartialContext ()
     {
       return m_aPartialContext;
     }
 
     /**
-     * @return The optional prerequisite XPath expression that is evaluated on the complete
-     *         document. May be <code>null</code>. The prefixes are resolved with the namespace
-     *         context of {@link #getRequiredVES()}.
-     * @since 12.5.0
+     * @return The optional prerequisite that is evaluated on the complete document. May be
+     *         <code>null</code>.
+     * @since 13.0.0
      */
     @Nullable
-    public String getPrerequisiteXPathString ()
+    public XPathPrerequisite getPrerequisite ()
     {
-      return m_sPrerequisiteXPath;
+      return m_aPrerequisite;
     }
 
     @NonNull
@@ -442,8 +440,8 @@ public final class LoadedVES
     {
       if (aCustomErrorDetails.isNotEmpty () && aExecutor instanceof final ValidationExecutorSchematron aExecutorSCH)
       {
-        // Don't modify the executor of the caller
-        ret.addExecutor (aExecutorSCH.getClone ().addCustomErrorDetails (aCustomErrorDetails));
+        // Executors are immutable - a variant is created
+        ret.addExecutor (aExecutorSCH.getWithCustomErrorDetails (aCustomErrorDetails));
       }
       else
         ret.addExecutor (aExecutor);
@@ -588,27 +586,17 @@ public final class LoadedVES
   }
 
   /**
-   * Make sure that the validation stops after the passed executor, if it creates an error. The
-   * passed executor is not modified.
+   * Make sure that the validation stops after the passed executor, if it creates an error.
    *
    * @param aExecutor
    *        The executor to use. May not be <code>null</code>.
-   * @return The passed executor, if it already stops on error, or a clone of it that stops on error
+   * @return The passed executor, if it already stops on error, or a variant of it that stops on
+   *         error
    */
   @NonNull
   private static IValidationExecutor <IValidationSource> _getStoppingOnError (@NonNull final IValidationExecutor <IValidationSource> aExecutor)
   {
-    if (aExecutor.isStopValidationOnError ())
-      return aExecutor;
-
-    final IValidationExecutor <IValidationSource> ret = aExecutor.getClone ();
-    if (ret instanceof final AbstractValidationExecutor <?, ?> aAbstractExecutor)
-      aAbstractExecutor.setStopValidationOnError (true);
-    else
-      throw new VESLoadingException ("The validation executor " +
-                                     aExecutor.getClass ().getName () +
-                                     " does not support setting 'stop on error'");
-    return ret;
+    return aExecutor.getWithStopValidationOnError (true);
   }
 
   @NonNull
@@ -637,15 +625,13 @@ public final class LoadedVES
                                                                                      ._getValidationExecutorsRecursive ())
       {
         final IValidationExecutor <IValidationSourceXML> aExecutorXML = GenericReflection.uncheckedCast (aExecutor);
-        final ValidationExecutorPartial aExecutorPartial = new ValidationExecutorPartial (aExecutorXML,
-                                                                                          aPartialRequires.getPartialContext (),
-                                                                                          aPartialRequires.getPrerequisiteXPathString (),
-                                                                                          aPartialRequires.getRequiredVES ()
-                                                                                                          .getNamespaceContext ());
+        ValidationExecutorPartial aExecutorPartial = new ValidationExecutorPartial (aExecutorXML,
+                                                                                    aPartialRequires.getPartialContext (),
+                                                                                    aPartialRequires.getPrerequisite ());
         // All subsequent executors are skipped, if one of the partially required ones creates an
         // error
         if (aPartialRequires.getRequiredVES ().isStopOnError ())
-          aExecutorPartial.setStopValidationOnError (true);
+          aExecutorPartial = aExecutorPartial.getWithStopValidationOnError (true);
         ret.add (GenericReflection.uncheckedCast (aExecutorPartial));
       }
 
