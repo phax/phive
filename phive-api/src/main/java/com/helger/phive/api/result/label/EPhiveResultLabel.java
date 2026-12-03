@@ -50,6 +50,8 @@ public enum EPhiveResultLabel implements IHasDisplayText
   NAME ("Name", "Name"),
   /** Overall result heading */
   OVERALL_RESULT ("Gesamtergebnis", "Overall Result"),
+  /** "Result" label of a single validation layer. Since 13.0.0 */
+  LAYER_RESULT ("Ergebnis", "Result"),
   /** "Warnings" label */
   WARNINGS ("Warnungen", "Warnings"),
   /** "Errors" label */

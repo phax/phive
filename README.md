@@ -533,6 +533,14 @@ v13.0.0 - work in progress
       `PhiveJsonHelper` and `PhiveXMLHelper` are now facades with fewer methods; the XML element name parameters were removed, and `PhiveXMLHelper.getAsXML` creates a complete result element.
       Removed the tri-state helpers of `PhiveResultHelper`
     * `PhiveJsonHelper.getAsVES` no longer falls back to the top level object, and reading XML and JSON without validation results now consistently returns `null`
+* The HTML and PDF reports share their settings and their content:
+    * New abstract base class `AbstractPhiveReportSettings` (package `com.helger.phive.api.result.report`) with the common settings (`ves`, `sourceData`, `validationSourceDocument`, `vendor`, `showFooter`, `errorTestExtractor`, `allLabels`, `label`) and getters for all of them; `PhiveHtmlHelper` and `PhivePdfHelper` extend it.
+      The constant `DEFAULT_SHOW_FOOTER` moved to the base class.
+    * New view model `PhiveReportModel` (with `PhiveReportSummary`, `PhiveReportLayer`, `PhiveReportRow` and `EPhiveReportSeverity`) with all texts already resolved, created once per report (`createReportModel`); both renderers only map it to their markup
+    * Both renderers have the same protected `create...` methods to change single sections, which now take the parts of the view model: `createTitle`, `createVESSection`, `createSourceDocumentSection`, `createSummarySection`, `createLayerSection`, `createErrorTable`, `createSourceDataSection` and `createFooter` (HTML) resp. `createPageFooter` (PDF).
+      In the PDF report `createTitle`, `createSourceDocumentSection`, `createSummarySection`, `createLayerSection`, `createErrorTable` and `createPageSet` changed their parameters, and `getSeverityText` and `getValidityLabel` were removed (use `PhiveReportModel.getValidityLabel` and `EPhiveReportSeverity`)
+    * The column "Test" is now shown by default, if at least one error of a layer has a test: the default error test extractor (`AbstractPhiveReportSettings.DEFAULT_ERROR_TEST_EXTRACTOR`) takes the test of Schematron errors, as in the JSON and XML output. Use `errorTestExtractor (null)` to hide it
+    * The result of a single layer is labelled with the new `EPhiveResultLabel.LAYER_RESULT` instead of `OVERALL_RESULT`, also for skipped layers
 * A VES is no longer loaded if one of its validation layers fails to load (e.g. one of several Schematrons); previously the VES was loaded with the remaining layers only
 * The VES engine no longer reports a circular dependency if the same VES is required multiple times without a cycle (e.g. via `requires` and `partialRequires`), or if a lazily loaded requirement is loaded again.
   `VESLoader.VESLoaderStatus` now contains the chain of VES that are currently being loaded (`pushVESID`/`popVESID` instead of `addVESID`); `getDepedencyChain` was renamed to `getDependencyChain`
