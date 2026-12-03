@@ -16,7 +16,6 @@
  */
 package com.helger.phive.xml.partial;
 
-import java.util.Locale;
 import javax.xml.xpath.XPathExpressionException;
 
 import org.jspecify.annotations.NonNull;
@@ -32,10 +31,10 @@ import com.helger.base.timing.StopWatch;
 import com.helger.base.tostring.ToStringGenerator;
 import com.helger.diagnostics.error.SingleError;
 import com.helger.diagnostics.error.list.ErrorList;
+import com.helger.phive.api.execute.ValidationContext;
 import com.helger.phive.api.executor.AbstractValidationExecutor;
 import com.helger.phive.api.executor.IValidationExecutor;
 import com.helger.phive.api.result.ValidationResult;
-import com.helger.phive.api.validity.IValidityDeterminator;
 import com.helger.phive.xml.prerequisite.XPathPrerequisite;
 import com.helger.phive.xml.source.IValidationSourceXML;
 import com.helger.phive.xml.source.ValidationSourceXML;
@@ -185,7 +184,7 @@ public class ValidationExecutorPartial extends AbstractValidationExecutor <IVali
   @NonNull
   private ValidationResult _createErrorResult (@NonNull final String sErrorText,
                                                @NonNull final Exception ex,
-                                               @NonNull final IValidityDeterminator <IValidationSourceXML> aValidityDeterminator,
+                                               @NonNull final ValidationContext aContext,
                                                @NonNull final StopWatch aSW)
   {
     final ErrorList aErrorList = new ErrorList (SingleError.builderError ()
@@ -194,14 +193,13 @@ public class ValidationExecutorPartial extends AbstractValidationExecutor <IVali
                                                            .linkedException (ex)
                                                            .build ());
     return createValidationResult (aErrorList,
-                                   aValidityDeterminator.getValidity (this, aErrorList),
+                                   aContext,
                                    aSW.stopAndGetDuration ());
   }
 
   @NonNull
   public ValidationResult applyValidation (@NonNull final IValidationSourceXML aSource,
-                                           @NonNull final IValidityDeterminator <IValidationSourceXML> aValidityDeterminator,
-                                           @Nullable final Locale aLocale)
+                                           @NonNull final ValidationContext aContext)
   {
     ValueEnforcer.notNull (aSource, "Source");
 
@@ -224,7 +222,7 @@ public class ValidationExecutorPartial extends AbstractValidationExecutor <IVali
                                    m_aPrerequisite.getXPath () +
                                    "'",
                                    ex,
-                                   aValidityDeterminator,
+                                   aContext,
                                    aSW);
       }
     }
@@ -240,7 +238,7 @@ public class ValidationExecutorPartial extends AbstractValidationExecutor <IVali
                                  m_aPartialContext.getXPath () +
                                  "'",
                                  ex,
-                                 aValidityDeterminator,
+                                 aContext,
                                  aSW);
     }
 
@@ -275,15 +273,13 @@ public class ValidationExecutorPartial extends AbstractValidationExecutor <IVali
       // Apply the wrapped executor on each part separately
       final IValidationSourceXML aPartialSource = ValidationSourceXML.createPartial (aSource.getSystemID (),
                                                                                      aNodeSet.item (i));
-      final ValidationResult aPartialResult = m_aWrappedExecutor.applyValidation (aPartialSource,
-                                                                                  aValidityDeterminator,
-                                                                                  aLocale);
+      final ValidationResult aPartialResult = m_aWrappedExecutor.applyValidation (aPartialSource, aContext);
       aErrorList.addAll (aPartialResult.getErrorList ());
     }
 
     // Build result object
     return createValidationResult (aErrorList,
-                                   aValidityDeterminator.getValidity (this, aErrorList),
+                                   aContext,
                                    aSW.stopAndGetDuration ());
   }
 

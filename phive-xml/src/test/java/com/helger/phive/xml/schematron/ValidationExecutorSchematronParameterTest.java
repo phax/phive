@@ -32,8 +32,8 @@ import org.junit.Test;
 import com.helger.io.resource.IReadableResource;
 import com.helger.io.resource.inmemory.ReadableResourceString;
 import com.helger.phive.api.EValidationType;
+import com.helger.phive.api.execute.ValidationContext;
 import com.helger.phive.api.result.ValidationResult;
-import com.helger.phive.api.validity.IValidityDeterminator;
 import com.helger.phive.xml.source.IValidationSourceXML;
 import com.helger.phive.xml.source.ValidationSourceXML;
 import com.helger.xml.serialize.read.DOMReader;
@@ -76,7 +76,7 @@ public final class ValidationExecutorSchematronParameterTest
   private static ValidationResult _validate (@NonNull final ValidationExecutorSchematron aExecutor)
   {
     final IValidationSourceXML aSource = ValidationSourceXML.create ("test", DOMReader.readXMLDOM ("<root />"));
-    return aExecutor.applyValidation (aSource, IValidityDeterminator.createDefault (), Locale.ROOT);
+    return aExecutor.applyValidation (aSource, ValidationContext.createDefault (Locale.ROOT));
   }
 
   @NonNull

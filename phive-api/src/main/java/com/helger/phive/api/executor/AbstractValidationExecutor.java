@@ -26,6 +26,7 @@ import com.helger.base.hashcode.HashCodeGenerator;
 import com.helger.base.tostring.ToStringGenerator;
 import com.helger.diagnostics.error.list.IErrorList;
 import com.helger.phive.api.artefact.IValidationArtefact;
+import com.helger.phive.api.execute.ValidationContext;
 import com.helger.phive.api.result.ValidationResult;
 import com.helger.phive.api.source.IValidationSource;
 import com.helger.phive.api.validity.EExtendedValidity;
@@ -87,11 +88,25 @@ public abstract class AbstractValidationExecutor <SOURCETYPE extends IValidation
     return m_bStopValidationOnError;
   }
 
+  /**
+   * Create the result of an executed validation layer. The validity is determined with the validity
+   * determinator of the context.
+   *
+   * @param aErrorList
+   *        The errors found. May not be <code>null</code>.
+   * @param aContext
+   *        The validation context. May not be <code>null</code>.
+   * @param aDuration
+   *        The duration of the validation. May not be <code>null</code>.
+   * @return The new result. Never <code>null</code>.
+   * @since 13.0.0
+   */
   @NonNull
   protected final ValidationResult createValidationResult (@NonNull final IErrorList aErrorList,
-                                                           @NonNull final EExtendedValidity eValidity,
+                                                           @NonNull final ValidationContext aContext,
                                                            @NonNull final Duration aDuration)
   {
+    final EExtendedValidity eValidity = aContext.validityDeterminator ().getValidity (this, aErrorList);
     return new ValidationResult (m_aValidationArtefact, aErrorList, eValidity, aDuration);
   }
 

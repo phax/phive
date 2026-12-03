@@ -35,7 +35,6 @@ import com.helger.phive.api.executorset.ValidationExecutorSet;
 import com.helger.phive.api.executorset.ValidationExecutorSetRegistry;
 import com.helger.phive.api.executorset.status.ValidationExecutorSetStatus;
 import com.helger.phive.api.result.ValidationResultList;
-import com.helger.phive.api.validity.IValidityDeterminator;
 import com.helger.phive.xml.source.IValidationSourceXML;
 import com.helger.phive.xml.source.ValidationSourceXML;
 import com.helger.phive.xml.xsd.ValidationExecutorXSD;
@@ -79,8 +78,7 @@ public final class ValidationExecutionManagerFuncTest
                                                                                  DOMReader.readXMLDOM ("<Example xmlns='urn:test'>42</Example>"));
 
       // Main validation
-      final ValidationResultList aValidationResult = ValidationExecutionManager.executeValidation (IValidityDeterminator.createDefault (),
-                                                                                                   aVES,
+      final ValidationResultList aValidationResult = ValidationExecutionManager.executeValidation (aVES,
                                                                                                    aValidationSource);
       assertTrue (aValidationResult.containsNoError ());
     }
@@ -92,8 +90,7 @@ public final class ValidationExecutionManagerFuncTest
                                                                                  DOMReader.readXMLDOM ("<Example xmlns='urn:test'>not-an-int</Example>"));
 
       // Main validation
-      final ValidationResultList aValidationResult = ValidationExecutionManager.executeValidation (IValidityDeterminator.createDefault (),
-                                                                                                   aVES,
+      final ValidationResultList aValidationResult = ValidationExecutionManager.executeValidation (aVES,
                                                                                                    aValidationSource);
       assertTrue (aValidationResult.containsAtLeastOneError ());
       final ErrorList aErrors = aValidationResult.getAllErrors ();

@@ -24,7 +24,10 @@ import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.time.Instant;
 import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.Locale;
 
 import org.jspecify.annotations.NonNull;
@@ -35,8 +38,8 @@ import com.helger.diagnostics.error.list.IErrorList;
 import com.helger.io.resource.IReadableResource;
 import com.helger.io.resource.inmemory.ReadableResourceString;
 import com.helger.phive.api.EValidationType;
+import com.helger.phive.api.execute.ValidationContext;
 import com.helger.phive.api.result.ValidationResult;
-import com.helger.phive.api.validity.IValidityDeterminator;
 import com.helger.phive.xml.source.ValidationSourceXML;
 import com.helger.schematron.api.xslt.processor.ISchematronXsltProcessor;
 import com.helger.schematron.phoxtrot.PhoxtrotXsltProcessor;
@@ -94,8 +97,7 @@ public final class ValidationExecutorSchematronTimeZoneTest
   {
     final ValidationResult aResult = aExecutor.applyValidation (ValidationSourceXML.create ("test",
                                                                                             DOMReader.readXMLDOM ("<root />")),
-                                                                IValidityDeterminator.createDefault (),
-                                                                Locale.ROOT);
+                                                                ValidationContext.createDefault (Locale.ROOT));
     return aResult.getErrorList ();
   }
 
@@ -165,5 +167,44 @@ public final class ValidationExecutorSchematronTimeZoneTest
 
     // Builder copy
     assertEquals (ZONE_RIYADH, new ValidationExecutorSchematronBuilder (aExecutor).build ().getTimeZone ());
+  }
+
+  @Test
+  public void testContextClock ()
+  {
+    // A fixed instant: 2026-01-01T22:00:00Z is already 2026-01-02 in Riyadh
+    final Clock aFixedUTC = Clock.fixed (Instant.parse ("2026-01-01T22:00:00Z"), ZoneOffset.UTC);
+    final IReadableResource aSch = new ReadableResourceString ("date.sch",
+                                                               "<schema xmlns='http://purl.oclc.org/dsdl/schematron' queryBinding='xslt2'>" +
+                                                                           "<pattern id='p'><rule context='/root'>" +
+                                                                           "<assert id='D-01' test=\"starts-with(string(current-date()), '2026-01-02')\">Wrong date</assert>" +
+                                                                           "</rule></pattern>" +
+                                                                           "</schema>",
+                                                               StandardCharsets.UTF_8);
+    for (final ISchematronXsltProcessor aXsltProcessor : new ISchematronXsltProcessor [] { new SaxonXsltProcessor (),
+                                                                                          new PhoxtrotXsltProcessor () })
+    {
+      final ValidationSourceXML aSource = ValidationSourceXML.create ("test", DOMReader.readXMLDOM ("<root />"));
+
+      // The instant comes from the context, the time zone from the executor
+      final ValidationExecutorSchematron aRiyadh = ValidationExecutorSchematronBuilder.schXslt2 (aSch)
+                                                                                      .cacheSchematron (false)
+                                                                                      .xsltProcessor (aXsltProcessor)
+                                                                                      .timeZone (ZONE_RIYADH)
+                                                                                      .build ();
+      IErrorList aErrors = aRiyadh.applyValidation (aSource, ValidationContext.createDefault ().withClock (aFixedUTC))
+                                  .getErrorList ();
+      assertTrue (aXsltProcessor.getID () + ": " + aErrors, aErrors.isEmpty ());
+
+      // Without a time zone of the executor, the zone of the context clock is used
+      final ValidationExecutorSchematron aNoZone = ValidationExecutorSchematronBuilder.schXslt2 (aSch)
+                                                                                      .cacheSchematron (false)
+                                                                                      .xsltProcessor (aXsltProcessor)
+                                                                                      .build ();
+      aErrors = aNoZone.applyValidation (aSource, ValidationContext.createDefault ().withClock (aFixedUTC))
+                       .getErrorList ();
+      assertEquals (aXsltProcessor.getID () + ": " + aErrors, 1, aErrors.size ());
+      assertEquals ("D-01", aErrors.getFirstOrNull ().getErrorID ());
+    }
   }
 }

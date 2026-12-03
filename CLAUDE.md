@@ -39,7 +39,7 @@ Validities (`EExtendedValidity`): `SKIPPED` only for layers not executed after a
 
 1. Register `ValidationExecutorSet` instances (identified by `VESID`) in a `ValidationExecutorSetRegistry`
 2. Create `ValidationSourceXML` from the document to validate
-3. Execute via `ValidationExecutionManager` which runs each layer (XSD, then Schematron rules)
+3. Execute via `ValidationExecutionManager` (immutable, executors passed to the constructor) which runs each layer (XSD, then Schematron rules) with a `ValidationContext` (record: locale, clock, `IValidityDeterminator`; 13.0.0). Each executor determines the validity of its result once via the context determinator (`AbstractValidationExecutor.createValidationResult`); the manager only reads it. The Schematron executor combines the instant of the context clock with its own time zone (`_getEffectiveClock`)
 4. Collect `ValidationResultList` containing per-layer results
 5. Optionally transform results via `PhiveJsonHelper` or `PhiveXMLHelper`
 

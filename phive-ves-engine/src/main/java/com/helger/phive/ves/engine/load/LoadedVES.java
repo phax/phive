@@ -17,7 +17,6 @@
 package com.helger.phive.ves.engine.load;
 
 import java.util.Collection;
-import java.util.Locale;
 import java.util.Map;
 
 import org.jspecify.annotations.NonNull;
@@ -43,6 +42,7 @@ import com.helger.diagnostics.error.IError;
 import com.helger.diagnostics.error.list.ErrorList;
 import com.helger.diver.api.coord.DVRCoordinate;
 import com.helger.phive.api.EValidationBaseType;
+import com.helger.phive.api.execute.ValidationContext;
 import com.helger.phive.api.execute.ValidationExecutionManager;
 import com.helger.phive.api.executor.IValidationExecutor;
 import com.helger.phive.api.executorset.IValidationExecutorSet;
@@ -51,7 +51,6 @@ import com.helger.phive.api.executorset.status.EValidationExecutorStatusType;
 import com.helger.phive.api.executorset.status.IValidationExecutorSetStatus;
 import com.helger.phive.api.result.ValidationResultList;
 import com.helger.phive.api.source.IValidationSource;
-import com.helger.phive.api.validity.IValidityDeterminator;
 import com.helger.phive.ves.model.v1.EVESSyntax;
 import com.helger.phive.xml.partial.PartialContext;
 import com.helger.phive.xml.partial.ValidationExecutorPartial;
@@ -687,22 +686,28 @@ public final class LoadedVES
     return ValidationExecutorSet.create (m_aHeader.getVESID (), m_aHeader.getName (), m_aStatus, aExecutors);
   }
 
+  /**
+   * Validate the provided source with this VES.
+   *
+   * @param aValidationSource
+   *        The source to validate. May not be <code>null</code>.
+   * @param aValidationResultList
+   *        The result list to be filled. May not be <code>null</code>.
+   * @param aContext
+   *        The context of the validation run. May not be <code>null</code>. Since 13.0.0
+   */
   public void applyValidation (@NonNull final IValidationSource aValidationSource,
                                @NonNull final ValidationResultList aValidationResultList,
-                               @NonNull final Locale aLocale)
+                               @NonNull final ValidationContext aContext)
   {
     ValueEnforcer.notNull (aValidationSource, "ValidationSource");
     ValueEnforcer.notNull (aValidationResultList, "ValidationResultList");
-    ValueEnforcer.notNull (aLocale, "Locale");
+    ValueEnforcer.notNull (aContext, "Context");
 
     // Assemble VES
     final IValidationExecutorSet <IValidationSource> aVES = createVES ();
 
     // Validate
-    ValidationExecutionManager.executeValidation (IValidityDeterminator.createDefault (),
-                                                  GenericReflection.uncheckedCast (aVES),
-                                                  aValidationSource,
-                                                  aValidationResultList,
-                                                  aLocale);
+    ValidationExecutionManager.executeValidation (aVES, aValidationSource, aValidationResultList, aContext);
   }
 }

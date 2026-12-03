@@ -46,6 +46,7 @@ import com.helger.diver.repo.RepoStorageKeyOfArtefact;
 import com.helger.diver.repo.impl.RepoStorageInMemory;
 import com.helger.diver.repo.toc.IRepoStorageWithToc;
 import com.helger.io.resource.ClassPathResource;
+import com.helger.phive.api.execute.ValidationContext;
 import com.helger.phive.api.execute.ValidationExecutionManager;
 import com.helger.phive.api.executor.IValidationExecutor;
 import com.helger.phive.api.executorset.IValidationExecutorSet;
@@ -54,7 +55,6 @@ import com.helger.phive.api.executorset.status.ValidationExecutorSetStatus;
 import com.helger.phive.api.result.ValidationResult;
 import com.helger.phive.api.result.ValidationResultList;
 import com.helger.phive.api.source.IValidationSource;
-import com.helger.phive.api.validity.IValidityDeterminator;
 import com.helger.phive.xml.schematron.ValidationExecutorSchematron;
 import com.helger.phive.xml.schematron.ValidationExecutorSchematronBuilder;
 import com.helger.phive.xml.source.IValidationSourceXML;
@@ -155,7 +155,7 @@ public final class VESRequirementResolverTest
   {
     final IValidationSourceXML aSource = ValidationSourceXML.create (null, DOMReader.readXMLDOM (sXML));
     final ValidationResultList ret = new ValidationResultList (aSource);
-    aLoadedVES.applyValidation (aSource, ret, Locale.ENGLISH);
+    aLoadedVES.applyValidation (aSource, ret, ValidationContext.createDefault (Locale.ENGLISH));
     return ret;
   }
 
@@ -238,8 +238,7 @@ public final class VESRequirementResolverTest
 
     // The executor of the caller is unchanged
     final IValidationSourceXML aSource = ValidationSourceXML.create (null, DOMReader.readXMLDOM (XML_INVALID));
-    final ValidationResultList aResults = ValidationExecutionManager.executeValidation (IValidityDeterminator.createDefault (),
-                                                                                        s_aBuiltinVES,
+    final ValidationResultList aResults = ValidationExecutionManager.executeValidation (s_aBuiltinVES,
                                                                                         aSource);
     assertTrue (_containsError (aResults.get (0), "BI-01", EErrorLevel.ERROR));
   }

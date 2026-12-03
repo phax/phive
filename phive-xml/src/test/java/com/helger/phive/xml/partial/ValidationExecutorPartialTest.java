@@ -33,13 +33,13 @@ import com.helger.diagnostics.error.level.EErrorLevel;
 import com.helger.diagnostics.error.list.ErrorList;
 import com.helger.diver.api.coord.DVRCoordinate;
 import com.helger.io.resource.ClassPathResource;
+import com.helger.phive.api.execute.ValidationContext;
 import com.helger.phive.api.execute.ValidationExecutionManager;
 import com.helger.phive.api.executorset.IValidationExecutorSet;
 import com.helger.phive.api.executorset.ValidationExecutorSet;
 import com.helger.phive.api.executorset.status.ValidationExecutorSetStatus;
 import com.helger.phive.api.result.ValidationResult;
 import com.helger.phive.api.result.ValidationResultList;
-import com.helger.phive.api.validity.IValidityDeterminator;
 import com.helger.phive.xml.executorset.VesXmlBuilder;
 import com.helger.phive.xml.partial.PartialContext.PartialContextBuilder;
 import com.helger.phive.xml.prerequisite.XPathPrerequisite;
@@ -90,7 +90,7 @@ public final class ValidationExecutorPartialTest
   private static ValidationResult _validate (@NonNull final ValidationExecutorPartial aVE, @NonNull final String sXML)
   {
     final IValidationSourceXML aSource = ValidationSourceXML.create (null, DOMReader.readXMLDOM (sXML));
-    return aVE.applyValidation (aSource, IValidityDeterminator.createDefault (), null);
+    return aVE.applyValidation (aSource, ValidationContext.createDefault ());
   }
 
   @Test
@@ -207,16 +207,14 @@ public final class ValidationExecutorPartialTest
     assertNotNull (aVES);
     assertEquals (1, aVES.executors ().size ());
 
-    ValidationResultList aResults = ValidationExecutionManager.executeValidation (IValidityDeterminator.createDefault (),
-                                                                                  aVES,
+    ValidationResultList aResults = ValidationExecutionManager.executeValidation (aVES,
                                                                                   ValidationSourceXML.create (null,
                                                                                                               DOMReader.readXMLDOM (ENV_START +
                                                                                                                                     VALID_INVOICE +
                                                                                                                                     ENV_END)));
     assertTrue (aResults.getAllErrors ().toString (), aResults.containsNoError ());
 
-    aResults = ValidationExecutionManager.executeValidation (IValidityDeterminator.createDefault (),
-                                                             aVES,
+    aResults = ValidationExecutionManager.executeValidation (aVES,
                                                              ValidationSourceXML.create (null,
                                                                                          DOMReader.readXMLDOM (ENV_START +
                                                                                                                INVALID_INVOICE +
@@ -258,8 +256,7 @@ public final class ValidationExecutorPartialTest
                                                                             .notDeprecated ()
                                                                             .basedOn (aBaseVES, aCustomErrorLevels)
                                                                             .createVES ();
-    final ValidationResultList aResults = ValidationExecutionManager.executeValidation (IValidityDeterminator.createDefault (),
-                                                                                        aVES,
+    final ValidationResultList aResults = ValidationExecutionManager.executeValidation (aVES,
                                                                                         ValidationSourceXML.create (null,
                                                                                                                     DOMReader.readXMLDOM (ENV_START +
                                                                                                                                           INVALID_INVOICE +
@@ -269,8 +266,7 @@ public final class ValidationExecutorPartialTest
     assertEquals (1, aResults.getAllCount (x -> x.getErrorLevel ().equals (EErrorLevel.WARN)));
 
     // The base VES is unchanged
-    final ValidationResultList aBaseResults = ValidationExecutionManager.executeValidation (IValidityDeterminator.createDefault (),
-                                                                                            aBaseVES,
+    final ValidationResultList aBaseResults = ValidationExecutionManager.executeValidation (aBaseVES,
                                                                                             ValidationSourceXML.create (null,
                                                                                                                         DOMReader.readXMLDOM (ENV_START +
                                                                                                                                               INVALID_INVOICE +

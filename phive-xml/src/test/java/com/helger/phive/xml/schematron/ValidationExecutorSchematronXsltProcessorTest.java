@@ -35,8 +35,8 @@ import com.helger.diagnostics.error.list.IErrorList;
 import com.helger.io.resource.IReadableResource;
 import com.helger.io.resource.inmemory.ReadableResourceString;
 import com.helger.phive.api.EValidationType;
+import com.helger.phive.api.execute.ValidationContext;
 import com.helger.phive.api.result.ValidationResult;
-import com.helger.phive.api.validity.IValidityDeterminator;
 import com.helger.phive.xml.source.ValidationSourceXML;
 import com.helger.schematron.api.xslt.processor.ISchematronXsltProcessor;
 import com.helger.schematron.phoxtrot.PhoxtrotXsltProcessor;
@@ -91,8 +91,7 @@ public final class ValidationExecutorSchematronXsltProcessorTest
   {
     final ValidationResult aResult = aExecutor.applyValidation (ValidationSourceXML.create ("test",
                                                                                             DOMReader.readXMLDOM (sXML)),
-                                                                IValidityDeterminator.createDefault (),
-                                                                Locale.ROOT);
+                                                                ValidationContext.createDefault (Locale.ROOT));
     return aResult.getErrorList ();
   }
 

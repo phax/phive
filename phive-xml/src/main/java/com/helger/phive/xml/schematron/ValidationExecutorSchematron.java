@@ -57,10 +57,10 @@ import com.helger.phive.api.EValidationType;
 import com.helger.phive.api.IValidationType;
 import com.helger.phive.api.artefact.IValidationArtefact;
 import com.helger.phive.api.execute.IValidationExecutorCacheSupport;
+import com.helger.phive.api.execute.ValidationContext;
 import com.helger.phive.api.executor.AbstractValidationExecutor;
 import com.helger.phive.api.executor.IValidationExecutor;
 import com.helger.phive.api.result.ValidationResult;
-import com.helger.phive.api.validity.IValidityDeterminator;
 import com.helger.phive.xml.prerequisite.XPathPrerequisite;
 import com.helger.phive.xml.source.IValidationSourceXML;
 import com.helger.schematron.AbstractSchematronResource;
@@ -445,7 +445,7 @@ public class ValidationExecutorSchematron extends AbstractValidationExecutor <IV
   {
     if (m_bCacheSchematron)
     {
-      final AbstractSchematronResource aRes = _createSchematronResource (null, new ErrorList (), true, x -> {});
+      final AbstractSchematronResource aRes = _createSchematronResource (null, null, new ErrorList (), true, x -> {});
       aRes.isValidSchematron ();
       LOGGER.debug ("ValidationExecutorSchematron " +
                     getValidationArtefact ().getRuleResourcePath () +
@@ -465,8 +465,25 @@ public class ValidationExecutorSchematron extends AbstractValidationExecutor <IV
     return m_aCustomErrorDetails.getClone ();
   }
 
+  /**
+   * Get the clock to be used for the current date and time. The instant comes from the clock of the
+   * validation context (if any), the time zone from this executor (if any).
+   *
+   * @param aContextClock
+   *        The clock of the validation context. May be <code>null</code>.
+   * @return <code>null</code> if neither a context clock nor a time zone is present.
+   */
+  @Nullable
+  private Clock _getEffectiveClock (@Nullable final Clock aContextClock)
+  {
+    if (m_aTimeZone != null)
+      return aContextClock != null ? aContextClock.withZone (m_aTimeZone) : Clock.system (m_aTimeZone);
+    return aContextClock;
+  }
+
   @NonNull
   private AbstractSchematronResource _createSchematronResource (@Nullable final Locale aLocale,
+                                                                @Nullable final Clock aContextClock,
                                                                 @NonNull final ErrorList aErrorList,
                                                                 final boolean bUseCache,
                                                                 @NonNull final Consumer <ESchematronOutput> aSpecialOutputHdl)
@@ -482,7 +499,7 @@ public class ValidationExecutorSchematron extends AbstractValidationExecutor <IV
 
     final ISchematronXsltProcessor aXsltProcessor = _getEffectiveXsltProcessor ();
     // "Now" is determined by ph-schematron for every validation
-    final Clock aClock = m_aTimeZone == null ? null : Clock.system (m_aTimeZone);
+    final Clock aClock = _getEffectiveClock (aContextClock);
 
     final IValidationType aVT = aArtefact.getValidationType ();
     return switch (aVT)
@@ -576,8 +593,7 @@ public class ValidationExecutorSchematron extends AbstractValidationExecutor <IV
 
   @NonNull
   public ValidationResult applyValidation (@NonNull final IValidationSourceXML aSource,
-                                           @NonNull final IValidityDeterminator <IValidationSourceXML> aValidityDeterminator,
-                                           @Nullable final Locale aLocale)
+                                           @NonNull final ValidationContext aContext)
   {
     ValueEnforcer.notNull (aSource, "Source");
 
@@ -599,8 +615,8 @@ public class ValidationExecutorSchematron extends AbstractValidationExecutor <IV
                                                                .errorText ("The document to be validated is not an XML document")
                                                                .build ());
         return createValidationResult (aErrorList,
-                                       aValidityDeterminator.getValidity (this, aErrorList),
-                                       aSW.stopAndGetDuration ());
+                                   aContext,
+                                   aSW.stopAndGetDuration ());
       }
 
       // Check if the artefact can be applied on the given document by
@@ -632,14 +648,15 @@ public class ValidationExecutorSchematron extends AbstractValidationExecutor <IV
                                                                .linkedException (ex)
                                                                .build ());
         return createValidationResult (aErrorList,
-                                       aValidityDeterminator.getValidity (this, aErrorList),
-                                       aSW.stopAndGetDuration ());
+                                   aContext,
+                                   aSW.stopAndGetDuration ());
       }
     }
     // No prerequisite or prerequisite matched
     final ErrorList aErrorList = new ErrorList ();
     final Wrapper <ESchematronOutput> aOutput = new Wrapper <> (ESchematronOutput.SVRL);
-    final AbstractSchematronResource aSCH = _createSchematronResource (aLocale,
+    final AbstractSchematronResource aSCH = _createSchematronResource (aContext.locale (),
+                                                                       aContext.clock (),
                                                                        aErrorList,
                                                                        m_bCacheSchematron,
                                                                        aOutput::set);
@@ -778,7 +795,7 @@ public class ValidationExecutorSchematron extends AbstractValidationExecutor <IV
       }
     }
     return createValidationResult (aErrorList,
-                                   aValidityDeterminator.getValidity (this, aErrorList),
+                                   aContext,
                                    aSW.stopAndGetDuration ());
   }
 

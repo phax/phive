@@ -40,9 +40,9 @@ import com.helger.diver.repo.ERepoWritable;
 import com.helger.diver.repo.RepoStorageContentByteArray;
 import com.helger.diver.repo.RepoStorageKeyOfArtefact;
 import com.helger.diver.repo.impl.RepoStorageInMemory;
+import com.helger.phive.api.execute.ValidationContext;
 import com.helger.phive.api.executor.IValidationExecutor;
 import com.helger.phive.api.result.ValidationResult;
-import com.helger.phive.api.validity.IValidityDeterminator;
 import com.helger.phive.ves.v10.VesResourceType;
 import com.helger.phive.ves.v10.VesXsdCatalogItemPublicType;
 import com.helger.phive.ves.v10.VesXsdCatalogItemSystemType;
@@ -148,7 +148,7 @@ public final class DefaultVESLoaderXSDCatalogTest
                                                                      DOMReader.readXMLDOM ("<root xmlns='urn:main'>" +
                                                                                            sValue +
                                                                                            "</root>"));
-    return aExecutor.applyValidation (aSource, IValidityDeterminator.createDefault (), Locale.ROOT);
+    return aExecutor.applyValidation (aSource, ValidationContext.createDefault (Locale.ROOT));
   }
 
   private static void _assertResolved (@Nullable final IValidationExecutor <IValidationSourceXML> aExecutor,

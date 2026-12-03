@@ -33,8 +33,8 @@ import org.w3c.dom.Document;
 
 import com.helger.io.resource.IReadableResource;
 import com.helger.io.resource.inmemory.ReadableResourceString;
+import com.helger.phive.api.execute.ValidationContext;
 import com.helger.phive.api.result.ValidationResult;
-import com.helger.phive.api.validity.IValidityDeterminator;
 import com.helger.phive.xml.source.IValidationSourceXML;
 import com.helger.phive.xml.source.ValidationSourceXML;
 import com.helger.xml.namespace.MapBasedNamespaceContext;
@@ -71,7 +71,7 @@ public final class ValidationExecutorXSDTest
                                                                                        aDoc.getDocumentElement ()
                                                                                            .getFirstChild ())
                                                   : ValidationSourceXML.create ("test", aDoc);
-    return aExecutor.applyValidation (aSource, IValidityDeterminator.createDefault (), Locale.ROOT);
+    return aExecutor.applyValidation (aSource, ValidationContext.createDefault (Locale.ROOT));
   }
 
   @Test

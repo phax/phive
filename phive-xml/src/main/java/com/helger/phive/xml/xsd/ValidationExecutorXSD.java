@@ -17,7 +17,6 @@
 package com.helger.phive.xml.xsd;
 
 import java.util.List;
-import java.util.Locale;
 import java.util.function.Supplier;
 import javax.xml.transform.Source;
 import javax.xml.transform.dom.DOMSource;
@@ -47,9 +46,9 @@ import com.helger.io.resource.IReadableResource;
 import com.helger.phive.api.EValidationType;
 import com.helger.phive.api.artefact.IValidationArtefact;
 import com.helger.phive.api.artefact.ValidationArtefact;
+import com.helger.phive.api.execute.ValidationContext;
 import com.helger.phive.api.executor.AbstractValidationExecutor;
 import com.helger.phive.api.result.ValidationResult;
-import com.helger.phive.api.validity.IValidityDeterminator;
 import com.helger.phive.xml.prerequisite.XPathPrerequisite;
 import com.helger.phive.xml.source.IValidationSourceXML;
 import com.helger.xml.sax.AbstractSAXErrorHandler;
@@ -159,8 +158,7 @@ public class ValidationExecutorXSD extends AbstractValidationExecutor <IValidati
 
   @NonNull
   public ValidationResult applyValidation (@NonNull final IValidationSourceXML aSource,
-                                           @NonNull final IValidityDeterminator <IValidationSourceXML> aValidityDeterminator,
-                                           @Nullable final Locale aLocale)
+                                           @NonNull final ValidationContext aContext)
   {
     ValueEnforcer.notNull (aSource, "Source");
     final IValidationArtefact aVA = getValidationArtefact ();
@@ -183,8 +181,8 @@ public class ValidationExecutorXSD extends AbstractValidationExecutor <IValidati
         final ErrorList aErrorList = new ErrorList ();
         _addNotXMLError (aErrorList, ex);
         return createValidationResult (aErrorList,
-                                       aValidityDeterminator.getValidity (this, aErrorList),
-                                       aSW.stopAndGetDuration ());
+                                   aContext,
+                                   aSW.stopAndGetDuration ());
       }
 
       // Evaluate on the same node that is validated (for partial sources this is a standalone
@@ -217,8 +215,8 @@ public class ValidationExecutorXSD extends AbstractValidationExecutor <IValidati
                                                                .linkedException (ex)
                                                                .build ());
         return createValidationResult (aErrorList,
-                                       aValidityDeterminator.getValidity (this, aErrorList),
-                                       aSW.stopAndGetDuration ());
+                                   aContext,
+                                   aSW.stopAndGetDuration ());
       }
     }
 
@@ -235,7 +233,7 @@ public class ValidationExecutorXSD extends AbstractValidationExecutor <IValidati
                                           aTransformSource != null ? aTransformSource
                                                                    : aSource.getAsTransformSource (),
                                           aErrorList,
-                                          aLocale);
+                                          aContext.locale ());
     }
     catch (final IllegalArgumentException ex)
     {
@@ -243,7 +241,7 @@ public class ValidationExecutorXSD extends AbstractValidationExecutor <IValidati
     }
     // Build result object
     return createValidationResult (aErrorList,
-                                   aValidityDeterminator.getValidity (this, aErrorList),
+                                   aContext,
                                    aSW.stopAndGetDuration ());
   }
 

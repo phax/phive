@@ -16,16 +16,13 @@
  */
 package com.helger.phive.api.executor;
 
-import java.util.Locale;
-
 import org.jspecify.annotations.NonNull;
-import org.jspecify.annotations.Nullable;
 
 import com.helger.annotation.style.MustImplementEqualsAndHashcode;
 import com.helger.phive.api.artefact.IValidationArtefact;
+import com.helger.phive.api.execute.ValidationContext;
 import com.helger.phive.api.result.ValidationResult;
 import com.helger.phive.api.source.IValidationSource;
-import com.helger.phive.api.validity.IValidityDeterminator;
 
 /**
  * Base interface for performing validation of a single document based on the rules of a single
@@ -66,19 +63,17 @@ public interface IValidationExecutor <SOURCETYPE extends IValidationSource>
   IValidationExecutor <SOURCETYPE> getWithStopValidationOnError (boolean bStopValidationOnError);
 
   /**
-   * Perform validation of the provided source.
+   * Perform validation of the provided source. The validity of the result is determined with the
+   * validity determinator of the context, unless the validation layer does not apply to the source
+   * ({@link com.helger.phive.api.validity.EExtendedValidity#NOT_APPLICABLE}).
    *
    * @param aSource
    *        Source to be validated. May not be <code>null</code>.
-   * @param aValidityDeterminator
-   *        The validity determinator to be used. May not be <code>null</code>. Since 12.0.0
-   * @param aLocale
-   *        The locale to use for error messages if applicable. May be <code>null</code> in which
-   *        case the system default locale is used.
+   * @param aContext
+   *        The context of the validation run (locale, clock, validity determinator). May not be
+   *        <code>null</code>. Since 13.0.0
    * @return Never <code>null</code>.
    */
   @NonNull
-  ValidationResult applyValidation (@NonNull SOURCETYPE aSource,
-                                    @NonNull IValidityDeterminator <SOURCETYPE> aValidityDeterminator,
-                                    @Nullable Locale aLocale);
+  ValidationResult applyValidation (@NonNull SOURCETYPE aSource, @NonNull ValidationContext aContext);
 }

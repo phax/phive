@@ -32,8 +32,8 @@ import com.helger.diagnostics.error.list.IErrorList;
 import com.helger.io.resource.ClassPathResource;
 import com.helger.io.resource.IReadableResource;
 import com.helger.io.resource.inmemory.ReadableResourceString;
+import com.helger.phive.api.execute.ValidationContext;
 import com.helger.phive.api.result.ValidationResult;
-import com.helger.phive.api.validity.IValidityDeterminator;
 import com.helger.phive.xml.source.IValidationSourceXML;
 import com.helger.phive.xml.source.ValidationSourceXML;
 import com.helger.xml.XMLHelper;
@@ -59,8 +59,7 @@ public final class ValidationExecutorSchematronNativeTreeTest
                                          @NonNull final IValidationSourceXML aSource)
   {
     final ValidationResult aResult = aExecutor.applyValidation (aSource,
-                                                                IValidityDeterminator.createDefault (),
-                                                                Locale.US);
+                                                                ValidationContext.createDefault (Locale.US));
     final IErrorList aErrors = aResult.getErrorList ();
     assertEquals ("Errors: " + aErrors, 1, aErrors.size ());
     final IError aError = aErrors.getFirstOrNull ();

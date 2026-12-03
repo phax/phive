@@ -54,6 +54,7 @@ import com.helger.diver.repo.RepoStorageKeyOfArtefact;
 import com.helger.diver.repo.RepoStorageReadableResource;
 import com.helger.diver.repo.toc.IRepoStorageWithToc;
 import com.helger.io.resource.IReadableResource;
+import com.helger.phive.api.execute.ValidationContext;
 import com.helger.phive.api.executorset.IValidationExecutorSet;
 import com.helger.phive.api.executorset.status.IValidationExecutorSetStatus;
 import com.helger.phive.api.executorset.status.ValidationExecutorSetStatus;
@@ -1356,7 +1357,9 @@ public final class VESLoader
       LOGGER.debug ("Start validation of '" + aVESID.getAsSingleID () + "'");
 
     final ValidationResultList aValidationResultList = new ValidationResultList (aValidationSource);
-    aLoadedVES.applyValidation (aValidationSource, aValidationResultList, Locale.ENGLISH);
+    aLoadedVES.applyValidation (aValidationSource,
+                                aValidationResultList,
+                                ValidationContext.createDefault (Locale.ENGLISH));
     final Duration aValidateDuration = aValidationResultList.getValidationDuration ();
     if (aValidateDuration.compareTo (DURATION_WARN) > 0)
       LOGGER.warn ("Finished validation of '" + aVESID.getAsSingleID () + "' after " + aValidateDuration);

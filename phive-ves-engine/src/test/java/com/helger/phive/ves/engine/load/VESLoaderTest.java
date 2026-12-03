@@ -56,6 +56,7 @@ import com.helger.diver.repo.toc.IRepoStorageWithToc;
 import com.helger.io.file.FilenameHelper;
 import com.helger.io.resource.ClassPathResource;
 import com.helger.io.resource.IReadableResource;
+import com.helger.phive.api.execute.ValidationContext;
 import com.helger.phive.api.executor.IValidationExecutor;
 import com.helger.phive.api.executorset.status.ValidationExecutorSetStatus;
 import com.helger.phive.api.result.ValidationResultList;
@@ -814,7 +815,7 @@ public final class VESLoaderTest
 
     final IValidationSourceXML aValidationSource = ValidationSourceXML.create (new ClassPathResource ("ves/test1/mini-valid.xml"));
     final ValidationResultList aValidationResultList = new ValidationResultList (aValidationSource);
-    aLoaded.applyValidation (aValidationSource, aValidationResultList, Locale.US);
+    aLoaded.applyValidation (aValidationSource, aValidationResultList, ValidationContext.createDefault (Locale.US));
     // c (from b), b, c (partial), a
     assertEquals (4, aValidationResultList.size ());
     assertTrue (aValidationResultList.toString (), aValidationResultList.containsNoError ());
@@ -1036,6 +1037,6 @@ public final class VESLoaderTest
 
     final ValidationResultList aValidationResultList = new ValidationResultList (aValidationSource);
     // Should throw a VESLoadingException
-    aLoadedVES.applyValidation (aValidationSource, aValidationResultList, Locale.US);
+    aLoadedVES.applyValidation (aValidationSource, aValidationResultList, ValidationContext.createDefault (Locale.US));
   }
 }

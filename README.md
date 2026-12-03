@@ -486,6 +486,14 @@ v13.0.0 - work in progress
   Errors when evaluating the XPath expressions of `ValidationExecutorPartial` are reported as error results instead of throwing an `IllegalStateException`.
   New method `ValidationExecutorPartial.getWithWrappedExecutor`.
   `VesXmlBuilder.addPartialVES` and `LoadedVES.PartialRequiredVES` use `XPathPrerequisite` (`getPrerequisite ()`)
+* Added the immutable record `ValidationContext` (package `com.helger.phive.api.execute`) with the settings of a single validation run: locale, clock and validity determinator.
+  `IValidationExecutor.applyValidation (source, IValidityDeterminator, Locale)` was replaced with `applyValidation (source, ValidationContext)`, and all `executeValidation` and `executeFastValidation` methods of `IValidationExecutionManager` and `ValidationExecutionManager` take a `ValidationContext` instead of a `Locale` (`ValidationContext.createDefault ()` and `createDefault (Locale)` for the previous behaviour).
+  The clock of the context defines the current date and time for Schematron (e.g. `Clock.fixed (...)` for a reproducible validation); if the Schematron executor has a time zone, the instant of the context clock is used in that time zone.
+  `LoadedVES.applyValidation` takes a `ValidationContext` instead of a `Locale`
+* The validity of a validation layer is determined once by the executor, using the validity determinator of the context (`AbstractValidationExecutor.createValidationResult (IErrorList, ValidationContext, Duration)`); `ValidationExecutionManager` now uses the validity of the result instead of determining it a second time
+* `IValidityDeterminator` is no longer generic and is a functional interface
+* `ValidationExecutionManager` is now immutable and can be reused, also from multiple threads: the executors are passed to the constructor, and the constructor with an `IValidityDeterminator`, `addExecutor`, `addExecutors`, `getExecutors ()` and `getValidityDeterminator ()` were removed.
+  The static `executeValidation` and `executeFastValidation` helpers no longer take an `IValidityDeterminator` as first parameter
 * A VES is no longer loaded if one of its validation layers fails to load (e.g. one of several Schematrons); previously the VES was loaded with the remaining layers only
 * The VES engine no longer reports a circular dependency if the same VES is required multiple times without a cycle (e.g. via `requires` and `partialRequires`), or if a lazily loaded requirement is loaded again.
   `VESLoader.VESLoaderStatus` now contains the chain of VES that are currently being loaded (`pushVESID`/`popVESID` instead of `addVESID`); `getDepedencyChain` was renamed to `getDependencyChain`
