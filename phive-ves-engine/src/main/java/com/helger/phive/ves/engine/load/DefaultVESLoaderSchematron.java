@@ -16,6 +16,8 @@
  */
 package com.helger.phive.ves.engine.load;
 
+import java.time.DateTimeException;
+import java.time.ZoneId;
 import java.util.List;
 
 import org.jspecify.annotations.NonNull;
@@ -157,6 +159,62 @@ public class DefaultVESLoaderSchematron implements IVESLoaderSchematron
       return true;
 
     aErrorList.add (SingleError.builderError ().errorFieldName ("xsltProcessor").errorText (sError).build ());
+    return false;
+  }
+
+  /**
+   * Apply the time zone requested by a Schematron onto the executor. If none is requested, the
+   * default time zone of the system is used.
+   *
+   * @param aExecutor
+   *        The Schematron executor to modify. May not be <code>null</code>.
+   * @param sTimeZone
+   *        The requested time zone ID. May be <code>null</code>.
+   * @param sContext
+   *        The engine or resource type description used in error messages. May not be
+   *        <code>null</code>.
+   * @param aErrorList
+   *        The error list to be filled. May not be <code>null</code>.
+   * @return <code>true</code> if the time zone is supported, <code>false</code> if an error was
+   *         added.
+   */
+  private static boolean _applyTimeZone (@NonNull final ValidationExecutorSchematron aExecutor,
+                                         @Nullable final String sTimeZone,
+                                         @NonNull final String sContext,
+                                         @NonNull final ErrorList aErrorList)
+  {
+    if (sTimeZone == null)
+    {
+      // Use the default
+      return true;
+    }
+
+    final String sError;
+    if (!ValidationExecutorSchematron.isTimeZoneSupported (aExecutor.getValidationArtefact ().getValidationType ()))
+      sError = "The time zone '" + sTimeZone + "' cannot be used for " + sContext;
+    else
+    {
+      ZoneId aTimeZone = null;
+      try
+      {
+        aTimeZone = ZoneId.of (sTimeZone);
+      }
+      catch (final DateTimeException ex)
+      {
+        // Invalid format or unknown region
+      }
+      if (aTimeZone != null)
+      {
+        aExecutor.setTimeZone (aTimeZone);
+        sError = null;
+      }
+      else
+        sError = "The time zone '" + sTimeZone + "' is unknown";
+    }
+    if (sError == null)
+      return true;
+
+    aErrorList.add (SingleError.builderError ().errorFieldName ("timeZone").errorText (sError).build ());
     return false;
   }
 
@@ -431,16 +489,21 @@ public class DefaultVESLoaderSchematron implements IVESLoaderSchematron
         }
       }
 
+      final String sContext = RESOURCE_TYPE_SCH.equals (sResourceType) ? "Schematron engine '" +
+                                                                         aSCH.getEngine () +
+                                                                         "'"
+                                                                       : "Schematron resource type '" +
+                                                                         sResourceType +
+                                                                         "'";
+
+      // Optional time zone of the current date and time
+      if (!_applyTimeZone (aExecutorSCH, aSCH.getTimeZone (), sContext, aErrorList))
+        continue;
+
       // Optional input options (phase and XSLT parameters)
       final VesInputType aInput = aSCH.getInput ();
       if (aInput != null)
       {
-        final String sContext = RESOURCE_TYPE_SCH.equals (sResourceType) ? "Schematron engine '" +
-                                                                           aSCH.getEngine () +
-                                                                           "'"
-                                                                         : "Schematron resource type '" +
-                                                                           sResourceType +
-                                                                           "'";
         if (!_applyInputOptions (aExecutorSCH, aInput, sContext, aErrorList))
           continue;
       }

@@ -16,6 +16,7 @@
  */
 package com.helger.phive.xml.schematron;
 
+import java.time.ZoneId;
 import java.util.Map;
 
 import org.jspecify.annotations.NonNull;
@@ -55,6 +56,7 @@ public class ValidationExecutorSchematronBuilder implements IBuilder <Validation
   private String m_sPhase;
   private final ICommonsOrderedMap <String, String> m_aParameters = new CommonsLinkedHashMap <> ();
   private ISchematronXsltProcessor m_aXsltProcessor;
+  private ZoneId m_aTimeZone;
 
   public ValidationExecutorSchematronBuilder ()
   {}
@@ -78,6 +80,7 @@ public class ValidationExecutorSchematronBuilder implements IBuilder <Validation
     m_sPhase = aSrc.getPhase ();
     m_aParameters.putAll (aSrc.getAllParameters ());
     m_aXsltProcessor = aSrc.getXsltProcessor ();
+    m_aTimeZone = aSrc.getTimeZone ();
   }
 
   /**
@@ -286,6 +289,24 @@ public class ValidationExecutorSchematronBuilder implements IBuilder <Validation
     return this;
   }
 
+  /**
+   * Set the time zone in which the current date and time is determined for each validation. Not
+   * supported by the pure XPath engine.
+   *
+   * @param a
+   *        The time zone to use. May be <code>null</code> to use the default time zone of the
+   *        system.
+   * @return this for chaining
+   * @see ValidationExecutorSchematron#setTimeZone(ZoneId)
+   * @since 13.0.0
+   */
+  @NonNull
+  public ValidationExecutorSchematronBuilder timeZone (@Nullable final ZoneId a)
+  {
+    m_aTimeZone = a;
+    return this;
+  }
+
   @NonNull
   public ValidationExecutorSchematron build ()
   {
@@ -306,6 +327,7 @@ public class ValidationExecutorSchematronBuilder implements IBuilder <Validation
     ret.setPhase (m_sPhase);
     ret.addParameters (m_aParameters);
     ret.setXsltProcessor (m_aXsltProcessor);
+    ret.setTimeZone (m_aTimeZone);
     return ret;
   }
 

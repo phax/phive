@@ -28,6 +28,8 @@
 This XML Schema is used to describe "Validation Execution Sets" as used by the phive validation library.
 
 Version history:
+  * 2026-12-03 - v1.0.0-RC10
+    * Added the optional "timeZone" element to the "VesSchematronType" type, to define the time zone of the current date and time
   * 2026-12-01 - v1.0.0-RC9
     * The Schematron engines 'pure-xslt' and 'schxslt-xslt1' and the XSLT processor 'phoxtrot' are supported (only documentation changes)
   * 2026-11-29 - v1.0.0-RC8
@@ -499,6 +501,23 @@ Version history:
             This element is supported for the resource type 'xslt' and for all engines of the resource type 'sch'
             except 'pure-xpath', which does not use an XSLT processor.
             Since v1.0.0-RC8.
+          </xs:documentation>
+        </xs:annotation>
+      </xs:element>
+
+      <xs:element name="timeZone" type="xs:token" minOccurs="0">
+        <xs:annotation>
+          <xs:documentation>
+            The time zone in which the current date and time (fn:current-dateTime(), fn:current-date() and
+            fn:current-time()) is determined for each validation. Its offset at the moment of the validation is
+            also the implicit time zone, that applies to all date and time values without a time zone. This makes
+            rules like "the issue date must not be in the future" independent of the time zone of the machine
+            running the validation. If absent, the default time zone of the system is used.
+            Supported values are region based time zone IDs of the IANA time zone database (like 'Asia/Riyadh'
+            or 'Europe/Vienna'), 'UTC' and fixed offsets (like '+03:00'). The values are case sensitive.
+            This element is supported for the resource type 'xslt' and for all engines of the resource type 'sch'
+            except 'pure-xpath'.
+            Since v1.0.0-RC10.
           </xs:documentation>
         </xs:annotation>
       </xs:element>

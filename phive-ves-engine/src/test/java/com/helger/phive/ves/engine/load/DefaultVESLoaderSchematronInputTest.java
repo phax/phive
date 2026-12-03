@@ -22,6 +22,8 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import java.nio.charset.StandardCharsets;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.Locale;
 
 import org.jspecify.annotations.NonNull;
@@ -91,6 +93,7 @@ public final class DefaultVESLoaderSchematronInputTest
   private static IValidationExecutor <IValidationSourceXML> _load (@NonNull final String sType,
                                                                   @Nullable final String sEngine,
                                                                   @Nullable final String sXsltProcessor,
+                                                                  @Nullable final String sTimeZone,
                                                                   @NonNull final ErrorList aErrorList,
                                                                   @NonNull final VesOptionType... aOptions)
   {
@@ -124,6 +127,7 @@ public final class DefaultVESLoaderSchematronInputTest
     aSCH.setResource (aResource);
     aSCH.setEngine (sEngine);
     aSCH.setXsltProcessor (sXsltProcessor);
+    aSCH.setTimeZone (sTimeZone);
     aSCH.setInput (aInput);
 
     final ICommonsList <IValidationExecutor <IValidationSourceXML>> ret = new DefaultVESLoaderSchematron ().loadSchematrons (aRepo,
@@ -142,7 +146,7 @@ public final class DefaultVESLoaderSchematronInputTest
                                                                   @NonNull final ErrorList aErrorList,
                                                                   @NonNull final VesOptionType... aOptions)
   {
-    return _load (sType, sEngine, null, aErrorList, aOptions);
+    return _load (sType, sEngine, null, null, aErrorList, aOptions);
   }
 
   @NonNull
@@ -283,6 +287,7 @@ public final class DefaultVESLoaderSchematronInputTest
         final IValidationExecutor <IValidationSourceXML> aExecutor = _load (DefaultVESLoaderSchematron.RESOURCE_TYPE_SCH,
                                                                            sEngine,
                                                                            sXsltProcessor,
+                                                                           null,
                                                                            aErrorList,
                                                                            _option ("phase", "failing"));
         assertNotNull (aExecutor);
@@ -295,6 +300,7 @@ public final class DefaultVESLoaderSchematronInputTest
       final IValidationExecutor <IValidationSourceXML> aExecutor = _load (DefaultVESLoaderSchematron.RESOURCE_TYPE_XSLT,
                                                                          null,
                                                                          sXsltProcessor,
+                                                                         null,
                                                                          aErrorList,
                                                                          _option ("p", "fail"));
       assertNotNull (aExecutor);
@@ -308,6 +314,7 @@ public final class DefaultVESLoaderSchematronInputTest
     final IValidationExecutor <IValidationSourceXML> aExecutor = _load (DefaultVESLoaderSchematron.RESOURCE_TYPE_SCH,
                                                                        "schxslt2",
                                                                        null,
+                                                                       null,
                                                                        aErrorList);
     assertNotNull (aExecutor);
     assertTrue (aErrorList.toString (), aErrorList.isEmpty ());
@@ -316,7 +323,7 @@ public final class DefaultVESLoaderSchematronInputTest
 
     // Unknown
     aErrorList = new ErrorList ();
-    assertNull (_load (DefaultVESLoaderSchematron.RESOURCE_TYPE_XSLT, null, "xalan", aErrorList));
+    assertNull (_load (DefaultVESLoaderSchematron.RESOURCE_TYPE_XSLT, null, "xalan", null, aErrorList));
     assertTrue (aErrorList.toString (),
                 aErrorList.toString ().contains ("The XSLT processor 'xalan' is unknown. Supported IDs are: "));
     assertTrue (aErrorList.toString (), aErrorList.toString ().contains ("'phoxtrot'"));
@@ -326,8 +333,59 @@ public final class DefaultVESLoaderSchematronInputTest
     assertNull (_load (DefaultVESLoaderSchematron.RESOURCE_TYPE_SCH,
                        "pure-xpath",
                        DefaultVESLoaderSchematron.XSLT_PROCESSOR_SAXON,
+                       null,
                        aErrorList));
     assertTrue (aErrorList.toString (),
                 aErrorList.toString ().contains ("The XSLT processor 'saxon' cannot be used for Schematron engine 'pure-xpath'"));
+  }
+
+  @Test
+  public void testTimeZone ()
+  {
+    // All XSLT based engines and prebuilt XSLTs
+    for (final String sEngine : new String [] { "pure-xslt", "iso-schematron", "schxslt-xslt1", "schxslt", "schxslt2" })
+    {
+      final ErrorList aErrorList = new ErrorList ();
+      final IValidationExecutor <IValidationSourceXML> aExecutor = _load (DefaultVESLoaderSchematron.RESOURCE_TYPE_SCH,
+                                                                         sEngine,
+                                                                         null,
+                                                                         "Asia/Riyadh",
+                                                                         aErrorList);
+      assertNotNull (aExecutor);
+      assertTrue (sEngine + ": " + aErrorList, aErrorList.isEmpty ());
+      assertEquals (ZoneId.of ("Asia/Riyadh"), ((ValidationExecutorSchematron) aExecutor).getTimeZone ());
+    }
+
+    ErrorList aErrorList = new ErrorList ();
+    IValidationExecutor <IValidationSourceXML> aExecutor = _load (DefaultVESLoaderSchematron.RESOURCE_TYPE_XSLT,
+                                                                 null,
+                                                                 null,
+                                                                 "+03:00",
+                                                                 aErrorList);
+    assertNotNull (aExecutor);
+    assertTrue (aErrorList.toString (), aErrorList.isEmpty ());
+    assertEquals (ZoneOffset.ofHours (3), ((ValidationExecutorSchematron) aExecutor).getTimeZone ());
+
+    // Absent - the system default is used
+    aErrorList = new ErrorList ();
+    aExecutor = _load (DefaultVESLoaderSchematron.RESOURCE_TYPE_SCH, "schxslt2", null, null, aErrorList);
+    assertNotNull (aExecutor);
+    assertTrue (aErrorList.toString (), aErrorList.isEmpty ());
+    assertNull (((ValidationExecutorSchematron) aExecutor).getTimeZone ());
+
+    // Unknown
+    for (final String sTimeZone : new String [] { "", "Mars/Olympus", "asia/riyadh", "+25:00" })
+    {
+      aErrorList = new ErrorList ();
+      assertNull (_load (DefaultVESLoaderSchematron.RESOURCE_TYPE_SCH, "schxslt2", null, sTimeZone, aErrorList));
+      assertTrue (aErrorList.toString (),
+                  aErrorList.toString ().contains ("The time zone '" + sTimeZone + "' is unknown"));
+    }
+
+    // No time zone for the pure engine
+    aErrorList = new ErrorList ();
+    assertNull (_load (DefaultVESLoaderSchematron.RESOURCE_TYPE_SCH, "pure-xpath", null, "Asia/Riyadh", aErrorList));
+    assertTrue (aErrorList.toString (),
+                aErrorList.toString ().contains ("The time zone 'Asia/Riyadh' cannot be used for Schematron engine 'pure-xpath'"));
   }
 }

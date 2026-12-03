@@ -16,6 +16,8 @@
  */
 package com.helger.phive.xml.schematron;
 
+import java.time.Clock;
+import java.time.ZoneId;
 import java.util.Locale;
 import java.util.Map;
 import java.util.function.Consumer;
@@ -139,6 +141,7 @@ public class ValidationExecutorSchematron extends
   private String m_sPhase;
   private final ICommonsOrderedMap <String, String> m_aParameters = new CommonsLinkedHashMap <> ();
   private ISchematronXsltProcessor m_aXsltProcessor;
+  private ZoneId m_aTimeZone;
 
   public ValidationExecutorSchematron (@NonNull final IValidationArtefact aValidationArtefact,
                                        @Nullable final String sPrerequisiteXPath,
@@ -331,6 +334,72 @@ public class ValidationExecutorSchematron extends
   }
 
   /**
+   * Check if the provided validation type supports setting the time zone of the current date and
+   * time. This is the case for all XSLT based types, but not for the pure XPath engine.
+   *
+   * @param aValidationType
+   *        The validation type to check. May not be <code>null</code>.
+   * @return <code>true</code> if the time zone can be set, <code>false</code> if not.
+   * @see #setTimeZone(ZoneId)
+   * @since 13.0.0
+   */
+  public static boolean isTimeZoneSupported (@NonNull final IValidationType aValidationType)
+  {
+    return switch (aValidationType)
+    {
+      case EValidationType.SCHEMATRON_PURE_XSLT1,
+           EValidationType.SCHEMATRON_PURE_XSLT2,
+           EValidationType.SCHEMATRON_PURE_XSLT3,
+           EValidationType.SCHEMATRON_SCH_ISO_XSLT2,
+           EValidationType.SCHEMATRON_SCHXSLT1_XSLT1,
+           EValidationType.SCHEMATRON_SCHXSLT1_XSLT2,
+           EValidationType.SCHEMATRON_SCHXSLT2_XSLT3,
+           EValidationType.SCHEMATRON_XSLT2,
+           EValidationType.SCHEMATRON_OIOUBL -> true;
+      default -> false;
+    };
+  }
+
+  /**
+   * @return The time zone of the current date and time of each validation. May be
+   *         <code>null</code>, in which case the default time zone of the system is used.
+   * @since 13.0.0
+   */
+  @Nullable
+  public final ZoneId getTimeZone ()
+  {
+    return m_aTimeZone;
+  }
+
+  /**
+   * Set the time zone in which the current date and time (<code>fn:current-dateTime()</code>,
+   * <code>fn:current-date()</code> and <code>fn:current-time()</code>) is determined. The offset of
+   * this time zone at the moment of the validation is also the implicit time zone, that applies to
+   * all date and time values without a time zone (like a <code>cbc:IssueDate</code>). This makes
+   * rules like "the issue date must not be in the future" independent of the time zone of the
+   * machine running the validation. The current date and time is still determined anew for every
+   * validation.
+   *
+   * @param aTimeZone
+   *        The time zone to use, e.g. <code>ZoneId.of ("Asia/Riyadh")</code>. May be
+   *        <code>null</code> to use the default time zone of the system.
+   * @return this for chaining
+   * @throws IllegalStateException
+   *         if a time zone is set and the validation type does not support it
+   * @see #isTimeZoneSupported(IValidationType)
+   * @since 13.0.0
+   */
+  @NonNull
+  public final ValidationExecutorSchematron setTimeZone (@Nullable final ZoneId aTimeZone)
+  {
+    final IValidationType aVT = getValidationArtefact ().getValidationType ();
+    if (aTimeZone != null && !isTimeZoneSupported (aVT))
+      throw new IllegalStateException ("The validation type " + aVT + " does not support setting the time zone");
+    m_aTimeZone = aTimeZone;
+    return this;
+  }
+
+  /**
    * @return The Schematron phase to be used. May be <code>null</code> to use the default phase.
    * @since 12.5.0
    */
@@ -504,6 +573,8 @@ public class ValidationExecutorSchematron extends
                                                                                                      : null;
 
     final ISchematronXsltProcessor aXsltProcessor = _getEffectiveXsltProcessor ();
+    // "Now" is determined by ph-schematron for every validation
+    final Clock aClock = m_aTimeZone == null ? null : Clock.system (m_aTimeZone);
 
     final IValidationType aVT = aArtefact.getValidationType ();
     return switch (aVT)
@@ -517,18 +588,21 @@ public class ValidationExecutorSchematron extends
                                                                                                EPureXsltVersion.XSLT_1_0,
                                                                                                m_sPhase,
                                                                                                aXsltProcessor,
+                                                                                               aClock,
                                                                                                bUseCache);
       case EValidationType.SCHEMATRON_PURE_XSLT2 -> SchematronResourceCreators.PureXslt.create (aSCHRes,
                                                                                                aErrorList,
                                                                                                EPureXsltVersion.XSLT_2_0,
                                                                                                m_sPhase,
                                                                                                aXsltProcessor,
+                                                                                               aClock,
                                                                                                bUseCache);
       case EValidationType.SCHEMATRON_PURE_XSLT3 -> SchematronResourceCreators.PureXslt.create (aSCHRes,
                                                                                                aErrorList,
                                                                                                EPureXsltVersion.XSLT_3_0,
                                                                                                m_sPhase,
                                                                                                aXsltProcessor,
+                                                                                               aClock,
                                                                                                bUseCache);
       case EValidationType.SCHEMATRON_SCH_ISO_XSLT2 -> SchematronResourceCreators.ISO.create (aSCHRes,
                                                                                              aErrorList,
@@ -536,6 +610,7 @@ public class ValidationExecutorSchematron extends
                                                                                              m_sPhase,
                                                                                              m_aParameters,
                                                                                              aXsltProcessor,
+                                                                                             aClock,
                                                                                              bUseCache);
       case EValidationType.SCHEMATRON_SCHXSLT1_XSLT1 -> SchematronResourceCreators.SchXslt1Xslt1.create (aSCHRes,
                                                                                                         aErrorList,
@@ -543,6 +618,7 @@ public class ValidationExecutorSchematron extends
                                                                                                         m_sPhase,
                                                                                                         m_aParameters,
                                                                                                         aXsltProcessor,
+                                                                                                        aClock,
                                                                                                         bUseCache);
       case EValidationType.SCHEMATRON_SCHXSLT1_XSLT2 -> SchematronResourceCreators.SchXslt1.create (aSCHRes,
                                                                                                    aErrorList,
@@ -550,6 +626,7 @@ public class ValidationExecutorSchematron extends
                                                                                                    m_sPhase,
                                                                                                    m_aParameters,
                                                                                                    aXsltProcessor,
+                                                                                                   aClock,
                                                                                                    bUseCache);
       case EValidationType.SCHEMATRON_SCHXSLT2_XSLT3 -> SchematronResourceCreators.SchXslt2.create (aSCHRes,
                                                                                                    aErrorList,
@@ -557,17 +634,24 @@ public class ValidationExecutorSchematron extends
                                                                                                    m_sPhase,
                                                                                                    m_aParameters,
                                                                                                    aXsltProcessor,
+                                                                                                   aClock,
                                                                                                    bUseCache);
       case EValidationType.SCHEMATRON_XSLT2 -> SchematronResourceCreators.XSLT.create (aSCHRes,
                                                                                       aErrorList,
                                                                                       m_aParameters,
                                                                                       aXsltProcessor,
+                                                                                      aClock,
                                                                                       bUseCache);
       case EValidationType.SCHEMATRON_OIOUBL ->
       {
         // Special output layout
         aSpecialOutputHdl.accept (ESchematronOutput.OIOUBL);
-        yield SchematronResourceCreators.XSLT.create (aSCHRes, aErrorList, m_aParameters, aXsltProcessor, bUseCache);
+        yield SchematronResourceCreators.XSLT.create (aSCHRes,
+                                                      aErrorList,
+                                                      m_aParameters,
+                                                      aXsltProcessor,
+                                                      aClock,
+                                                      bUseCache);
       }
       default -> throw new IllegalStateException ("Unsupported Schematron validation type: " + aVT);
     };
@@ -826,6 +910,7 @@ public class ValidationExecutorSchematron extends
     ret.setPhase (m_sPhase);
     ret.addParameters (m_aParameters);
     ret.setXsltProcessor (m_aXsltProcessor);
+    ret.setTimeZone (m_aTimeZone);
     return ret;
   }
 
@@ -844,7 +929,8 @@ public class ValidationExecutorSchematron extends
            EqualsHelper.equals (m_aCustomErrorDetails, rhs.m_aCustomErrorDetails) &&
            EqualsHelper.equals (m_sPhase, rhs.m_sPhase) &&
            m_aParameters.equals (rhs.m_aParameters) &&
-           EqualsHelper.equals (_getXsltProcessorID (), rhs._getXsltProcessorID ());
+           EqualsHelper.equals (_getXsltProcessorID (), rhs._getXsltProcessorID ()) &&
+           EqualsHelper.equals (m_aTimeZone, rhs.m_aTimeZone);
   }
 
   @Override
@@ -859,6 +945,7 @@ public class ValidationExecutorSchematron extends
                             .append (m_sPhase)
                             .append (m_aParameters)
                             .append (_getXsltProcessorID ())
+                            .append (m_aTimeZone)
                             .getHashCode ();
   }
 
@@ -874,6 +961,7 @@ public class ValidationExecutorSchematron extends
                             .appendIfNotNull ("Phase", m_sPhase)
                             .append ("Parameters", m_aParameters)
                             .appendIfNotNull ("XsltProcessorID", _getXsltProcessorID ())
+                            .appendIfNotNull ("TimeZone", m_aTimeZone)
                             .getToString ();
   }
 }

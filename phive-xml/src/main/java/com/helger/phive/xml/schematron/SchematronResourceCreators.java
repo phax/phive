@@ -16,6 +16,7 @@
  */
 package com.helger.phive.xml.schematron;
 
+import java.time.Clock;
 import java.util.Map;
 
 import org.jspecify.annotations.NonNull;
@@ -71,6 +72,7 @@ final class SchematronResourceCreators
                                               @NonNull final EPureXsltVersion eXsltVersion,
                                               @Nullable final String sPhase,
                                               @NonNull final ISchematronXsltProcessor aXsltProcessor,
+                                              @Nullable final Clock aClock,
                                               final boolean bUseCache)
     {
       return SchematronResourcePureXslt.builder (aResource)
@@ -79,6 +81,7 @@ final class SchematronResourceCreators
                                        .xsltVersion (eXsltVersion)
                                        .phase (sPhase)
                                        .xsltProcessor (aXsltProcessor)
+                                       .clock (aClock)
                                        .useCache (bUseCache)
                                        .build ();
     }
@@ -96,6 +99,7 @@ final class SchematronResourceCreators
                                               @Nullable final String sPhase,
                                               @NonNull final Map <String, String> aParameters,
                                               @NonNull final ISchematronXsltProcessor aXsltProcessor,
+                                              @Nullable final Clock aClock,
                                               final boolean bUseCache)
     {
       return SchematronResourceSCH.builder (aResource)
@@ -104,6 +108,7 @@ final class SchematronResourceCreators
                                   .phase (sPhase)
                                   .parameters (aParameters)
                                   .xsltProcessor (aXsltProcessor)
+                                  .clock (aClock)
                                   .useCache (bUseCache)
                                   .build ();
     }
@@ -121,6 +126,7 @@ final class SchematronResourceCreators
                                               @Nullable final String sPhase,
                                               @NonNull final Map <String, String> aParameters,
                                               @NonNull final ISchematronXsltProcessor aXsltProcessor,
+                                              @Nullable final Clock aClock,
                                               final boolean bUseCache)
     {
       return SchematronResourceSchXslt_XSLT1.builder (aResource)
@@ -129,6 +135,7 @@ final class SchematronResourceCreators
                                             .phase (sPhase)
                                             .parameters (aParameters)
                                             .xsltProcessor (aXsltProcessor)
+                                            .clock (aClock)
                                             .useCache (bUseCache)
                                             .build ();
     }
@@ -146,6 +153,7 @@ final class SchematronResourceCreators
                                               @Nullable final String sPhase,
                                               @NonNull final Map <String, String> aParameters,
                                               @NonNull final ISchematronXsltProcessor aXsltProcessor,
+                                              @Nullable final Clock aClock,
                                               final boolean bUseCache)
     {
       return SchematronResourceSchXslt_XSLT2.builder (aResource)
@@ -154,6 +162,7 @@ final class SchematronResourceCreators
                                             .phase (sPhase)
                                             .parameters (aParameters)
                                             .xsltProcessor (aXsltProcessor)
+                                            .clock (aClock)
                                             .useCache (bUseCache)
                                             .build ();
     }
@@ -171,6 +180,7 @@ final class SchematronResourceCreators
                                               @Nullable final String sPhase,
                                               @NonNull final Map <String, String> aParameters,
                                               @NonNull final ISchematronXsltProcessor aXsltProcessor,
+                                              @Nullable final Clock aClock,
                                               final boolean bUseCache)
     {
       return SchematronResourceSchXslt2.builder (aResource)
@@ -179,6 +189,7 @@ final class SchematronResourceCreators
                                        .phase (sPhase)
                                        .parameters (aParameters)
                                        .xsltProcessor (aXsltProcessor)
+                                       .clock (aClock)
                                        .useCache (bUseCache)
                                        .build ();
     }
@@ -194,12 +205,14 @@ final class SchematronResourceCreators
                                               @NonNull final ErrorList aErrorList,
                                               @NonNull final Map <String, String> aParameters,
                                               @NonNull final ISchematronXsltProcessor aXsltProcessor,
+                                              @Nullable final Clock aClock,
                                               final boolean bUseCache)
     {
       return SchematronResourceXSLT.builder (aResource)
                                    .errorListener (new WrappedCollectingTransformErrorListener (aErrorList))
                                    .parameters (aParameters)
                                    .xsltProcessor (aXsltProcessor)
+                                   .clock (aClock)
                                    .useCache (bUseCache)
                                    .build ();
     }

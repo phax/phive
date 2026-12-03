@@ -26,6 +26,7 @@ import static org.junit.Assert.assertTrue;
 import java.nio.charset.StandardCharsets;
 import java.time.Month;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.util.Locale;
 
 import org.jspecify.annotations.NonNull;
@@ -169,6 +170,15 @@ public final class VESLoaderTest
       _addResource (aInMemoryRepo,
                     DVRCoordinate.create ("com.helger.phive.test", "test_sch_partial_invalid", "1.0"),
                     new ClassPathResource ("ves/test1/sch-partial-invalid.ves"));
+      // Upload SCH VES with a time zone
+      _addResource (aInMemoryRepo,
+                    DVRCoordinate.create ("com.helger.phive.test", "mini-sch-timezone", "1.0"),
+                    new ClassPathResource ("ves/test1/mini-timezone.sch"));
+      _addVES (aInMemoryRepo, new ClassPathResource ("ves/test1/sch-timezone.ves"));
+      // Upload SCH VES with an unknown time zone - not via _addVES as it does not load
+      _addResource (aInMemoryRepo,
+                    DVRCoordinate.create ("com.helger.phive.test", "test_sch_timezone_invalid", "1.0"),
+                    new ClassPathResource ("ves/test1/sch-timezone-invalid.ves"));
       // Upload XSD VES with preconditions
       _addVES (aInMemoryRepo, new ClassPathResource ("ves/test1/xsd-precondition-true.ves"));
       _addVES (aInMemoryRepo, new ClassPathResource ("ves/test1/xsd-precondition-false.ves"));
@@ -570,6 +580,44 @@ public final class VESLoaderTest
     if (aLoaded != null)
       aLoaded.createVES ();
     assertTrue (aErrorList.toString (), aErrorList.containsAtLeastOneError ());
+  }
+
+  @Test
+  public void testSchTimeZone ()
+  {
+    final DVRCoordinate aVESID = DVRCoordinate.parseOrNull ("com.helger.phive.test:test_sch_timezone:1.0");
+
+    final ErrorList aErrorList = new ErrorList ();
+    final LoadedVES aLoaded = new VESLoader (s_aRepoStorage).loadVESFromRepo (aVESID, aErrorList);
+    assertNotNull (aLoaded);
+    assertEquals (aErrorList.toString (), 0, aErrorList.size ());
+    final ICommonsList <IValidationExecutor <IValidationSource>> aExecutors = aLoaded.createVES ().getAllExecutors ();
+    assertEquals (1, aExecutors.size ());
+    final IValidationExecutor <?> aExecutor = aExecutors.get (0);
+    assertTrue (aExecutor instanceof ValidationExecutorSchematron);
+    assertEquals (ZoneId.of ("Asia/Riyadh"), ((ValidationExecutorSchematron) aExecutor).getTimeZone ());
+
+    // The Schematron requires the offset of Riyadh, independent of the time zone of the system
+    final ValidationResultList aResults = VESLoader.loadVESAndApplyValidation (s_aRepoStorage,
+                                                                               aVESID,
+                                                                               ValidationSourceXML.create (null,
+                                                                                                           DOMReader.readXMLDOM ("<root />")),
+                                                                               aErrorList)
+                                                   .getValidationResultList ();
+    assertEquals (aErrorList.toString (), 0, aErrorList.size ());
+    assertNotNull (aResults);
+    assertTrue (aResults.getAllErrors ().toString (), aResults.containsNoError ());
+  }
+
+  @Test
+  public void testSchTimeZoneInvalid ()
+  {
+    final ErrorList aErrorList = new ErrorList ();
+    final LoadedVES aLoaded = new VESLoader (s_aRepoStorage).loadVESFromRepo (DVRCoordinate.parseOrNull ("com.helger.phive.test:test_sch_timezone_invalid:1.0"),
+                                                                              aErrorList);
+    if (aLoaded != null)
+      aLoaded.createVES ();
+    assertTrue (aErrorList.toString (), aErrorList.toString ().contains ("The time zone 'Mars/Olympus' is unknown"));
   }
 
   @NonNull

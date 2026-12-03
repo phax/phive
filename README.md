@@ -432,6 +432,10 @@ v13.0.0 - work in progress
 * The VES engine now supports the Schematron engines `pure-xslt` (creates XSLT 3.0) and `schxslt-xslt1` (query binding `xslt` only) and the XSLT processor `phoxtrot`.
   Any XSLT processor on the class path can be used; the error message for an unknown XSLT processor lists the available ones.
   Changed `ves-1.0.xsd` (v1.0.0-RC9, only documentation changes).
+* `ValidationExecutorSchematron` and `ValidationExecutorSchematronBuilder` can set the time zone in which the current date and time (`fn:current-dateTime()`, `fn:current-date()`, `fn:current-time()`) is determined (`setTimeZone`/`timeZone`, check with `isTimeZoneSupported`).
+  Its offset at the moment of the validation is also the implicit time zone for all date and time values without a time zone, so that rules like "the issue date must not be in the future" no longer depend on the time zone of the machine.
+  Supported by all XSLT based validation types on Saxon and phoxtrot, but not by `SCHEMATRON_PURE_XPATH2`. If none is set, the system default is used. See [#44](https://github.com/phax/phive/issues/44).
+* Extended `ves-1.0.xsd` (v1.0.0-RC10) with the optional `timeZone` element in `schematron` (e.g. `Asia/Riyadh` or `+03:00`), applied by the VES engine. Unknown time zones and a time zone for the engine `pure-xpath` are loading errors.
 * The HTML and PDF reports can show a "Source Document" section with the optional file name and description, the size and the SHA-256 hash of the validated document (new class `ValidationSourceDocument`).
   A report originates from exactly one source document, which can optionally be shown via `validationSourceDocument (ValidationSourceDocument)` on `PhiveHtmlHelper` and `PhivePdfHelper`.
   `ValidationSourceDocument` does not keep the content in memory: it is created from a byte array, from a stream provider (read once in a streaming way for size and hash) or via `createFromValidationSource` from an `IValidationSource`, and only keeps a reference to the content.
