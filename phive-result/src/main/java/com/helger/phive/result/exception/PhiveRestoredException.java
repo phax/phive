@@ -23,30 +23,20 @@ import org.jspecify.annotations.Nullable;
 
 import com.helger.annotation.style.ReturnsMutableCopy;
 import com.helger.base.enforce.ValueEnforcer;
-import com.helger.base.string.StringHelper;
-import com.helger.base.string.StringImplode;
 import com.helger.collection.commons.CommonsArrayList;
 import com.helger.collection.commons.ICommonsList;
-import com.helger.json.IJsonObject;
-import com.helger.json.JsonObject;
-import com.helger.xml.microdom.IMicroElement;
-import com.helger.xml.microdom.MicroElement;
-import com.helger.xml.microdom.util.MicroHelper;
 
 /**
  * This is a work around to read "exceptions" from external sources (like JSON) without actually
  * having the need to create "Exception" objects. It has the fields class name, exception message
- * and stack trace.
+ * and stack trace. Since 13.0.0 it contains no JSON or XML conversion - see
+ * {@link com.helger.phive.result.model.PhiveResultException}.
  *
  * @author Philip Helger
  * @since 6.0.0
  */
 public class PhiveRestoredException extends Exception
 {
-  public static final String FIELD_CLASS = "class";
-  public static final String FIELD_MESSAGE = "message";
-  public static final String FIELD_STACK_TRACE = "stackTrace";
-
   private final String m_sClassName;
   private final String m_sMessage;
   private final ICommonsList <String> m_aStackTraceLines;
@@ -92,78 +82,5 @@ public class PhiveRestoredException extends Exception
   public ICommonsList <String> getAllStackTraceLines ()
   {
     return m_aStackTraceLines.getClone ();
-  }
-
-  @Nullable
-  public static IJsonObject getAsJson (@NonNull final String sClassName,
-                                       @Nullable final String sMessage,
-                                       @NonNull final String sStackTraceLines)
-  {
-    return new JsonObject ().add (FIELD_CLASS, sClassName)
-                            .addIfNotNull (FIELD_MESSAGE, sMessage)
-                            .add (FIELD_STACK_TRACE, sStackTraceLines);
-  }
-
-  @Nullable
-  public IJsonObject getAsJson ()
-  {
-    return getAsJson (m_sClassName,
-                      m_sMessage,
-                      StringImplode.imploder ().source (m_aStackTraceLines).separator ('\n').build ());
-  }
-
-  @Nullable
-  public static IMicroElement getAsXML (@NonNull final String sElementName,
-                                        @NonNull final String sClassName,
-                                        @Nullable final String sMessage,
-                                        @NonNull final String sStackTraceLines)
-  {
-    final IMicroElement ret = new MicroElement (sElementName);
-    ret.addElement (FIELD_CLASS).addText (sClassName);
-    if (sMessage != null)
-      ret.addElement (FIELD_MESSAGE).addText (sMessage);
-    ret.addElement (FIELD_STACK_TRACE).addText (sStackTraceLines);
-    return ret;
-  }
-
-  @Nullable
-  public IMicroElement getAsXML (@NonNull final String sElementName)
-  {
-    return getAsXML (sElementName,
-                     m_sClassName,
-                     m_sMessage,
-                     StringImplode.imploder ().source (m_aStackTraceLines).separator ('\n').build ());
-  }
-
-  @Nullable
-  public static PhiveRestoredException createFromJson (@Nullable final IJsonObject aObj)
-  {
-    if (aObj == null)
-      return null;
-
-    final String sClassName = aObj.getAsString (FIELD_CLASS);
-    final String sMessage = aObj.getAsString (FIELD_MESSAGE);
-    final List <String> aStackTraceLines = StringHelper.getExploded ('\n', aObj.getAsString (FIELD_STACK_TRACE));
-    if (sClassName == null)
-      return null;
-
-    return new PhiveRestoredException (sClassName, sMessage, aStackTraceLines);
-  }
-
-  @Nullable
-  public static PhiveRestoredException createFromXML (@Nullable final IMicroElement aObj)
-  {
-    if (aObj == null)
-      return null;
-
-    final String sClassName = MicroHelper.getChildTextContentTrimmed (aObj, FIELD_CLASS);
-    final String sMessage = MicroHelper.getChildTextContentTrimmed (aObj, FIELD_MESSAGE);
-    final List <String> aStackTraceLines = StringHelper.getExploded ('\n',
-                                                                     MicroHelper.getChildTextContentTrimmed (aObj,
-                                                                                                             FIELD_STACK_TRACE));
-    if (sClassName == null)
-      return null;
-
-    return new PhiveRestoredException (sClassName, sMessage, aStackTraceLines);
   }
 }

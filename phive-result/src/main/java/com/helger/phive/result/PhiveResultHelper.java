@@ -26,7 +26,6 @@ import org.slf4j.LoggerFactory;
 import com.helger.annotation.Nonempty;
 import com.helger.annotation.concurrent.Immutable;
 import com.helger.base.enforce.ValueEnforcer;
-import com.helger.base.state.ETriState;
 import com.helger.base.string.StringHelper;
 import com.helger.diagnostics.error.level.EErrorLevel;
 import com.helger.diagnostics.error.level.IErrorLevel;
@@ -40,7 +39,6 @@ import com.helger.phive.api.severity.PhiveSeverityHelper;
 import com.helger.phive.api.source.IValidationSource;
 import com.helger.phive.api.source.IValidationSourceBinary;
 import com.helger.phive.api.source.ValidationSourceBinary;
-import com.helger.phive.api.validity.EExtendedValidity;
 import com.helger.phive.xml.source.IValidationSourceXML;
 import com.helger.phive.xml.source.ValidationSourceXML;
 import com.helger.xml.serialize.read.DOMReader;
@@ -57,9 +55,6 @@ public final class PhiveResultHelper
   public static final String VALUE_ERRORLEVEL_WARN = "WARN";
   public static final String VALUE_ERRORLEVEL_ERROR = "ERROR";
 
-  public static final String VALUE_TRISTATE_TRUE = "TRUE";
-  public static final String VALUE_TRISTATE_FALSE = "FALSE";
-  public static final String VALUE_TRISTATE_UNDEFINED = "UNDEFINED";
 
   private static final Logger LOGGER = LoggerFactory.getLogger (PhiveResultHelper.class);
 
@@ -101,83 +96,18 @@ public final class PhiveResultHelper
     return null;
   }
 
-  /**
-   * Get the tri-state representation of the provided value. Either {@link #VALUE_TRISTATE_TRUE} or
-   * {@link #VALUE_TRISTATE_FALSE}.
-   *
-   * @param b
-   *        boolean value to get converted.
-   * @return A non-<code>null</code> value string.
-   * @see #getTriStateValue(ETriState)
-   */
-  @NonNull
-  @Nonempty
-  public static String getTriStateValue (final boolean b)
-  {
-    return b ? VALUE_TRISTATE_TRUE : VALUE_TRISTATE_FALSE;
-  }
-
-  /**
-   * Get the tri-state representation of the provided value. Either {@link #VALUE_TRISTATE_TRUE},
-   * {@link #VALUE_TRISTATE_FALSE} or {@link #VALUE_TRISTATE_UNDEFINED}.
-   *
-   * @param eTriState
-   *        Tri-state value to get converted. May not be <code>null</code>.
-   * @return A non-<code>null</code> value string.
-   * @see #getTriStateValue(boolean)
-   */
-  @NonNull
-  public static String getTriStateValue (@NonNull final ETriState eTriState)
-  {
-    ValueEnforcer.notNull (eTriState, "TriState");
-
-    if (eTriState.isUndefined ())
-      return VALUE_TRISTATE_UNDEFINED;
-    return getTriStateValue (eTriState.isTrue ());
-  }
-
-  /**
-   * Convert the provided value into a tri-state value. Must be one of {@link #VALUE_TRISTATE_TRUE},
-   * {@link #VALUE_TRISTATE_FALSE} or {@link #VALUE_TRISTATE_UNDEFINED}.
-   *
-   * @param sTriState
-   *        Source value. May be <code>null</code>.
-   * @return <code>null</code> if the provided value is unknown.
-   */
-  @Nullable
-  public static ETriState getAsTriState (@Nullable final String sTriState)
-  {
-    if (VALUE_TRISTATE_TRUE.equals (sTriState))
-      return ETriState.TRUE;
-    if (VALUE_TRISTATE_FALSE.equals (sTriState))
-      return ETriState.FALSE;
-    if (VALUE_TRISTATE_UNDEFINED.equals (sTriState))
-      return ETriState.UNDEFINED;
-    return null;
-  }
-
-  @NonNull
-  public static String getTriStateValue (@NonNull final EExtendedValidity eValidity)
-  {
-    ValueEnforcer.notNull (eValidity, "Validity");
-
-    if (eValidity.isUndefined ())
-      return VALUE_TRISTATE_UNDEFINED;
-    return getTriStateValue (eValidity.isValid ());
-  }
-
   @NonNull
   @Nonempty
   public static String getArtifactPathType (@NonNull final IReadableResource aRes)
   {
     return switch (aRes)
     {
-      case final ClassPathResource aCPRes -> "classpath";
-      case final FileSystemResource aFSRes -> "file";
-      case final URLResource aURLRes -> "url";
-      case final IMemoryReadableResource aMemRes -> "in-memory";
-      case final IWrappedReadableResource aWrappedRes -> "wrapped";
-      case null, default -> "unknown";
+      case final ClassPathResource aCPRes -> CPhiveResult.ARTIFACT_PATH_TYPE_CLASSPATH;
+      case final FileSystemResource aFSRes -> CPhiveResult.ARTIFACT_PATH_TYPE_FILE;
+      case final URLResource aURLRes -> CPhiveResult.ARTIFACT_PATH_TYPE_URL;
+      case final IMemoryReadableResource aMemRes -> CPhiveResult.ARTIFACT_PATH_TYPE_IN_MEMORY;
+      case final IWrappedReadableResource aWrappedRes -> CPhiveResult.ARTIFACT_PATH_TYPE_WRAPPED;
+      case null, default -> CPhiveResult.ARTIFACT_PATH_TYPE_UNKNOWN;
     };
   }
 
@@ -190,10 +120,10 @@ public final class PhiveResultHelper
     if (StringHelper.isEmpty (sArtefactPath))
       return null;
 
-    if ("file".equals (sArtefactPathType))
+    if (CPhiveResult.ARTIFACT_PATH_TYPE_FILE.equals (sArtefactPathType))
       return new FileSystemResource (sArtefactPath);
 
-    if ("url".equals (sArtefactPathType))
+    if (CPhiveResult.ARTIFACT_PATH_TYPE_URL.equals (sArtefactPathType))
       try
       {
         return new URLResource (sArtefactPath);
