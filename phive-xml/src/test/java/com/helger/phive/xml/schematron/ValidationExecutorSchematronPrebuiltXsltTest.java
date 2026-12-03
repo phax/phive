@@ -32,6 +32,7 @@ import com.helger.phive.api.EValidationType;
 import com.helger.phive.api.execute.ValidationContext;
 import com.helger.phive.api.result.ValidationResult;
 import com.helger.phive.xml.source.ValidationSourceXML;
+import com.helger.schematron.EXsltVersion;
 import com.helger.schematron.api.xslt.processor.ISchematronXsltProcessor;
 import com.helger.schematron.phoxtrot.PhoxtrotXsltProcessor;
 import com.helger.schematron.saxon.SaxonXsltProcessor;
@@ -52,8 +53,14 @@ public final class ValidationExecutorSchematronPrebuiltXsltTest
   @NonNull
   private static IReadableResource _createXslt (@NonNull final EValidationType eType)
   {
-    // A minimal hand written SVRL creating XSLT in the version of the validation type
-    final String sVersion = eType.getXsltVersion ().getID ();
+    return _createXslt (eType.getXsltVersion ());
+  }
+
+  @NonNull
+  private static IReadableResource _createXslt (@NonNull final EXsltVersion eXsltVersion)
+  {
+    // A minimal hand written SVRL creating XSLT in the provided version
+    final String sVersion = eXsltVersion.getID ();
     return new ReadableResourceString ("ok-" + sVersion + ".xslt",
                                        "<xsl:stylesheet version='" +
                                                                    sVersion +
@@ -115,6 +122,37 @@ public final class ValidationExecutorSchematronPrebuiltXsltTest
         assertTrue (sCtx + ": " + aErrors, aErrors.isEmpty ());
       }
     }
+  }
+
+  @Test
+  public void testXsltVersionCheck ()
+  {
+    for (final EValidationType eType : PREBUILT_TYPES)
+      for (final EXsltVersion eStylesheetVersion : EXsltVersion.values ())
+        for (final ISchematronXsltProcessor aXsltProcessor : new ISchematronXsltProcessor [] { new SaxonXsltProcessor (),
+                                                                                              new PhoxtrotXsltProcessor () })
+        {
+          final ValidationExecutorSchematron aExecutor = new ValidationExecutorSchematronBuilder ().validationType (eType)
+                                                                                                    .resource (_createXslt (eStylesheetVersion))
+                                                                                                    .cacheSchematron (false)
+                                                                                                    .xsltProcessor (aXsltProcessor)
+                                                                                                    .build ();
+          final String sCtx = eStylesheetVersion + " as " + eType + " on " + aXsltProcessor.getID ();
+          final IErrorList aErrors = _validate (aExecutor, "<root ok='yes' />");
+          if (eStylesheetVersion.isLE (eType.getXsltVersion ()))
+          {
+            // Older stylesheets are run as well, XSLT 1.0 with the backwards compatible behaviour
+            assertTrue (sCtx + ": " + aErrors, aErrors.isEmpty ());
+          }
+          else
+          {
+            // The stylesheet is newer than the validation type
+            assertTrue (sCtx + ": " + aErrors, aErrors.containsAtLeastOneError ());
+            assertTrue (sCtx + ": " + aErrors,
+                        aErrors.containsAny (x -> x.getAsString (Locale.ROOT)
+                                                   .contains ("declares XSLT " + eStylesheetVersion.getID ())));
+          }
+        }
   }
 
   @Test

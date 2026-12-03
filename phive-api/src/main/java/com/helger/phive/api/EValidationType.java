@@ -131,7 +131,8 @@ public enum EValidationType implements IValidationType
                              EXsltVersion.XSLT_3_0),
 
   /**
-   * Schematron validation with a pre-build XSLT v1 file (e.g. from the Maven plugin)
+   * Schematron validation with a pre-build XSLT v1 file (e.g. from the Maven plugin)<br>
+   * The stylesheet must declare XSLT 1.0.
    *
    * @since 12.0.0
    */
@@ -143,6 +144,7 @@ public enum EValidationType implements IValidationType
 
   /**
    * Schematron validation with a pre-build XSLT v2 file (e.g. from the Maven plugin)<br>
+   * The stylesheet must declare XSLT 2.0 or lower.<br>
    * Original ID: "schematron-xslt"
    */
   SCHEMATRON_XSLT2 ("schematron-xslt2",
@@ -152,7 +154,8 @@ public enum EValidationType implements IValidationType
                     EXsltVersion.XSLT_2_0),
 
   /**
-   * Schematron validation with a pre-build XSLT v3 file (e.g. from the Maven plugin)
+   * Schematron validation with a pre-build XSLT v3 file (e.g. from the Maven plugin)<br>
+   * The stylesheet must declare XSLT 3.0 or lower.
    *
    * @since 12.0.0
    */

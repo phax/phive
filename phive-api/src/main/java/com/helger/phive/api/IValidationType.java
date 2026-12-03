@@ -51,8 +51,9 @@ public interface IValidationType extends IHasID <String>, IHasName
 
   /**
    * @return The XSLT version of the stylesheet executed for this validation type, if it is based
-   *         on XSLT, <code>null</code> otherwise. The default implementation returns
-   *         <code>null</code>.
+   *         on XSLT, <code>null</code> otherwise. For pure XSLT it is the generated version, for
+   *         prebuilt XSLT the highest version the stylesheet may declare. The default
+   *         implementation returns <code>null</code>.
    * @since 13.0.0
    */
   @Nullable
