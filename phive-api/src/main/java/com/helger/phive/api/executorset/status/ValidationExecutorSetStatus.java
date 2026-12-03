@@ -193,8 +193,7 @@ public class ValidationExecutorSetStatus implements IValidationExecutorSetStatus
   public static ValidationExecutorSetStatus createDeprecated (@NonNull final OffsetDateTime aStatusLastModDT,
                                                               final boolean bDeprecated)
   {
-    return builder ().deprecated (bDeprecated).statusLastModification (aStatusLastModDT)
-                     .build ();
+    return builder ().deprecated (bDeprecated).statusLastModification (aStatusLastModDT).build ();
   }
 
   /**
@@ -270,13 +269,6 @@ public class ValidationExecutorSetStatus implements IValidationExecutorSetStatus
       return statusLastModification (PDTFactory.getCurrentOffsetDateTime ());
     }
 
-    /**
-     * Set the overall status type. Defaults to {@link #DEFAULT_TYPE}.
-     *
-     * @param e
-     *        The status type to use. May be <code>null</code>.
-     * @return this for chaining
-     */
     /**
      * @param b
      *        <code>true</code> if the VES is deprecated, <code>false</code> if not.

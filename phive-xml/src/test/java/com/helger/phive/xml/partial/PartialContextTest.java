@@ -20,7 +20,6 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
-import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import javax.xml.xpath.XPathExpressionException;
@@ -104,10 +103,10 @@ public final class PartialContextTest
   public void testBuilderCopy ()
   {
     final PartialContext aSrc = PartialContext.builder ()
-                                                    .xpath (XPATH, NSCTX)
-                                                    .minNodeCount (1)
-                                                    .maxNodeCount (5)
-                                                    .build ();
+                                              .xpath (XPATH, NSCTX)
+                                              .minNodeCount (1)
+                                              .maxNodeCount (5)
+                                              .build ();
     final PartialContext aCopy = PartialContext.builder (aSrc).build ();
     assertEquals (XPATH, aCopy.getXPath ());
     assertEquals (NSCTX, aCopy.getNamespaceContext ());

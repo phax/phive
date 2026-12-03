@@ -19,7 +19,6 @@ package com.helger.phive.ves.engine.load;
 import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.util.Set;
-import javax.xml.xpath.XPath;
 
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
@@ -181,7 +180,7 @@ public final class VESLoader
     public ESuccess pushVESID (@NonNull final DVRCoordinate aVESID)
     {
       ValueEnforcer.notNull (aVESID, "VESID");
-      return m_aRWLock.writeLockedGet ( () -> {
+      return m_aRWLock.writeLockedGet (() -> {
         if (m_aChain.contains (aVESID))
           return ESuccess.FAILURE;
         m_aChain.add (aVESID);
@@ -200,7 +199,7 @@ public final class VESLoader
     public void popVESID (@NonNull final DVRCoordinate aVESID)
     {
       ValueEnforcer.notNull (aVESID, "VESID");
-      m_aRWLock.writeLocked ( () -> {
+      m_aRWLock.writeLocked (() -> {
         if (m_aChain.isEmpty () || !m_aChain.getLastOrNull ().equals (aVESID))
           throw new IllegalStateException ("The VESID '" +
                                            aVESID.getAsSingleID () +
@@ -279,11 +278,11 @@ public final class VESLoader
 
     // Extract data
     final DVRCoordinate aVESID = VESLoaderHelper.internalCreateVESID (aSrcVes.getGroupId (),
-                                                      aSrcVes.getArtifactId (),
-                                                      aSrcVes.getVersion (),
-                                                      aSrcVes.getClassifier (),
-                                                      "VES",
-                                                      aLoadingErrors);
+                                                                      aSrcVes.getArtifactId (),
+                                                                      aSrcVes.getVersion (),
+                                                                      aSrcVes.getClassifier (),
+                                                                      "VES",
+                                                                      aLoadingErrors);
     if (aVESID == null)
       return null;
     final LoadedVES.Header aHeader = new LoadedVES.Header (aVESID,
@@ -299,16 +298,18 @@ public final class VESLoader
     {
       final VesRequiresType aSrcReq = aSrcVes.getRequires ();
       final DVRCoordinate aRequiredVESID = VESLoaderHelper.internalCreateVESID (aSrcReq.getGroupId (),
-                                                                aSrcReq.getArtifactId (),
-                                                                aSrcReq.getVersion (),
-                                                                aSrcReq.getClassifier (),
-                                                                "required VES",
-                                                                aLoadingErrors);
+                                                                                aSrcReq.getArtifactId (),
+                                                                                aSrcReq.getVersion (),
+                                                                                aSrcReq.getClassifier (),
+                                                                                "required VES",
+                                                                                aLoadingErrors);
       if (aRequiredVESID == null)
         return null;
       final LoadedVES.RequiredVES aSrcRequiredVES = new LoadedVES.RequiredVES (aRequiredVESID,
-                                                                               // Namespaces are only needed for
-                                                                               // partial requirements
+                                                                               // Namespaces are
+                                                                               // only needed for
+                                                                               // partial
+                                                                               // requirements
                                                                                new MapBasedNamespaceContext (),
                                                                                _wrap (aSrcReq.getOutput ()),
                                                                                aSrcReq.isStopOnError ());
@@ -361,11 +362,11 @@ public final class VESLoader
     for (final VesPartialRequiresType aSrcPartialReq : aSrcVes.getPartialRequires ())
     {
       final DVRCoordinate aRequiredVESID = VESLoaderHelper.internalCreateVESID (aSrcPartialReq.getGroupId (),
-                                                                aSrcPartialReq.getArtifactId (),
-                                                                aSrcPartialReq.getVersion (),
-                                                                aSrcPartialReq.getClassifier (),
-                                                                "partially required VES",
-                                                                aLoadingErrors);
+                                                                                aSrcPartialReq.getArtifactId (),
+                                                                                aSrcPartialReq.getVersion (),
+                                                                                aSrcPartialReq.getClassifier (),
+                                                                                "partially required VES",
+                                                                                aLoadingErrors);
       if (aRequiredVESID == null)
         return null;
       final MapBasedNamespaceContext aPartialNSCtx = new MapBasedNamespaceContext ();
@@ -379,15 +380,17 @@ public final class VESLoader
       // The namespaces of the partial requirement are used for all XPath expressions
       final MapBasedNamespaceContext aNSCtx = aSrcRequiredVES.getNamespaceContext ();
       final PartialContext aPartialContext = VESLoaderHelper.internalCreatePartialContext (aSrcPartialReq.getPartial (),
-                                                                           aNSCtx,
-                                                                           aLoadingErrors);
+                                                                                           aNSCtx,
+                                                                                           aLoadingErrors);
       if (aPartialContext == null)
         return null;
 
       XPathPrerequisite aPrerequisite = null;
       if (aSrcPartialReq.getPrecondition () != null)
       {
-        aPrerequisite = VESLoaderHelper.internalCreatePrerequisite (aSrcPartialReq.getPrecondition (), aNSCtx, aLoadingErrors);
+        aPrerequisite = VESLoaderHelper.internalCreatePrerequisite (aSrcPartialReq.getPrecondition (),
+                                                                    aNSCtx,
+                                                                    aLoadingErrors);
         if (aPrerequisite == null)
           return null;
       }
@@ -556,11 +559,11 @@ public final class VESLoader
 
     // Build VESID
     final DVRCoordinate aVESID = VESLoaderHelper.internalCreateVESID (aVES.getGroupId (),
-                                                      aVES.getArtifactId (),
-                                                      aVES.getVersion (),
-                                                      aVES.getClassifier (),
-                                                      "VES",
-                                                      aLoadingErrors);
+                                                                      aVES.getArtifactId (),
+                                                                      aVES.getVersion (),
+                                                                      aVES.getClassifier (),
+                                                                      "VES",
+                                                                      aLoadingErrors);
     if (aVESID == null)
       return null;
 

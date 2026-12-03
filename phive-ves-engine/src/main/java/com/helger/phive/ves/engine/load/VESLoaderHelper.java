@@ -16,8 +16,6 @@
  */
 package com.helger.phive.ves.engine.load;
 
-import javax.xml.xpath.XPath;
-
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
@@ -170,7 +168,9 @@ final class VESLoaderHelper
     final String ret = StringHelper.trim (aPrecondition.getValue ());
     if (StringHelper.isEmpty (ret))
     {
-      aErrorList.add (SingleError.builderError ().errorText ("The precondition must contain an XPath expression").build ());
+      aErrorList.add (SingleError.builderError ()
+                                 .errorText ("The precondition must contain an XPath expression")
+                                 .build ());
       return null;
     }
     return ret;

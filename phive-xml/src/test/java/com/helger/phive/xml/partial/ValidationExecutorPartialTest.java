@@ -119,8 +119,7 @@ public final class ValidationExecutorPartialTest
   @Test
   public void testMultipleParts ()
   {
-    final ValidationExecutorPartial aVE = ValidationExecutorPartial.create (_createSchematron (),
-                                                                            _ctx ().build ());
+    final ValidationExecutorPartial aVE = ValidationExecutorPartial.create (_createSchematron (), _ctx ().build ());
     // Each part is validated on its own
     ValidationResult aResult = _validate (aVE, ENV_START + VALID_INVOICE + VALID_INVOICE + ENV_END);
     assertTrue (aResult.getErrorList ().toString (), aResult.getErrorList ().isEmpty ());
@@ -157,7 +156,9 @@ public final class ValidationExecutorPartialTest
   @Test (expected = IllegalArgumentException.class)
   public void testInvalidPrerequisite ()
   {
-    new ValidationExecutorPartial (_createSchematron (), _ctx ().build (), new XPathPrerequisite ("/env:Envelope/[", NSCTX));
+    new ValidationExecutorPartial (_createSchematron (),
+                                   _ctx ().build (),
+                                   new XPathPrerequisite ("/env:Envelope/[", NSCTX));
   }
 
   @Test
@@ -181,7 +182,7 @@ public final class ValidationExecutorPartialTest
     assertSame (aVE, aVE.getWithStopValidationOnError (aVE.isStopValidationOnError ()));
     final ValidationExecutorPartial aVE3 = aVE.getWithStopValidationOnError (!aVE.isStopValidationOnError ());
     assertNotSame (aVE, aVE3);
-    assertEquals (!aVE.isStopValidationOnError (), aVE3.isStopValidationOnError ());
+    assertTrue (aVE.isStopValidationOnError () != aVE3.isStopValidationOnError ());
     assertSame (aVE.getPartialContext (), aVE3.getPartialContext ());
   }
 
@@ -201,7 +202,8 @@ public final class ValidationExecutorPartialTest
                                                                             .displayName ("Enveloped Invoice")
                                                                             .notDeprecated ()
                                                                             .addPartialVES (aBaseVES,
-                                                                                            _ctx ().exactNodeCount (1).build (),
+                                                                                            _ctx ().exactNodeCount (1)
+                                                                                                   .build (),
                                                                                             null)
                                                                             .createVES ();
     assertNotNull (aVES);

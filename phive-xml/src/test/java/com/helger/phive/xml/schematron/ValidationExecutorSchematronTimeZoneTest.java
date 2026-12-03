@@ -85,11 +85,11 @@ public final class ValidationExecutorSchematronTimeZoneTest
                                                        @Nullable final ZoneId aTimeZone)
   {
     return new ValidationExecutorSchematronBuilder ().validationType (eType)
-                                                      .resource (_createSchematron ())
-                                                      .cacheSchematron (false)
-                                                      .xsltProcessor (aXsltProcessor)
-                                                      .timeZone (aTimeZone)
-                                                      .build ();
+                                                     .resource (_createSchematron ())
+                                                     .cacheSchematron (false)
+                                                     .xsltProcessor (aXsltProcessor)
+                                                     .timeZone (aTimeZone)
+                                                     .build ();
   }
 
   @NonNull
@@ -106,7 +106,7 @@ public final class ValidationExecutorSchematronTimeZoneTest
   {
     for (final EValidationType eType : XSLT2_TYPES)
       for (final ISchematronXsltProcessor aXsltProcessor : new ISchematronXsltProcessor [] { new SaxonXsltProcessor (),
-                                                                                            new PhoxtrotXsltProcessor () })
+                                                                                             new PhoxtrotXsltProcessor () })
       {
         final String sCtx = eType + " on " + aXsltProcessor.getID ();
 
@@ -126,9 +126,8 @@ public final class ValidationExecutorSchematronTimeZoneTest
   public void testIsTimeZoneSupported ()
   {
     for (final EValidationType eType : EValidationType.values ())
-      assertEquals (eType.name (),
-                    ValidationExecutorSchematron.isXsltProcessorSupported (eType),
-                    ValidationExecutorSchematron.isTimeZoneSupported (eType));
+      assertTrue (eType.name (),
+                  ValidationExecutorSchematron.isXsltProcessorSupported (eType) == ValidationExecutorSchematron.isTimeZoneSupported (eType));
     assertFalse (ValidationExecutorSchematron.isTimeZoneSupported (EValidationType.SCHEMATRON_PURE_XPATH2));
 
     // The pure XPath engine has no time zone
@@ -182,7 +181,7 @@ public final class ValidationExecutorSchematronTimeZoneTest
                                                                            "</schema>",
                                                                StandardCharsets.UTF_8);
     for (final ISchematronXsltProcessor aXsltProcessor : new ISchematronXsltProcessor [] { new SaxonXsltProcessor (),
-                                                                                          new PhoxtrotXsltProcessor () })
+                                                                                           new PhoxtrotXsltProcessor () })
     {
       final ValidationSourceXML aSource = ValidationSourceXML.create ("test", DOMReader.readXMLDOM ("<root />"));
 

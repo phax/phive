@@ -37,6 +37,7 @@ public enum EValidationType implements IValidationType
    * Validate XML syntax by parsing without assigned XSDs. This is the wellformedness check.
    */
   XML ("xml", EValidationBaseType.XML, "XML Syntax", null, null),
+
   /** Validate XML against the rules of an XML Schema (XSD) */
   XSD ("xsd", EValidationBaseType.XSD, "XML Schema", null, null),
 
