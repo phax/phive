@@ -60,8 +60,10 @@ import com.helger.phive.xml.schematron.ValidationExecutorSchematron;
 import com.helger.phive.xml.schematron.ValidationExecutorSchematronBuilder;
 import com.helger.phive.xml.source.IValidationSourceXML;
 import com.helger.schematron.ESchematronEngine;
+import com.helger.schematron.EXsltVersion;
 import com.helger.schematron.api.xslt.processor.ISchematronXsltProcessor;
 import com.helger.schematron.api.xslt.processor.SchematronXsltProcessorRegistry;
+import com.helger.schematron.xslt.XsltStylesheetVersionHelper;
 import com.helger.xml.namespace.MapBasedNamespaceContext;
 
 /**
@@ -162,6 +164,71 @@ public class DefaultVESLoaderSchematron implements IVESLoaderSchematron
 
     aErrorList.add (SingleError.builderError ().errorFieldName ("xsltProcessor").errorText (sError).build ());
     return false;
+  }
+
+  /**
+   * Determine the validation type of a prebuilt XSLT from the XSLT version that the stylesheet
+   * declares.
+   *
+   * @param aXSLTRes
+   *        The prebuilt XSLT. May not be <code>null</code>.
+   * @param sXsltProcessor
+   *        The requested XSLT processor ID. May be <code>null</code> for the default.
+   * @param sContext
+   *        The resource type description used in error messages. May not be <code>null</code>.
+   * @param aErrorList
+   *        The error list to be filled. May not be <code>null</code>.
+   * @return The validation type or <code>null</code> if an error was added.
+   */
+  @Nullable
+  private static EValidationType _getPrebuiltXsltValidationType (@NonNull final IReadableResource aXSLTRes,
+                                                                 @Nullable final String sXsltProcessor,
+                                                                 @NonNull final String sContext,
+                                                                 @NonNull final ErrorList aErrorList)
+  {
+    final String sDeclaredVersion = XsltStylesheetVersionHelper.getDeclaredVersion (aXSLTRes);
+    final EXsltVersion eXsltVersion = XsltStylesheetVersionHelper.getXsltVersionOfDeclaredVersion (sDeclaredVersion);
+    if (eXsltVersion == null)
+    {
+      aErrorList.add (SingleError.builderError ()
+                                 .errorFieldName (aXSLTRes.getPath ())
+                                 .errorText (sDeclaredVersion == null ? "The XSLT of " +
+                                                                        sContext +
+                                                                        " declares no XSLT version or cannot be read"
+                                                                      : "The XSLT of " +
+                                                                        sContext +
+                                                                        " declares the unsupported XSLT version '" +
+                                                                        sDeclaredVersion +
+                                                                        "'")
+                                 .build ());
+      return null;
+    }
+
+    // The XSLT processor must be able to run it (an unknown processor is reported elsewhere)
+    final ISchematronXsltProcessor aXsltProcessor = SchematronXsltProcessorRegistry.getProcessorOfID (sXsltProcessor != null ? sXsltProcessor
+                                                                                                                             : DEFAULT_XSLT_PROCESSOR);
+    if (aXsltProcessor != null && !aXsltProcessor.isXsltVersionSupported (eXsltVersion))
+    {
+      aErrorList.add (SingleError.builderError ()
+                                 .errorFieldName (aXSLTRes.getPath ())
+                                 .errorText ("The XSLT of " +
+                                             sContext +
+                                             " declares XSLT " +
+                                             eXsltVersion.getID () +
+                                             ", but the XSLT processor '" +
+                                             aXsltProcessor.getID () +
+                                             "' supports at most XSLT " +
+                                             aXsltProcessor.getMaxSupportedXsltVersion ().getID ())
+                                 .build ());
+      return null;
+    }
+
+    return switch (eXsltVersion)
+    {
+      case XSLT_1_0 -> EValidationType.SCHEMATRON_XSLT1;
+      case XSLT_2_0 -> EValidationType.SCHEMATRON_XSLT2;
+      case XSLT_3_0 -> EValidationType.SCHEMATRON_XSLT3;
+    };
   }
 
   /**
@@ -468,8 +535,13 @@ public class DefaultVESLoaderSchematron implements IVESLoaderSchematron
                                        .build ());
           }
 
-          // Simple
-          eVT = EValidationType.SCHEMATRON_XSLT2;
+          // The validation type follows the XSLT version declared by the stylesheet
+          eVT = _getPrebuiltXsltValidationType (aRepoRes,
+                                                aSCH.getXsltProcessor (),
+                                                "Schematron resource type '" + sResourceType + "'",
+                                                aErrorList);
+          if (eVT == null)
+            continue;
           aBuilder.validationType (eVT);
 
           if (!_applyXsltProcessor (aBuilder,

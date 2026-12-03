@@ -537,6 +537,8 @@ All executors are immutable now, so the setters were replaced with `getWith...` 
 
 * The prebuilt XSLT types `SCHEMATRON_XSLT1`, `SCHEMATRON_XSLT2` and `SCHEMATRON_XSLT3` now check the `version` the stylesheet declares: it must be the version of the type or a lower one.
   A stylesheet that declares XSLT 3.0 must therefore use `SCHEMATRON_XSLT3`, and a stylesheet without a `version` is reported as an error.
+* The VES engine derives the type of a prebuilt XSLT (resource type `xslt`) from the declared version, so results may now show `schematron-xslt1` or `schematron-xslt3` instead of `schematron-xslt2`.
+  A VES whose stylesheet declares no or an unknown version no longer loads.
 
 ## JSON and XML output (`phive-result`)
 
@@ -645,6 +647,8 @@ v13.0.0 - work in progress
 * `ValidationExecutorSchematron` now supports the validation types `SCHEMATRON_XSLT1` and `SCHEMATRON_XSLT3` for prebuilt XSLTs (in addition to `SCHEMATRON_XSLT2`); new builder methods `ValidationExecutorSchematronBuilder.xslt1` and `xslt3`
 * The prebuilt XSLT validation types `SCHEMATRON_XSLT1`, `SCHEMATRON_XSLT2` and `SCHEMATRON_XSLT3` now check the XSLT version: the stylesheet must declare the version of the type or a lower one (XSLT 1.0 runs with the backwards compatible behaviour), and the XSLT processor must support it.
   Otherwise the validation result contains an error. Stylesheets without a `version` are rejected as well. `SCHEMATRON_OIOUBL` is not checked
+* The VES engine determines the validation type of a prebuilt XSLT (resource type `xslt`) from the XSLT version declared by the stylesheet: `SCHEMATRON_XSLT1`, `SCHEMATRON_XSLT2` or `SCHEMATRON_XSLT3` (was always `SCHEMATRON_XSLT2`).
+  A stylesheet without a version, with an unknown version or with a version the selected XSLT processor cannot run is a loading error
 * Removed `EValidationType.SCHEMATRON_SCH_ISO_XSLT1`, which was never supported - use `SCHEMATRON_SCH_ISO_XSLT2` instead
 * The constructor of `ValidationExecutorSchematron` now rejects validation types it cannot execute (new method `isValidationTypeSupported`); previously this failed only at validation time
 * Added the validity `EExtendedValidity.NOT_APPLICABLE` (ID `not-applicable`) for a validation layer that does not apply to the document, because its prerequisite or precondition is not fulfilled (XSD, Schematron and partial executors).
