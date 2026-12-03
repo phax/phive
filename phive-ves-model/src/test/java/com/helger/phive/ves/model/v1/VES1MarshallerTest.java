@@ -16,6 +16,7 @@
  */
 package com.helger.phive.ves.model.v1;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 
@@ -80,5 +81,24 @@ public final class VES1MarshallerTest
                            "<partial><xpath>/a:root</xpath></partial>" +
                            "</partialRequires>" +
                            sSuffix));
+  }
+
+  @Test
+  public void testEdifactWildcard ()
+  {
+    final String sPrefix = "<ves xmlns='urn:com:helger:phive:ves:v1.0'>" +
+                           "<groupId>com.example</groupId><artifactId>a</artifactId><version>1.0</version>" +
+                           "<name>Test</name>" +
+                           "<edifact><directory>D96A</directory><message>DESADV</message>";
+    final String sSuffix = "</edifact></ves>";
+    final VES1Marshaller m = new VES1Marshaller ();
+
+    assertNotNull (m.read (sPrefix + sSuffix));
+    // Since 1.0.0 elements of other namespaces are allowed at the end
+    final VesType aVES = m.read (sPrefix + "<x:ext xmlns:x='urn:example'>any</x:ext><x:ext2 xmlns:x='urn:example' />" + sSuffix);
+    assertNotNull (aVES);
+    assertEquals (2, aVES.getEdifact ().getAny ().size ());
+    // But not of the VES namespace
+    assertNull (m.read (sPrefix + "<foo />" + sSuffix));
   }
 }

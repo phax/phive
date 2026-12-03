@@ -560,6 +560,8 @@ v13.0.0 - work in progress
 * `ValidationSourceXMLReadableResource.writeTo` writes the original bytes of the resource, if it can be read multiple times (was the serialised DOM), and has a new constructor with an explicit system ID.
   Restoring an XML validation source from JSON or XML keeps the original bytes as well
 * `EPhiveResultLabel`: fixed the German labels of `ARTIFACT_TYPE` ("Artefakttyp"), `ARTIFACT_PATH` ("Artefaktpfad") and `FOOTER_SUFFIX` ("Open-Source-Bibliothek"), and removed the unused labels `LINE`, `COLUMN` and `FALSE`
+* The VES XML Schema `ves-1.0.xsd` is final as version `1.0.0`; from now on only backwards compatible additions are made.
+  The `edifact` element now allows elements of other namespaces at the end (`xs:any`), and the documentation of the `ves` element was fixed
 * A VES is no longer loaded if one of its validation layers fails to load (e.g. one of several Schematrons); previously the VES was loaded with the remaining layers only
 * The VES engine no longer reports a circular dependency if the same VES is required multiple times without a cycle (e.g. via `requires` and `partialRequires`), or if a lazily loaded requirement is loaded again.
   `VESLoader.VESLoaderStatus` now contains the chain of VES that are currently being loaded (`pushVESID`/`popVESID` instead of `addVESID`); `getDepedencyChain` was renamed to `getDependencyChain`
