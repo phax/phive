@@ -61,9 +61,9 @@ public enum EPhiveResultLabel implements IHasDisplayText
   /** Validation layer heading */
   VALIDATION_LAYER ("Validierungsebene", "Validation Layer"),
   /** "Artifact Type" label */
-  ARTIFACT_TYPE ("Artifakttyp", "Artifact Type"),
+  ARTIFACT_TYPE ("Artefakttyp", "Artifact Type"),
   /** "Artifact Path" label */
-  ARTIFACT_PATH ("Artifaktpfad", "Artifact Path"),
+  ARTIFACT_PATH ("Artefaktpfad", "Artifact Path"),
   /** "Severity" table header */
   SEVERITY ("Schweregrad", "Severity"),
   /** "Highest Severity" table header */
@@ -89,14 +89,9 @@ public enum EPhiveResultLabel implements IHasDisplayText
   UNCLEAR ("Unklar", "Unclear"),
   /** "Interrupted" label */
   INTERRUPTED ("Abgebrochen", "Interrupted"),
-  /** "Line" label */
-  LINE ("Zeile", "Line"),
-  /** "Column" label */
-  COLUMN ("Spalte", "Column"),
   /** "Deprecated" label */
   DEPRECATED ("Veraltet", "Deprecated"),
   TRUE ("Wahr", "True"),
-  FALSE ("Falsch", "False"),
   MILLISECONDS_SUFFIX (" ms", " ms"),
   /** "Source Data" section heading */
   SOURCE_DATA ("Quelldaten", "Source Data"),
@@ -123,7 +118,7 @@ public enum EPhiveResultLabel implements IHasDisplayText
   /** Footer text before the phive link */
   FOOTER_PREFIX ("Dieser Bericht wurde mit der ", "This report was created with the "),
   /** Footer text after the phive link */
-  FOOTER_SUFFIX (" Opensource Bibliothek erstellt", " open source library");
+  FOOTER_SUFFIX (" Open-Source-Bibliothek erstellt", " open source library");
 
   private final IMultilingualText m_aTP;
 

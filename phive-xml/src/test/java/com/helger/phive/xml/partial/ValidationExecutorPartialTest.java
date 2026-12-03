@@ -205,7 +205,7 @@ public final class ValidationExecutorPartialTest
                                                                                             null)
                                                                             .createVES ();
     assertNotNull (aVES);
-    assertEquals (1, aVES.executors ().size ());
+    assertEquals (1, aVES.getAllExecutors ().size ());
 
     ValidationResultList aResults = ValidationExecutionManager.executeValidation (aVES,
                                                                                   ValidationSourceXML.create (null,

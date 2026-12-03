@@ -41,7 +41,7 @@ public class ValidationSourceXML extends AbstractValidationSource implements IVa
 {
   private final Supplier <Node> m_aNodeFactory;
   // Status vars
-  private Node m_aNode;
+  private volatile Node m_aNode;
 
   public ValidationSourceXML (@Nullable final String sSystemID,
                               @NonNull final Node aFixedNode,
@@ -66,8 +66,13 @@ public class ValidationSourceXML extends AbstractValidationSource implements IVa
     Node ret = m_aNode;
     if (ret == null)
     {
-      // Invoke only if necessary
-      ret = m_aNode = m_aNodeFactory.get ();
+      // Invoke only if necessary, and only once also if called from multiple threads
+      synchronized (this)
+      {
+        ret = m_aNode;
+        if (ret == null)
+          ret = m_aNode = m_aNodeFactory.get ();
+      }
     }
     return ret;
   }

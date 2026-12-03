@@ -23,7 +23,6 @@ import org.jspecify.annotations.NonNull;
 import com.helger.annotation.Nonempty;
 import com.helger.annotation.concurrent.Immutable;
 import com.helger.annotation.style.ReturnsMutableCopy;
-import com.helger.annotation.style.ReturnsMutableObject;
 import com.helger.base.enforce.ValueEnforcer;
 import com.helger.base.hashcode.HashCodeGenerator;
 import com.helger.base.tostring.ToStringGenerator;
@@ -86,13 +85,6 @@ public class ValidationExecutorSetAliasReadOnly <SOURCETYPE extends IValidationS
   public final Iterator <IValidationExecutor <SOURCETYPE>> iterator ()
   {
     return m_aVES.iterator ();
-  }
-
-  @NonNull
-  @ReturnsMutableObject
-  public final ICommonsList <IValidationExecutor <SOURCETYPE>> executors ()
-  {
-    return m_aVES.executors ();
   }
 
   @NonNull

@@ -554,6 +554,12 @@ v13.0.0 - work in progress
     * `IVESLoaderXSD.loadXSD` may return `null` if loading failed (as the default implementation always did)
     * `VESLoader.isValidMetadataKey`, `isValidMetadataValue` and the `METADATA_...` constants moved to the new class `VESMetadataHelper`
 * New method `IPseudoVersionResolver.getOfPseudoVersion` that maps a pseudo version onto the respective method; used by `ValidationExecutorSetRegistry` and the VES loader
+* `IValidationExecutorSet.executors ()` (the mutable list) moved to `IValidationExecutorSetMutable`; use `getAllExecutors ()` on the read-only interface
+* `ValidationResult` and `ValidationSummary` are now records (with `equals` and `hashCode`); the existing getters are kept
+* `ValidationSourceXML.getNode ()` parses a lazily provided node only once, also if called from multiple threads
+* `ValidationSourceXMLReadableResource.writeTo` writes the original bytes of the resource, if it can be read multiple times (was the serialised DOM), and has a new constructor with an explicit system ID.
+  Restoring an XML validation source from JSON or XML keeps the original bytes as well
+* `EPhiveResultLabel`: fixed the German labels of `ARTIFACT_TYPE` ("Artefakttyp"), `ARTIFACT_PATH` ("Artefaktpfad") and `FOOTER_SUFFIX` ("Open-Source-Bibliothek"), and removed the unused labels `LINE`, `COLUMN` and `FALSE`
 * A VES is no longer loaded if one of its validation layers fails to load (e.g. one of several Schematrons); previously the VES was loaded with the remaining layers only
 * The VES engine no longer reports a circular dependency if the same VES is required multiple times without a cycle (e.g. via `requires` and `partialRequires`), or if a lazily loaded requirement is loaded again.
   `VESLoader.VESLoaderStatus` now contains the chain of VES that are currently being loaded (`pushVESID`/`popVESID` instead of `addVESID`); `getDepedencyChain` was renamed to `getDependencyChain`

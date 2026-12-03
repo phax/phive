@@ -34,6 +34,7 @@ import com.helger.io.resource.FileSystemResource;
 import com.helger.io.resource.IReadableResource;
 import com.helger.io.resource.URLResource;
 import com.helger.io.resource.inmemory.IMemoryReadableResource;
+import com.helger.io.resource.inmemory.ReadableResourceByteArray;
 import com.helger.io.resource.wrapped.IWrappedReadableResource;
 import com.helger.phive.api.severity.PhiveSeverityHelper;
 import com.helger.phive.api.source.IValidationSource;
@@ -41,6 +42,7 @@ import com.helger.phive.api.source.IValidationSourceBinary;
 import com.helger.phive.api.source.ValidationSourceBinary;
 import com.helger.phive.xml.source.IValidationSourceXML;
 import com.helger.phive.xml.source.ValidationSourceXML;
+import com.helger.phive.xml.source.ValidationSourceXMLReadableResource;
 import com.helger.xml.serialize.read.DOMReader;
 
 /**
@@ -155,8 +157,10 @@ public final class PhiveResultHelper
                                                                               : ValidationSourceBinary.create (sSystemID,
                                                                                                                aPayloadBytes);
       case IValidationSourceXML.VALIDATION_SOURCE_TYPE ->
-          // Parse on demand only
-          new ValidationSourceXML (sSystemID, () -> DOMReader.readXMLDOM (aPayloadBytes), bIsPartialSource);
+          // Keep the original bytes if possible, so that they can be written again unchanged
+          bIsPartialSource ? new ValidationSourceXML (sSystemID, () -> DOMReader.readXMLDOM (aPayloadBytes), true)
+                           : new ValidationSourceXMLReadableResource (new ReadableResourceByteArray (aPayloadBytes),
+                                                                      sSystemID);
       default ->
       {
         LOGGER.warn ("Unsupported Validation Source Type ID '" + sValidationSourceTypeID + "'");

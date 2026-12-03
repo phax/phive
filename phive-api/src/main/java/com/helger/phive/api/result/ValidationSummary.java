@@ -28,51 +28,66 @@ import com.helger.phive.api.severity.PhiveSeverityHelper;
 import com.helger.phive.api.validity.EExtendedValidity;
 
 /**
- * Helper class to create the summary from a {@link ValidationResultList}.
+ * Derived counters across an entire {@link ValidationResultList}. Created via
+ * {@link #create(ValidationResultList)}. Since 13.0.0 it is a record; the getters are kept.
  *
+ * @param warningCount
+ *        The number of warnings.
+ * @param errorCount
+ *        The number of errors.
+ * @param validationInterrupted
+ *        <code>true</code> if at least one layer was skipped.
+ * @param mostSevereErrorLevel
+ *        The most severe error level. May not be <code>null</code>.
  * @author Philip Helger
  * @since 12.0.0
  */
 @Immutable
-public final class ValidationSummary
+public record ValidationSummary (@Nonnegative int warningCount,
+                                 @Nonnegative int errorCount,
+                                 boolean validationInterrupted,
+                                 @NonNull IErrorLevel mostSevereErrorLevel)
 {
-  private final int m_nWarnings;
-  private final int m_nErrors;
-  private final boolean m_bValidationInterrupted;
-  private final IErrorLevel m_aMostSevere;
-
-  private ValidationSummary (@Nonnegative final int nWarnings,
-                             @Nonnegative final int nErrors,
-                             final boolean bValidationInterrupted,
-                             @NonNull final IErrorLevel aMostSevere)
+  public ValidationSummary
   {
-    m_nWarnings = nWarnings;
-    m_nErrors = nErrors;
-    m_bValidationInterrupted = bValidationInterrupted;
-    m_aMostSevere = aMostSevere;
+    ValueEnforcer.isGE0 (warningCount, "WarningCount");
+    ValueEnforcer.isGE0 (errorCount, "ErrorCount");
+    ValueEnforcer.notNull (mostSevereErrorLevel, "MostSevereErrorLevel");
   }
 
+  /**
+   * @return The number of items considered a warning. Always &ge; 0.
+   */
   @Nonnegative
   public int getWarningCount ()
   {
-    return m_nWarnings;
+    return warningCount;
   }
 
+  /**
+   * @return The number of items considered an error. Always &ge; 0.
+   */
   @Nonnegative
   public int getErrorCount ()
   {
-    return m_nErrors;
+    return errorCount;
   }
 
+  /**
+   * @return <code>true</code> if at least one layer was skipped, because a previous layer failed.
+   */
   public boolean isValidationInterrupted ()
   {
-    return m_bValidationInterrupted;
+    return validationInterrupted;
   }
 
+  /**
+   * @return The most severe error level across all layers. Never <code>null</code>.
+   */
   @NonNull
   public IErrorLevel getMostSevereErrorLevel ()
   {
-    return m_aMostSevere;
+    return mostSevereErrorLevel;
   }
 
   @NonNull

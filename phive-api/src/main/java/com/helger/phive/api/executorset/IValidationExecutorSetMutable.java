@@ -18,7 +18,9 @@ package com.helger.phive.api.executorset;
 
 import org.jspecify.annotations.NonNull;
 
+import com.helger.annotation.style.ReturnsMutableObject;
 import com.helger.base.state.EChange;
+import com.helger.collection.commons.ICommonsList;
 import com.helger.phive.api.executor.IValidationExecutor;
 import com.helger.phive.api.source.IValidationSource;
 
@@ -33,6 +35,14 @@ import com.helger.phive.api.source.IValidationSource;
 public interface IValidationExecutorSetMutable <SOURCETYPE extends IValidationSource> extends
                                                IValidationExecutorSet <SOURCETYPE>
 {
+  /**
+   * @return The mutable list with all validation executors. Never <code>null</code> but maybe
+   *         empty. Since 13.0.0 only part of the mutable interface.
+   */
+  @NonNull
+  @ReturnsMutableObject
+  ICommonsList <IValidationExecutor <SOURCETYPE>> executors ();
+
   /**
    * Add a single executor.
    *
