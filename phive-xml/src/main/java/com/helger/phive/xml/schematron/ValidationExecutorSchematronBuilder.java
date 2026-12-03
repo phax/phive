@@ -53,6 +53,7 @@ public class ValidationExecutorSchematronBuilder implements IBuilder <Validation
   private boolean m_bStopValidationOnError;
   private boolean m_bStopValidationOnErrorSet;
   private ICommonsMap <String, CustomErrorDetails> m_aCustomErrorDetails;
+  private boolean m_bValidateSVRL = ValidationExecutorSchematron.DEFAULT_VALIDATE_SVRL;
   private String m_sPhase;
   private final ICommonsOrderedMap <String, String> m_aParameters = new CommonsLinkedHashMap <> ();
   private ISchematronXsltProcessor m_aXsltProcessor;
@@ -77,6 +78,10 @@ public class ValidationExecutorSchematronBuilder implements IBuilder <Validation
     m_bCacheSchematron = aSrc.isCacheArtefact ();
     m_bStopValidationOnError = aSrc.isStopValidationOnError ();
     m_bStopValidationOnErrorSet = true;
+    final ICommonsMap <String, CustomErrorDetails> aCustomErrorDetails = aSrc.getAllCustomErrorDetails ();
+    if (aCustomErrorDetails.isNotEmpty ())
+      m_aCustomErrorDetails = aCustomErrorDetails;
+    m_bValidateSVRL = aSrc.isValidateSVRL ();
     m_sPhase = aSrc.getPhase ();
     m_aParameters.putAll (aSrc.getAllParameters ());
     m_aXsltProcessor = aSrc.getXsltProcessor ();
@@ -215,6 +220,22 @@ public class ValidationExecutorSchematronBuilder implements IBuilder <Validation
   }
 
   /**
+   * Enable or disable the XML Schema validation of the created SVRL.
+   *
+   * @param b
+   *        <code>true</code> to validate the SVRL, <code>false</code> to not do it.
+   * @return this for chaining
+   * @see ValidationExecutorSchematron#setValidateSVRL(boolean)
+   * @since 13.0.0
+   */
+  @NonNull
+  public ValidationExecutorSchematronBuilder validateSVRL (final boolean b)
+  {
+    m_bValidateSVRL = b;
+    return this;
+  }
+
+  /**
    * Set the Schematron phase to be used. Only supported by the validation types that work on a
    * Schematron, not by prebuilt XSLTs.
    *
@@ -324,6 +345,7 @@ public class ValidationExecutorSchematronBuilder implements IBuilder <Validation
       ret.setStopValidationOnError (m_bStopValidationOnError);
     if (m_aCustomErrorDetails != null)
       ret.addCustomErrorDetails (m_aCustomErrorDetails);
+    ret.setValidateSVRL (m_bValidateSVRL);
     ret.setPhase (m_sPhase);
     ret.addParameters (m_aParameters);
     ret.setXsltProcessor (m_aXsltProcessor);

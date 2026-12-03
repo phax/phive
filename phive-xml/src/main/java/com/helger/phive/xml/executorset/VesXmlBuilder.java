@@ -19,7 +19,6 @@ package com.helger.phive.xml.executorset;
 import java.time.OffsetDateTime;
 import java.util.Collection;
 import java.util.List;
-
 import javax.xml.namespace.NamespaceContext;
 
 import org.jspecify.annotations.NonNull;
@@ -42,7 +41,6 @@ import com.helger.phive.api.executorset.IValidationExecutorSet;
 import com.helger.phive.api.executorset.IValidationExecutorSetRegistry;
 import com.helger.phive.api.executorset.ValidationExecutorSet;
 import com.helger.phive.api.executorset.ValidationExecutorSetAliasReadOnly;
-import com.helger.phive.api.executorset.status.EValidationExecutorStatusType;
 import com.helger.phive.api.executorset.status.IValidationExecutorSetStatus;
 import com.helger.phive.api.executorset.status.ValidationExecutorSetStatus;
 import com.helger.phive.xml.partial.ValidationExecutorPartial;
@@ -428,6 +426,38 @@ public class VesXmlBuilder
   }
 
   /**
+   * Apply the custom error levels on the provided executor. Schematron executors are cloned and get
+   * the custom error levels, partial executors are cloned with the custom error levels applied on
+   * the wrapped executor, all other executors are returned unchanged.
+   *
+   * @param aVE
+   *        The executor to apply the custom error levels on. May not be <code>null</code>.
+   * @param aCustomErrorLevels
+   *        The custom error levels to apply. May not be <code>null</code>.
+   * @return The executor to use. Never <code>null</code>.
+   */
+  @NonNull
+  private static IValidationExecutor <IValidationSourceXML> _applyCustomErrorLevelsRecursive (@NonNull final IValidationExecutor <IValidationSourceXML> aVE,
+                                                                                               @NonNull final ICommonsMap <String, CustomErrorDetails> aCustomErrorLevels)
+  {
+    return switch (aVE)
+    {
+      case final ValidationExecutorSchematron aSch -> aSch.getClone ().addCustomErrorDetails (aCustomErrorLevels);
+      case final ValidationExecutorPartial aPartial ->
+      {
+        final ValidationExecutorPartial ret = new ValidationExecutorPartial (_applyCustomErrorLevelsRecursive (aPartial.getWrappedExecutor (),
+                                                                                                              aCustomErrorLevels),
+                                                                             aPartial.getContext (),
+                                                                             aPartial.getPrerequisiteXPathString (),
+                                                                             aPartial.getPrerequisiteNamespaceContext ());
+        ret.setStopValidationOnError (aPartial.isStopValidationOnError ());
+        yield ret;
+      }
+      default -> aVE;
+    };
+  }
+
+  /**
    * Build the {@link ValidationExecutorSet} from the configured properties without registering it.
    * Requires that {@link #vesID(DVRCoordinate)}, a display name (via {@link #displayName(String)}
    * or {@link #displayNamePrefix(String)}), and a status have been set.
@@ -447,8 +477,7 @@ public class VesXmlBuilder
     // Build the status
     final IValidationExecutorSetStatus aStatus = ValidationExecutorSetStatus.builder ()
                                                                             .statusLastModificationNow ()
-                                                                            .type (m_bIsDeprecated ? EValidationExecutorStatusType.DEPRECATED
-                                                                                                   : EValidationExecutorStatusType.VALID)
+                                                                            .deprecated (m_bIsDeprecated)
                                                                             .validFrom (m_aValidFrom)
                                                                             .validTo (m_aValidTo)
                                                                             .build ();
@@ -459,15 +488,10 @@ public class VesXmlBuilder
       // If derived, copy all executors from the base VES first
       for (final IValidationExecutor <IValidationSourceXML> aVE : m_aBaseVES)
       {
-        if (aVE instanceof final ValidationExecutorSchematron aSch)
+        if (m_aCustomErrorLevels != null && m_aCustomErrorLevels.isNotEmpty ())
         {
-          if (m_aCustomErrorLevels != null && m_aCustomErrorLevels.isNotEmpty ())
-          {
-            // Explicitly apply the custom error levels
-            aVES.addExecutor (aSch.getClone ().addCustomErrorDetails (m_aCustomErrorLevels));
-          }
-          else
-            aVES.addExecutor (aSch);
+          // Explicitly apply the custom error levels
+          aVES.addExecutor (_applyCustomErrorLevelsRecursive (aVE, m_aCustomErrorLevels));
         }
         else
           aVES.addExecutor (aVE);

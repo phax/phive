@@ -132,12 +132,21 @@ public class ValidationExecutorSchematronBuilderTest
                                                                                              .resource (RES)
                                                                                              .prerequisiteXPath ("/test")
                                                                                              .cacheSchematron (false)
+                                                                                             .customErrorDetail ("err1",
+                                                                                                                 CustomErrorDetails.of (EErrorLevel.WARN))
+                                                                                             .validateSVRL (true)
                                                                                              .build ();
+    assertTrue (aOriginal.isValidateSVRL ());
     final ValidationExecutorSchematron aCopy = new ValidationExecutorSchematronBuilder (aOriginal).build ();
     assertNotNull (aCopy);
     assertEquals (EValidationType.SCHEMATRON_PURE_XPATH2, aCopy.getValidationArtefact ().getValidationType ());
     assertEquals ("/test", aCopy.getPrerequisiteXPath ());
     assertFalse (aCopy.isCacheArtefact ());
+    // Previously lost when copying
+    assertEquals (aOriginal.getAllCustomErrorDetails (), aCopy.getAllCustomErrorDetails ());
+    assertEquals (1, aCopy.getAllCustomErrorDetails ().size ());
+    assertTrue (aCopy.isValidateSVRL ());
+    assertEquals (aOriginal, aCopy);
   }
 
   @Test (expected = IllegalStateException.class)

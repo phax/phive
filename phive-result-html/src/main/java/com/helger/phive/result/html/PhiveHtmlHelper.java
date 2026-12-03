@@ -736,7 +736,8 @@ public class PhiveHtmlHelper
     }
     {
       final IMicroElement eMeta = eHead.addElement ("meta");
-      eMeta.setAttribute ("generator", "phive v" + CPhiveVersion.BUILD_VERSION);
+      eMeta.setAttribute ("name", "generator");
+      eMeta.setAttribute ("content", "phive v" + CPhiveVersion.BUILD_VERSION);
     }
     {
       final IMicroElement eTitle = eHead.addElement ("title");

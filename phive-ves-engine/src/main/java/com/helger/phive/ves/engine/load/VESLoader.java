@@ -20,7 +20,6 @@ import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.util.Locale;
 import java.util.Set;
-
 import javax.xml.xpath.XPath;
 import javax.xml.xpath.XPathExpression;
 
@@ -32,6 +31,8 @@ import org.slf4j.LoggerFactory;
 import com.helger.annotation.Nonempty;
 import com.helger.annotation.concurrent.GuardedBy;
 import com.helger.annotation.concurrent.ThreadSafe;
+import com.helger.annotation.style.ReturnsMutableCopy;
+import com.helger.base.clone.ICloneable;
 import com.helger.base.concurrent.SimpleReadWriteLock;
 import com.helger.base.enforce.ValueEnforcer;
 import com.helger.base.state.ESuccess;
@@ -40,10 +41,8 @@ import com.helger.base.string.StringImplode;
 import com.helger.base.timing.StopWatch;
 import com.helger.collection.commons.CommonsArrayList;
 import com.helger.collection.commons.CommonsLinkedHashMap;
-import com.helger.collection.commons.CommonsLinkedHashSet;
 import com.helger.collection.commons.ICommonsList;
 import com.helger.collection.commons.ICommonsOrderedMap;
-import com.helger.collection.commons.ICommonsSet;
 import com.helger.datetime.helper.PDTFactory;
 import com.helger.diagnostics.error.IError;
 import com.helger.diagnostics.error.SingleError;
@@ -302,27 +301,98 @@ public final class VESLoader
     return this;
   }
 
+  /**
+   * The internal loader status. It contains the chain of VESIDs that are currently being loaded, to
+   * detect circular dependencies. A VESID is added when its loading starts and removed when its
+   * loading finished, so that the same VES may be required multiple times (e.g. by sibling
+   * requirements), as long as it is not part of its own requirement chain.
+   */
   @ThreadSafe
-  public static final class VESLoaderStatus
+  public static final class VESLoaderStatus implements ICloneable <VESLoaderStatus>
   {
     private final SimpleReadWriteLock m_aRWLock = new SimpleReadWriteLock ();
     @GuardedBy ("m_aRWLock")
-    private final ICommonsSet <DVRCoordinate> m_aLoaded = new CommonsLinkedHashSet <> ();
+    private final ICommonsList <DVRCoordinate> m_aChain = new CommonsArrayList <> ();
 
-    @NonNull
-    public ESuccess addVESID (@NonNull final DVRCoordinate aVESID)
+    public VESLoaderStatus ()
+    {}
+
+    private VESLoaderStatus (@NonNull final VESLoaderStatus aOther)
     {
-      return ESuccess.valueOf (m_aRWLock.writeLockedBoolean (() -> m_aLoaded.add (aVESID)));
+      m_aChain.addAll (aOther.m_aRWLock.readLockedGet (aOther.m_aChain::getClone));
+    }
+
+    /**
+     * @return <code>true</code> if no VES is currently being loaded.
+     * @since 13.0.0
+     */
+    public boolean isEmpty ()
+    {
+      return m_aRWLock.readLockedBoolean (m_aChain::isEmpty);
+    }
+
+    /**
+     * Mark the start of loading the provided VESID.
+     *
+     * @param aVESID
+     *        The VESID to be loaded. May not be <code>null</code>.
+     * @return {@link ESuccess#FAILURE} if the VESID is already part of the current loading chain,
+     *         which means there is a circular dependency.
+     * @since 13.0.0
+     */
+    @NonNull
+    public ESuccess pushVESID (@NonNull final DVRCoordinate aVESID)
+    {
+      ValueEnforcer.notNull (aVESID, "VESID");
+      return m_aRWLock.writeLockedGet ( () -> {
+        if (m_aChain.contains (aVESID))
+          return ESuccess.FAILURE;
+        m_aChain.add (aVESID);
+        return ESuccess.SUCCESS;
+      });
+    }
+
+    /**
+     * Mark the end of loading the provided VESID. Must be called exactly once for every successful
+     * call to {@link #pushVESID(DVRCoordinate)}.
+     *
+     * @param aVESID
+     *        The VESID that was loaded. May not be <code>null</code>.
+     * @since 13.0.0
+     */
+    public void popVESID (@NonNull final DVRCoordinate aVESID)
+    {
+      ValueEnforcer.notNull (aVESID, "VESID");
+      m_aRWLock.writeLocked ( () -> {
+        if (m_aChain.isEmpty () || !m_aChain.getLastOrNull ().equals (aVESID))
+          throw new IllegalStateException ("The VESID '" +
+                                           aVESID.getAsSingleID () +
+                                           "' is not the last one in the loading chain " +
+                                           m_aChain);
+        m_aChain.removeLastOrNull ();
+      });
     }
 
     @NonNull
     @Nonempty
-    public String getDepedencyChain (@Nullable final DVRCoordinate aLastOne)
+    public String getDependencyChain (@Nullable final DVRCoordinate aLastOne)
     {
-      final ICommonsList <DVRCoordinate> aList = m_aLoaded.getCopyAsList ();
+      final ICommonsList <DVRCoordinate> aList = m_aRWLock.readLockedGet (m_aChain::getClone);
       if (aLastOne != null)
         aList.add (aLastOne);
       return StringImplode.imploder ().source (aList, x -> "'" + x.getAsSingleID () + "'").separator (" -> ").build ();
+    }
+
+    /**
+     * @return A copy of this status, with the current loading chain. Used for deferred loading of
+     *         requirements, which happens after the loading of the requiring VES finished.
+     * @since 13.0.0
+     */
+    @NonNull
+    @ReturnsMutableCopy
+    public VESLoaderStatus getClone ()
+    {
+      return new VESLoaderStatus (this);
     }
   }
 
@@ -711,11 +781,15 @@ public final class VESLoader
       else
       {
         // Lazy loading
+        // The loading chain at this point - each deferred load works on its own copy
+        final VESLoaderStatus aLoaderStatusSnapshot = aLoaderStatus.getClone ();
         ret.setLazyRequires (aSrcRequiredVES, aLocalErrorList -> {
           // Use this deferred loader, to ensure the same surrounding VESLoader
           // instance is used
           // Recursive load required artefact; required to have this in scope
-          final LoadedVES aLoadedRequirement = _loadRequiredVES (aSrcRequiredVES, aLoaderStatus, aLocalErrorList);
+          final LoadedVES aLoadedRequirement = _loadRequiredVES (aSrcRequiredVES,
+                                                                 aLoaderStatusSnapshot.getClone (),
+                                                                 aLocalErrorList);
           if (aLoadedRequirement == null)
           {
             throw new VESLoadingException ("Failed to load required VESID '" +
@@ -783,8 +857,12 @@ public final class VESLoader
       else
       {
         // Lazy loading
+        // The loading chain at this point - each deferred load works on its own copy
+        final VESLoaderStatus aLoaderStatusSnapshot = aLoaderStatus.getClone ();
         ret.addLazyPartialRequires (aPartialRequiredVES, aLocalErrorList -> {
-          final LoadedVES aLoadedRequirement = _loadRequiredVES (aSrcRequiredVES, aLoaderStatus, aLocalErrorList);
+          final LoadedVES aLoadedRequirement = _loadRequiredVES (aSrcRequiredVES,
+                                                                 aLoaderStatusSnapshot.getClone (),
+                                                                 aLocalErrorList);
           if (aLoadedRequirement == null)
           {
             throw new VESLoadingException ("Failed to load partially required VESID '" +
@@ -807,6 +885,9 @@ public final class VESLoader
       return m_aRepo.read (aRepoKey);
     };
 
+    // Errors of the executor loaders are collected separately, so that a VES with a failed
+    // validation layer is not returned with the remaining layers only
+    final ErrorList aExecutorErrors = new ErrorList ();
     if (aSrcVes.getXsd () != null)
     {
       // XSD
@@ -816,14 +897,14 @@ public final class VESLoader
         ret.addExecutor (aLoader.loadXSD (m_aRepo,
                                           aSrcVes.getXsd (),
                                           aLoadingRequiredVES,
-                                          aLoadingErrors,
+                                          aExecutorErrors,
                                           aAsyncLoader));
       }
       else
       {
-        aLoadingErrors.add (SingleError.builderError ()
-                                       .errorText ("The VES contains an XSD element, but no XSD loader is present")
-                                       .build ());
+        aExecutorErrors.add (SingleError.builderError ()
+                                        .errorText ("The VES contains an XSD element, but no XSD loader is present")
+                                        .build ());
       }
     }
     else
@@ -836,14 +917,14 @@ public final class VESLoader
           ret.addExecutors (aLoader.loadSchematrons (m_aRepo,
                                                      aSrcVes.getSchematron (),
                                                      aLoadingRequiredVES,
-                                                     aLoadingErrors,
+                                                     aExecutorErrors,
                                                      aAsyncLoader));
         }
         else
         {
-          aLoadingErrors.add (SingleError.builderError ()
-                                         .errorText ("The VES contains a Schematron element, but no Schematron loader is present")
-                                         .build ());
+          aExecutorErrors.add (SingleError.builderError ()
+                                          .errorText ("The VES contains a Schematron element, but no Schematron loader is present")
+                                          .build ());
         }
       }
       else
@@ -856,18 +937,22 @@ public final class VESLoader
             ret.addExecutor (aLoader.loadEdifact (m_aRepo,
                                                   aSrcVes.getEdifact (),
                                                   aLoadingRequiredVES,
-                                                  aLoadingErrors,
+                                                  aExecutorErrors,
                                                   aAsyncLoader));
           }
           else
           {
-            aLoadingErrors.add (SingleError.builderError ()
-                                           .errorText ("The VES contains an Edifact element, but no Edifact loader is present")
-                                           .build ());
+            aExecutorErrors.add (SingleError.builderError ()
+                                            .errorText ("The VES contains an Edifact element, but no Edifact loader is present")
+                                            .build ());
           }
         }
         else
           throw new IllegalStateException ("Unsupported base syntax");
+
+    aLoadingErrors.addAll (aExecutorErrors);
+    if (aExecutorErrors.containsAtLeastOneError ())
+      return null;
 
     if (!ret.hasExecutor ())
     {
@@ -921,19 +1006,26 @@ public final class VESLoader
     LOGGER.info ("Trying to read VESID '" + aVESID.getAsSingleID () + "' directly");
 
     // Ensure the VESID is not yet in the loader chain
-    if (aLoaderStatus.addVESID (aVESID).isFailure ())
+    if (aLoaderStatus.pushVESID (aVESID).isFailure ())
     {
       aLoadingErrors.add (SingleError.builderError ()
                                      .errorText ("The VESID '" +
                                                  aVESID.getAsSingleID () +
-                                                 "' was already loaded. It seems like you have a circular dependency: " +
-                                                 aLoaderStatus.getDepedencyChain (aVESID))
+                                                 "' is already being loaded. It seems like you have a circular dependency: " +
+                                                 aLoaderStatus.getDependencyChain (aVESID))
                                      .build ());
       return null;
     }
 
-    // Convert to loaded VES
-    return convertToLoadedVES (aStatus, aVES, aLoaderStatus, aLoadingErrors);
+    try
+    {
+      // Convert to loaded VES
+      return convertToLoadedVES (aStatus, aVES, aLoaderStatus, aLoadingErrors);
+    }
+    finally
+    {
+      aLoaderStatus.popVESID (aVESID);
+    }
   }
 
   /**
@@ -1016,7 +1108,7 @@ public final class VESLoader
     ValueEnforcer.notNull (aLoaderStatus, "LoaderStatus");
     ValueEnforcer.notNull (aLoadingErrors, "LoadingErrors");
 
-    final boolean bIsRoot = aLoaderStatus.m_aLoaded.isEmpty ();
+    final boolean bIsRoot = aLoaderStatus.isEmpty ();
 
     // resolve eventual pseudo version here
     final DVRCoordinate aStaticVESID;
@@ -1047,23 +1139,26 @@ public final class VESLoader
                       "'");
     }
 
-    LOGGER.info ("Trying to read VESID " + aLoaderStatus.getDepedencyChain (aStaticVESID) + " from repository");
+    LOGGER.info ("Trying to read VESID " + aLoaderStatus.getDependencyChain (aStaticVESID) + " from repository");
+
+    // Ensure the VESID is not yet in the loader chain
+    if (aLoaderStatus.pushVESID (aStaticVESID).isFailure ())
+    {
+      // This is a circular dependency
+      aLoadingErrors.add (SingleError.builderError ()
+                                     .errorText ("The VESID '" +
+                                                 aStaticVESID.getAsSingleID () +
+                                                 "' is already being loaded. It seems like you have a circular dependency: " +
+                                                 aLoaderStatus.getDependencyChain (aStaticVESID))
+                                     .build ());
+      if (bIsRoot)
+        LOGGER.error ("Failed to load VESID '" + aStaticVESID.getAsSingleID () + "' from repository");
+      return null;
+    }
 
     LoadedVES ret = null;
     try
     {
-      // Ensure the VESID is not yet in the loader chain
-      if (aLoaderStatus.addVESID (aStaticVESID).isFailure ())
-      {
-        // This is a circular dependency
-        aLoadingErrors.add (SingleError.builderError ()
-                                       .errorText ("The VESID '" +
-                                                   aStaticVESID.getAsSingleID () +
-                                                   "' was already loaded. It seems like you have a circular dependency: " +
-                                                   aLoaderStatus.getDepedencyChain (aStaticVESID))
-                                       .build ());
-        return null;
-      }
 
       // Check if an explicit status is available
       final IValidationExecutorSetStatus aStatus;
@@ -1143,6 +1238,7 @@ public final class VESLoader
     }
     finally
     {
+      aLoaderStatus.popVESID (aStaticVESID);
       if (bIsRoot)
         if (ret == null)
           LOGGER.error ("Failed to load VESID '" + aStaticVESID.getAsSingleID () + "' from repository");

@@ -67,6 +67,19 @@ public final class PhiveHtmlHelperTest
   }
 
   @Test
+  public void testGeneratorMeta () throws DVRVersionException
+  {
+    final DVRCoordinate aVESID = DVRCoordinate.create ("group", "art", "1.0");
+    final ValidationExecutorSet <?> aVES = new ValidationExecutorSet <> (aVESID,
+                                                                         "My Test VES",
+                                                                         ValidationExecutorSetStatus.createValidNow ());
+    final String sHtml = new PhiveHtmlHelper (Locale.US).ves (aVES).createHtml (_createEmptyVRL ());
+    assertTrue (sHtml, sHtml.contains ("name=\"generator\""));
+    assertTrue (sHtml, sHtml.contains ("content=\"phive v"));
+    assertFalse (sHtml, sHtml.contains ("<meta generator="));
+  }
+
+  @Test
   public void testEmptyResultList () throws DVRVersionException
   {
     final Locale aDisplayLocale = Locale.US;

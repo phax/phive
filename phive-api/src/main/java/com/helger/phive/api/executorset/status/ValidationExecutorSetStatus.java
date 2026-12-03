@@ -50,7 +50,7 @@ import com.helger.phive.api.executorset.status.ValidationExecutorSetStatusHistor
 public class ValidationExecutorSetStatus implements IValidationExecutorSetStatus
 {
   private final OffsetDateTime m_aStatusLastModDT;
-  private final EValidationExecutorStatusType m_eType;
+  private final boolean m_bDeprecated;
   private final OffsetDateTime m_aValidFrom;
   private final OffsetDateTime m_aValidTo;
   private final String m_sDeprecationReason;
@@ -58,7 +58,7 @@ public class ValidationExecutorSetStatus implements IValidationExecutorSetStatus
   private final ICommonsList <ValidationExecutorSetStatusHistoryItem> m_aHistoryItems;
 
   public ValidationExecutorSetStatus (@NonNull final OffsetDateTime aStatusLastModDT,
-                                      @NonNull final EValidationExecutorStatusType eType,
+                                      final boolean bDeprecated,
                                       @Nullable final OffsetDateTime aValidFrom,
                                       @Nullable final OffsetDateTime aValidTo,
                                       @Nullable final String sDeprecationReason,
@@ -66,10 +66,9 @@ public class ValidationExecutorSetStatus implements IValidationExecutorSetStatus
                                       @Nullable final ICommonsList <ValidationExecutorSetStatusHistoryItem> aHistoryItems)
   {
     ValueEnforcer.notNull (aStatusLastModDT, "StatusLastModDT");
-    ValueEnforcer.notNull (eType, "Type");
 
     m_aStatusLastModDT = PDTFactory.getWithMillisOnly (aStatusLastModDT);
-    m_eType = eType;
+    m_bDeprecated = bDeprecated;
     m_aValidFrom = PDTFactory.getWithMillisOnly (aValidFrom);
     m_aValidTo = PDTFactory.getWithMillisOnly (aValidTo);
     m_sDeprecationReason = sDeprecationReason;
@@ -83,10 +82,9 @@ public class ValidationExecutorSetStatus implements IValidationExecutorSetStatus
     return m_aStatusLastModDT;
   }
 
-  @NonNull
-  public final EValidationExecutorStatusType getType ()
+  public final boolean isDeprecated ()
   {
-    return m_eType;
+    return m_bDeprecated;
   }
 
   @Nullable
@@ -140,7 +138,7 @@ public class ValidationExecutorSetStatus implements IValidationExecutorSetStatus
     // History items are not contained on purpose
     final ValidationExecutorSetStatus rhs = (ValidationExecutorSetStatus) o;
     return m_aStatusLastModDT.equals (rhs.m_aStatusLastModDT) &&
-           m_eType.equals (rhs.m_eType) &&
+           m_bDeprecated == rhs.m_bDeprecated &&
            EqualsHelper.equals (m_aValidFrom, rhs.m_aValidFrom) &&
            EqualsHelper.equals (m_aValidTo, rhs.m_aValidTo) &&
            EqualsHelper.equals (m_sDeprecationReason, rhs.m_sDeprecationReason) &&
@@ -152,7 +150,7 @@ public class ValidationExecutorSetStatus implements IValidationExecutorSetStatus
   {
     // History items are not contained on purpose
     return new HashCodeGenerator (this).append (m_aStatusLastModDT)
-                                       .append (m_eType)
+                                       .append (m_bDeprecated)
                                        .append (m_aValidFrom)
                                        .append (m_aValidTo)
                                        .append (m_sDeprecationReason)
@@ -164,7 +162,7 @@ public class ValidationExecutorSetStatus implements IValidationExecutorSetStatus
   public String toString ()
   {
     return new ToStringGenerator (null).append ("StatusLastModDT", m_aStatusLastModDT)
-                                       .append ("Type", m_eType)
+                                       .append ("Deprecated", m_bDeprecated)
                                        .append ("ValidFrom", m_aValidFrom)
                                        .append ("ValidTo", m_aValidTo)
                                        .append ("DeprecationReason", m_sDeprecationReason)
@@ -188,17 +186,14 @@ public class ValidationExecutorSetStatus implements IValidationExecutorSetStatus
   @NonNull
   public static ValidationExecutorSetStatus createDeprecatedNow (final boolean bDeprecated)
   {
-    return builder ().type (bDeprecated ? EValidationExecutorStatusType.DEPRECATED
-                                        : EValidationExecutorStatusType.VALID).statusLastModificationNow ().build ();
+    return builder ().deprecated (bDeprecated).statusLastModificationNow ().build ();
   }
 
   @NonNull
   public static ValidationExecutorSetStatus createDeprecated (@NonNull final OffsetDateTime aStatusLastModDT,
                                                               final boolean bDeprecated)
   {
-    return builder ().type (bDeprecated ? EValidationExecutorStatusType.DEPRECATED
-                                        : EValidationExecutorStatusType.VALID)
-                     .statusLastModification (aStatusLastModDT)
+    return builder ().deprecated (bDeprecated).statusLastModification (aStatusLastModDT)
                      .build ();
   }
 
@@ -221,10 +216,10 @@ public class ValidationExecutorSetStatus implements IValidationExecutorSetStatus
   @NotThreadSafe
   public static class ValidationExecutorSetStatusBuilder implements IBuilder <ValidationExecutorSetStatus>
   {
-    public static final EValidationExecutorStatusType DEFAULT_TYPE = EValidationExecutorStatusType.VALID;
+    public static final boolean DEFAULT_DEPRECATED = false;
 
     private OffsetDateTime m_aStatusLastModDT = PDTFactory.getCurrentOffsetDateTime ();
-    private EValidationExecutorStatusType m_eType = DEFAULT_TYPE;
+    private boolean m_bDeprecated = DEFAULT_DEPRECATED;
     private OffsetDateTime m_aValidFrom;
     private OffsetDateTime m_aValidTo;
     private String m_sDeprecationReason;
@@ -282,10 +277,16 @@ public class ValidationExecutorSetStatus implements IValidationExecutorSetStatus
      *        The status type to use. May be <code>null</code>.
      * @return this for chaining
      */
+    /**
+     * @param b
+     *        <code>true</code> if the VES is deprecated, <code>false</code> if not.
+     * @return this for chaining
+     * @since 13.0.0
+     */
     @NonNull
-    public final ValidationExecutorSetStatusBuilder type (@Nullable final EValidationExecutorStatusType e)
+    public final ValidationExecutorSetStatusBuilder deprecated (final boolean b)
     {
-      m_eType = e;
+      m_bDeprecated = b;
       return this;
     }
 
@@ -412,11 +413,9 @@ public class ValidationExecutorSetStatus implements IValidationExecutorSetStatus
     {
       if (m_aStatusLastModDT == null)
         throw new IllegalStateException ("The status last modification date time is required");
-      if (m_eType == null)
-        throw new IllegalStateException ("The status type is required");
 
       return new ValidationExecutorSetStatus (m_aStatusLastModDT,
-                                              m_eType,
+                                              m_bDeprecated,
                                               m_aValidFrom,
                                               m_aValidTo,
                                               m_sDeprecationReason,

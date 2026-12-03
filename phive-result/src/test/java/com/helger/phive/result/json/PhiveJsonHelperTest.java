@@ -149,6 +149,30 @@ public final class PhiveJsonHelperTest
   }
 
   @Test
+  public void testValidationResultsWithoutItems () throws DVRVersionException
+  {
+    final DVRCoordinate aVESID = DVRCoordinate.create ("group", "art", "1.0");
+    final ValidationExecutorSet <IValidationSourceXML> aVES = new ValidationExecutorSet <> (aVESID,
+                                                                                            "name",
+                                                                                            ValidationExecutorSetStatus.createValidNow ());
+    aVES.addExecutor (ValidationExecutorXSD.create (new ClassPathResource ("test/schema1.xsd")));
+    final ValidationResultList aVRL = ValidationExecutionManager.executeValidation (IValidityDeterminator.createDefault (),
+                                                                                    aVES,
+                                                                                    ValidationSourceXML.create (new ClassPathResource ("test/schema1.xml")));
+    final IJsonObject aObj = new JsonObject ();
+    PhiveJsonHelper.applyValidationResultList (aObj, aVES, aVRL, Locale.US);
+
+    // Remove the items of the result
+    aObj.getAsArray (CPhiveJson.JSON_RESULTS).getObjectAtIndex (0).removeKey (CPhiveJson.JSON_ITEMS);
+
+    // Previously a NullPointerException
+    final ValidationResultList aVRL2 = PhiveJsonHelper.getAsValidationResultList (aObj);
+    assertNotNull (aVRL2);
+    assertEquals (1, aVRL2.size ());
+    assertTrue (aVRL2.get (0).getErrorList ().isEmpty ());
+  }
+
+  @Test
   public void testException ()
   {
     final Exception ex = new IllegalArgumentException ("bla foo");

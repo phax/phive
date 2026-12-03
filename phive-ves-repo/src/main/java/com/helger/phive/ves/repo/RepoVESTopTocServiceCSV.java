@@ -19,6 +19,7 @@ package com.helger.phive.ves.repo;
 import java.io.IOException;
 import java.io.OutputStreamWriter;
 import java.io.UncheckedIOException;
+import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.util.Comparator;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -197,15 +198,57 @@ public class RepoVESTopTocServiceCSV implements IRepoVESTopTocService
   /** By default entries are not deprecated */
   public static final boolean DEFAULT_DEPRECATED = false;
 
+  /**
+   * The default character set of the CSV file. ISO-8859-1 is kept for compatibility with existing
+   * files.
+   *
+   * @since 13.0.0
+   */
+  public static final Charset DEFAULT_CHARSET = StandardCharsets.ISO_8859_1;
+
   private static final Logger LOGGER = LoggerFactory.getLogger (RepoVESTopTocServiceCSV.class);
 
   private static final RepoStorageKey RSK_TOP_TOC = new RepoStorageKey (FILENAME_VES_TOP_TOC_CSV);
 
   private final SimpleReadWriteLock m_aRWLock = new SimpleReadWriteLock ();
   private final AtomicBoolean m_aInitialized = new AtomicBoolean (false);
+  private final Charset m_aCharset;
   private IRepoStorageWithToc m_aRepo;
   @GuardedBy ("m_aRWLock")
   private Toc m_aToc;
+
+  /**
+   * Constructor using the {@link #DEFAULT_CHARSET}.
+   */
+  public RepoVESTopTocServiceCSV ()
+  {
+    this (DEFAULT_CHARSET);
+  }
+
+  /**
+   * Constructor with a custom character set for reading and writing the CSV file. Use a Unicode
+   * character set like UTF-8 if display names contain characters that ISO-8859-1 cannot represent.
+   * Note: an existing CSV file must be written with the same character set.
+   *
+   * @param aCharset
+   *        The character set to use. May not be <code>null</code>.
+   * @since 13.0.0
+   */
+  public RepoVESTopTocServiceCSV (@NonNull final Charset aCharset)
+  {
+    ValueEnforcer.notNull (aCharset, "Charset");
+    m_aCharset = aCharset;
+  }
+
+  /**
+   * @return The character set used to read and write the CSV file. Never <code>null</code>.
+   * @since 13.0.0
+   */
+  @NonNull
+  public final Charset getCharset ()
+  {
+    return m_aCharset;
+  }
 
   @NonNull
   private Toc _readTopToc (final boolean bVerbose)
@@ -217,7 +260,7 @@ public class RepoVESTopTocServiceCSV implements IRepoVESTopTocService
     if (aItem != null)
     {
       try (final CSVReader aCSVReader = new CSVReader (aItem.getContent ()
-                                                            .getBufferedReader (StandardCharsets.ISO_8859_1)))
+                                                            .getBufferedReader (m_aCharset)))
       {
         aCSVReader.<Exception> forEachThrowing (aLine -> {
           if (aLine.size () != 5)
@@ -251,7 +294,7 @@ public class RepoVESTopTocServiceCSV implements IRepoVESTopTocService
 
     try (final NonBlockingByteArrayOutputStream aBAOS = new NonBlockingByteArrayOutputStream ())
     {
-      try (final CSVWriter aCSV = new CSVWriter (new OutputStreamWriter (aBAOS, StandardCharsets.ISO_8859_1)))
+      try (final CSVWriter aCSV = new CSVWriter (new OutputStreamWriter (aBAOS, m_aCharset)))
       {
         // Sort by key for deterministic result
         for (final Item aItem : aToc.m_aItems.getSortedByKey (Comparator.naturalOrder ()).values ())
@@ -392,6 +435,6 @@ public class RepoVESTopTocServiceCSV implements IRepoVESTopTocService
   @Override
   public String toString ()
   {
-    return new ToStringGenerator (this).getToString ();
+    return new ToStringGenerator (this).append ("Charset", m_aCharset).getToString ();
   }
 }

@@ -21,7 +21,6 @@ import java.time.ZoneId;
 import java.util.Locale;
 import java.util.Map;
 import java.util.function.Consumer;
-
 import javax.xml.transform.Source;
 import javax.xml.transform.dom.DOMSource;
 import javax.xml.xpath.XPath;
@@ -509,6 +508,18 @@ public class ValidationExecutorSchematron extends
                     getValidationArtefact ().getRuleResourcePath () +
                     " is now in the cache");
     }
+  }
+
+  /**
+   * @return A copy of all custom error details, from error ID to details. Never <code>null</code>
+   *         but maybe empty.
+   * @since 13.0.0
+   */
+  @NonNull
+  @ReturnsMutableCopy
+  public final ICommonsMap <String, CustomErrorDetails> getAllCustomErrorDetails ()
+  {
+    return new CommonsHashMap <> (m_aCustomErrorDetails);
   }
 
   /**

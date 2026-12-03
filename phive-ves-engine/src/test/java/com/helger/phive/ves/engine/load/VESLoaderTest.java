@@ -190,6 +190,10 @@ public final class VESLoaderTest
       _addResource (aInMemoryRepo,
                     DVRCoordinate.create ("com.helger.phive.test", "sch-engine-unsupported", "1.0"),
                     new ClassPathResource ("ves/test1/sch-engine-unsupported.ves"));
+      // Upload SCH VES where one of two Schematrons fails - not via _addVES as it does not load
+      _addResource (aInMemoryRepo,
+                    DVRCoordinate.create ("com.helger.phive.test", "sch-one-layer-failed", "1.0"),
+                    new ClassPathResource ("ves/test1/sch-one-layer-failed.ves"));
       // Upload VES with invalid metadata - not via _addVES as it does not load
       _addResource (aInMemoryRepo,
                     DVRCoordinate.create ("com.helger.phive.test", "metadata-invalid", "1.0"),
@@ -216,6 +220,13 @@ public final class VESLoaderTest
                     new ClassPathResource ("ves/test3/mini.xsd"));
       _addVES (aInMemoryRepo, new ClassPathResource ("ves/test3/xsd1.ves"));
       _addVES (aInMemoryRepo, new ClassPathResource ("ves/test3/xsd2.ves"));
+    }
+
+    // test7 - diamond requirements
+    {
+      _addVES (aInMemoryRepo, new ClassPathResource ("ves/test7/c.ves"));
+      _addVES (aInMemoryRepo, new ClassPathResource ("ves/test7/b.ves"));
+      _addVES (aInMemoryRepo, new ClassPathResource ("ves/test7/a.ves"));
     }
 
     // test5 - deprecated versions
@@ -777,6 +788,48 @@ public final class VESLoaderTest
                                                                               aErrorList);
     assertNull (aLoaded);
     assertTrue (aErrorList.toString (), aErrorList.toString ().contains ("Schematron engine 'xslt' is not supported"));
+  }
+
+  @Test
+  public void testSchOneLayerFailed ()
+  {
+    // The first Schematron is fine, the second one fails - the VES must not be loaded
+    final ErrorList aErrorList = new ErrorList ();
+    final LoadedVES aLoaded = new VESLoader (s_aRepoStorage).loadVESFromRepo (DVRCoordinate.parseOrNull ("com.helger.phive.test:sch-one-layer-failed:1.0"),
+                                                                              aErrorList);
+    assertNull (aLoaded);
+    assertTrue (aErrorList.toString (), aErrorList.toString ().contains ("Schematron engine 'xslt' is not supported"));
+  }
+
+  private static void _testDiamond (final boolean bEager)
+  {
+    final ErrorList aErrorList = new ErrorList ();
+    final LoadedVES aLoaded = new VESLoader (s_aRepoStorage).setUseEagerRequirementLoading (bEager)
+                                                            .loadVESFromRepo (DVRCoordinate.parseOrNull ("com.helger.phive.test7:a:1.0"),
+                                                                              aErrorList);
+    assertNotNull (aErrorList.toString (), aLoaded);
+    assertTrue (aErrorList.toString (), aErrorList.containsNoError ());
+
+    final IValidationSourceXML aValidationSource = ValidationSourceXML.create (new ClassPathResource ("ves/test1/mini-valid.xml"));
+    final ValidationResultList aValidationResultList = new ValidationResultList (aValidationSource);
+    aLoaded.applyValidation (aValidationSource, aValidationResultList, Locale.US);
+    // c (from b), b, c (partial), a
+    assertEquals (4, aValidationResultList.size ());
+    assertTrue (aValidationResultList.toString (), aValidationResultList.containsNoError ());
+  }
+
+  @Test
+  public void testDiamondEager ()
+  {
+    // c is required twice, but there is no circular dependency
+    _testDiamond (true);
+  }
+
+  @Test
+  public void testDiamondLazy ()
+  {
+    // c is required twice, but there is no circular dependency
+    _testDiamond (false);
   }
 
   @Test

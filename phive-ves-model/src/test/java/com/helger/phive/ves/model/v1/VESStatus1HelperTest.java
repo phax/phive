@@ -17,8 +17,10 @@
 package com.helger.phive.ves.model.v1;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import org.jspecify.annotations.NonNull;
@@ -28,6 +30,7 @@ import org.junit.Test;
 import com.helger.datetime.xml.XMLOffsetDateTime;
 import com.helger.diagnostics.error.list.ErrorList;
 import com.helger.diver.api.coord.DVRCoordinate;
+import com.helger.phive.api.executorset.status.EValidationExecutorStatusType;
 import com.helger.phive.api.executorset.status.IValidationExecutorSetStatus;
 import com.helger.phive.ves.v10.VesStatusHistoryItemType;
 import com.helger.phive.ves.v10.VesStatusHistoryType;
@@ -130,5 +133,19 @@ public final class VESStatus1HelperTest
     final ErrorList aErrorList = new ErrorList ();
     assertNotNull (VESStatus1Helper.convert (_createStatus ("special"), aErrorList).getReplacementVESID ());
     assertTrue (aErrorList.toString (), aErrorList.isEmpty ());
+  }
+
+  @Test
+  public void testDeprecatedAndExpired ()
+  {
+    // Previously the deprecated flag was lost, because the status type was EXPIRED
+    final VesStatusType aSrc = _createStatus (null);
+    aSrc.setValidTo (XMLOffsetDateTime.now ().minusDays (1));
+
+    final IValidationExecutorSetStatus aStatus = VESStatus1Helper.convert (aSrc);
+    assertTrue (aStatus.isDeprecated ());
+    assertSame (EValidationExecutorStatusType.EXPIRED, aStatus.getType ());
+    assertSame (EValidationExecutorStatusType.DEPRECATED, aStatus.getTypePer (aStatus.getValidTo ().minusDays (1)));
+    assertFalse (aStatus.isActivePer (aStatus.getValidTo ().minusDays (1)));
   }
 }

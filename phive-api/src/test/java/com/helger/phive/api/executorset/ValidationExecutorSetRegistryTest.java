@@ -33,7 +33,6 @@ import com.helger.base.state.EChange;
 import com.helger.datetime.helper.PDTFactory;
 import com.helger.diver.api.coord.DVRCoordinate;
 import com.helger.diver.api.version.DVRVersionException;
-import com.helger.phive.api.executorset.status.EValidationExecutorStatusType;
 import com.helger.phive.api.executorset.status.ValidationExecutorSetStatus;
 import com.helger.phive.api.source.IValidationSource;
 
@@ -186,7 +185,6 @@ public final class ValidationExecutorSetRegistryTest
                                           @Nullable final OffsetDateTime aValidTo) throws DVRVersionException
   {
     final ValidationExecutorSetStatus aStatus = ValidationExecutorSetStatus.builder ()
-                                                                           .type (EValidationExecutorStatusType.VALID)
                                                                            .validFrom (aValidFrom)
                                                                            .validTo (aValidTo)
                                                                            .build ();

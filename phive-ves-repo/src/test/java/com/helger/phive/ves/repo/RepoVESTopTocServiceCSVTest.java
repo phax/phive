@@ -20,6 +20,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
+import java.nio.charset.StandardCharsets;
 import java.util.concurrent.ThreadLocalRandom;
 
 import org.junit.Test;
@@ -39,6 +40,13 @@ import com.helger.diver.repo.RepoStorageKeyOfArtefact;
  */
 public final class RepoVESTopTocServiceCSVTest
 {
+  @Test
+  public void testCharset ()
+  {
+    assertEquals (StandardCharsets.ISO_8859_1, new RepoVESTopTocServiceCSV ().getCharset ());
+    assertEquals (StandardCharsets.UTF_8, new RepoVESTopTocServiceCSV (StandardCharsets.UTF_8).getCharset ());
+  }
+
   @Test
   public void testUpdates () throws DVRVersionException
   {

@@ -25,6 +25,9 @@ import static org.junit.Assert.assertTrue;
 import org.jspecify.annotations.NonNull;
 import org.junit.Test;
 
+import com.helger.collection.commons.CommonsHashMap;
+import com.helger.collection.commons.ICommonsMap;
+import com.helger.diagnostics.error.level.EErrorLevel;
 import com.helger.diagnostics.error.list.ErrorList;
 import com.helger.diver.api.coord.DVRCoordinate;
 import com.helger.io.resource.ClassPathResource;
@@ -36,6 +39,7 @@ import com.helger.phive.api.result.ValidationResult;
 import com.helger.phive.api.result.ValidationResultList;
 import com.helger.phive.api.validity.IValidityDeterminator;
 import com.helger.phive.xml.executorset.VesXmlBuilder;
+import com.helger.phive.xml.schematron.CustomErrorDetails;
 import com.helger.phive.xml.schematron.ValidationExecutorSchematron;
 import com.helger.phive.xml.schematron.ValidationExecutorSchematronBuilder;
 import com.helger.phive.xml.source.IValidationSourceXML;
@@ -212,5 +216,59 @@ public final class ValidationExecutorPartialTest
                                                                                                                ENV_END)));
     final ErrorList aErrors = aResults.getAllErrors ();
     assertEquals (aErrors.toString (), 1, aErrors.size ());
+  }
+
+  @Test
+  public void testVesXmlBuilderCustomErrorLevelsOnPartial () throws Exception
+  {
+    // A base VES that contains a Schematron wrapped in a partial executor
+    final IValidationExecutorSet <IValidationSourceXML> aInnerVES = ValidationExecutorSet.create (DVRCoordinate.create ("com.helger.test",
+                                                                                                                        "invoice",
+                                                                                                                        "1.0.0"),
+                                                                                                  "Invoice",
+                                                                                                  ValidationExecutorSetStatus.createValidNow (),
+                                                                                                  _createSchematron ());
+    final IValidationExecutorSet <IValidationSourceXML> aBaseVES = VesXmlBuilder.builder ()
+                                                                                .vesID (DVRCoordinate.create ("com.helger.test",
+                                                                                                              "envelope-invoice",
+                                                                                                              "1.0.0"))
+                                                                                .displayName ("Enveloped Invoice")
+                                                                                .notDeprecated ()
+                                                                                .addPartialVES (aInnerVES,
+                                                                                                _ctx ().exactNodeCount (1)
+                                                                                                       .build (),
+                                                                                                null,
+                                                                                                null)
+                                                                                .createVES ();
+
+    // Derive it and downgrade the error to a warning
+    final ICommonsMap <String, CustomErrorDetails> aCustomErrorLevels = new CommonsHashMap <> ();
+    aCustomErrorLevels.put ("INV-02", CustomErrorDetails.of (EErrorLevel.WARN));
+    final IValidationExecutorSet <IValidationSourceXML> aVES = VesXmlBuilder.builder ()
+                                                                            .vesID (DVRCoordinate.create ("com.helger.test",
+                                                                                                          "envelope-invoice-derived",
+                                                                                                          "1.0.0"))
+                                                                            .displayName ("Enveloped Invoice derived")
+                                                                            .notDeprecated ()
+                                                                            .basedOn (aBaseVES, aCustomErrorLevels)
+                                                                            .createVES ();
+    final ValidationResultList aResults = ValidationExecutionManager.executeValidation (IValidityDeterminator.createDefault (),
+                                                                                        aVES,
+                                                                                        ValidationSourceXML.create (null,
+                                                                                                                    DOMReader.readXMLDOM (ENV_START +
+                                                                                                                                          INVALID_INVOICE +
+                                                                                                                                          ENV_END)));
+    // Previously the custom error levels were not applied to wrapped Schematrons
+    assertTrue (aResults.getAllErrors ().toString (), aResults.containsNoError ());
+    assertEquals (1, aResults.getAllCount (x -> x.getErrorLevel ().equals (EErrorLevel.WARN)));
+
+    // The base VES is unchanged
+    final ValidationResultList aBaseResults = ValidationExecutionManager.executeValidation (IValidityDeterminator.createDefault (),
+                                                                                            aBaseVES,
+                                                                                            ValidationSourceXML.create (null,
+                                                                                                                        DOMReader.readXMLDOM (ENV_START +
+                                                                                                                                              INVALID_INVOICE +
+                                                                                                                                              ENV_END)));
+    assertEquals (1, aBaseResults.getAllErrors ().size ());
   }
 }

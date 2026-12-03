@@ -696,16 +696,18 @@ public final class PhiveJsonHelper
           // We have results
           final IJsonArray aItems = aResultObj.getAsArray (CPhiveJson.JSON_ITEMS);
           final ErrorList aErrorList = new ErrorList ();
-          for (final IJson aItem : aItems)
-          {
-            final IJsonObject aItemObj = aItem.getAsObject ();
-            if (aItemObj != null)
+          // The items may be missing if there are none
+          if (aItems != null)
+            for (final IJson aItem : aItems)
             {
-              // Convert JSON to IError
-              final IError aError = getAsIError (aItemObj);
-              aErrorList.add (aError);
+              final IJsonObject aItemObj = aItem.getAsObject ();
+              if (aItemObj != null)
+              {
+                // Convert JSON to IError
+                final IError aError = getAsIError (aItemObj);
+                aErrorList.add (aError);
+              }
             }
-          }
 
           final long nDurationMS = aResultObj.getAsLong (CPhiveJson.JSON_DURATION_MS);
 

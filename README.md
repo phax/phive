@@ -456,6 +456,19 @@ v13.0.0 - work in progress
     * The static factory methods `ValidationExecutorSchematron.createPure`, `createSCH`, `createSchXslt`, `createSchXslt1`, `createSchXslt2`, `createXSLT` and `createOIOUBL` and `ValidationExecutorSchematronBuilder.pure` - use the static methods of `ValidationExecutorSchematronBuilder` instead
     * All methods and constructors taking or returning an `XPathExpression` in `XSDPartialContext`, `XSDPartialContextBuilder`, `ValidationExecutorPartial`, `VesXmlBuilder` and `LoadedVES.PartialRequiredVES` - use the versions with an XPath String and a `NamespaceContext` instead.
       `XSDPartialContext.getXPath ()` now never returns `null`.
+* A VES is no longer loaded if one of its validation layers fails to load (e.g. one of several Schematrons); previously the VES was loaded with the remaining layers only
+* The VES engine no longer reports a circular dependency if the same VES is required multiple times without a cycle (e.g. via `requires` and `partialRequires`), or if a lazily loaded requirement is loaded again.
+  `VESLoader.VESLoaderStatus` now contains the chain of VES that are currently being loaded (`pushVESID`/`popVESID` instead of `addVESID`); `getDepedencyChain` was renamed to `getDependencyChain`
+* `IValidationExecutorSetStatus.isDeprecated ()` is now a separate flag and no longer derived from the status type, so that a deprecated VES that is expired or not yet active is still reported as deprecated (e.g. in the VES top ToC).
+  The status type is determined per date and time (`getTypePer (OffsetDateTime)`; `getType ()` uses the current date and time).
+  The builder method `ValidationExecutorSetStatusBuilder.type` was replaced with `deprecated (boolean)`, and `DEFAULT_TYPE` with `DEFAULT_DEPRECATED`
+* The pseudo versions `latest-active` and `latest-release-active` no longer consider a VES active, if its status cannot be read
+* The copy constructor of `ValidationExecutorSchematronBuilder` now copies the custom error details and the "validate SVRL" flag.
+  Added `ValidationExecutorSchematronBuilder.validateSVRL` and `ValidationExecutorSchematron.getAllCustomErrorDetails`
+* `VesXmlBuilder.basedOn` with custom error levels now also applies them to Schematrons wrapped in a `ValidationExecutorPartial`
+* Reading a validation result list from JSON no longer fails with a `NullPointerException` if a result has no `items`
+* The HTML report now writes a valid `<meta name="generator" content="...">` element
+* `RepoVESTopTocServiceCSV` can be created with a custom character set; the default stays ISO-8859-1 (`DEFAULT_CHARSET`)
 
 v12.5.0 - 2026-12-01
 * Extended `ves-1.0.xsd` (v1.0.0-RC8) with the optional `namespaces` element in `xsd`, used by the XPath expression of the `precondition`
