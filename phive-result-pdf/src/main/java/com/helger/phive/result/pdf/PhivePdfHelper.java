@@ -35,6 +35,7 @@ import com.helger.annotation.style.OverrideOnDemand;
 import com.helger.annotation.style.ReturnsMutableCopy;
 import com.helger.base.enforce.ValueEnforcer;
 import com.helger.base.io.nonblocking.NonBlockingByteArrayOutputStream;
+import com.helger.base.io.stream.StreamHelper;
 import com.helger.base.location.ILocation;
 import com.helger.base.string.StringHelper;
 import com.helger.base.string.StringHex;
@@ -239,12 +240,13 @@ public class PhivePdfHelper
    * document, but it is optional to show it. If it is set, a "Source Document" section with the
    * optional file name and description, the size and the SHA-256 hash is added to the report. If
    * the PDF/A level allows arbitrary embedded files (PDF/A-3, see
-   * {@link EPdfALevel#isArbitraryEmbeddedFilesAllowed()}), the source document is additionally
-   * embedded as associated file with the relationship {@link EPdfAFRelationship#SOURCE}, the MIME
-   * type {@link ValidationSourceDocument#MIME_TYPE} and the file name of the source document or
-   * {@link #DEFAULT_SOURCE_DOCUMENT_FILE_NAME} if it has none. This is independent of the files
-   * added via {@link #addAssociatedFile(PdfAssociatedFile)}; only if one of them has the same file
-   * name, the source document is not embedded, because the file names must be unique.
+   * {@link EPdfALevel#isArbitraryEmbeddedFilesAllowed()}) and the source document has content
+   * ({@link ValidationSourceDocument#hasContent()}), the source document is additionally embedded
+   * as associated file with the relationship {@link EPdfAFRelationship#SOURCE}, its MIME type and
+   * its file name or {@link #DEFAULT_SOURCE_DOCUMENT_FILE_NAME} if it has none. The content is only
+   * read when the PDF is created. This is independent of the files added via
+   * {@link #addAssociatedFile(PdfAssociatedFile)}; only if one of them has the same file name, the
+   * source document is not embedded, because the file names must be unique.
    *
    * @param aSourceDocument
    *        The source document. May be <code>null</code> to have no source document.
@@ -1075,7 +1077,10 @@ public class PhivePdfHelper
     for (final PdfAssociatedFile aFile : m_aAssociatedFiles)
       ret.addAssociatedFile (aFile);
     // Embed the source document automatically, if PDF/A allows it
-    if (m_aSourceDocument != null && m_ePdfALevel != null && m_ePdfALevel.isArbitraryEmbeddedFilesAllowed ())
+    if (m_aSourceDocument != null &&
+        m_aSourceDocument.hasContent () &&
+        m_ePdfALevel != null &&
+        m_ePdfALevel.isArbitraryEmbeddedFilesAllowed ())
     {
       final String sFileName = m_aSourceDocument.hasFileName () ? m_aSourceDocument.getFileName ()
                                                                 : DEFAULT_SOURCE_DOCUMENT_FILE_NAME;
@@ -1084,11 +1089,18 @@ public class PhivePdfHelper
                      sFileName +
                      "' was added explicitly");
       else
-        ret.addAssociatedFile (new PdfAssociatedFile (m_aSourceDocument.getContent (),
-                                                      sFileName,
-                                                      ValidationSourceDocument.MIME_TYPE,
-                                                      m_aSourceDocument.getDescription (),
-                                                      EPdfAFRelationship.SOURCE));
+      {
+        // Read the content only now
+        final byte [] aContent = StreamHelper.getAllBytes (m_aSourceDocument.getContent ());
+        if (aContent == null)
+          LOGGER.error ("Failed to read the validation source document '" + sFileName + "' - not embedding it");
+        else
+          ret.addAssociatedFile (new PdfAssociatedFile (aContent,
+                                                        sFileName,
+                                                        m_aSourceDocument.getMimeType (),
+                                                        m_aSourceDocument.getDescription (),
+                                                        EPdfAFRelationship.SOURCE));
+      }
     }
 
     ret.addPageSet (createPageSet (aValidationResultList));

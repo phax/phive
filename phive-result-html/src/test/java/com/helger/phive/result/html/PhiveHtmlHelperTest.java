@@ -401,8 +401,9 @@ public final class PhiveHtmlHelperTest
   {
     final byte [] aContent = "<invoice/>".getBytes (StandardCharsets.UTF_8);
     final IMicroElement eBody = new MicroElement ("body");
-    new PhiveHtmlHelper (Locale.US).validationSourceDocument (new ValidationSourceDocument (aContent,
+    new PhiveHtmlHelper (Locale.US).validationSourceDocument (ValidationSourceDocument.create (aContent,
                                                                                             "invoice.xml",
+                                                                                            "application/xml",
                                                                                             "My invoice"))
                                    .applyTo (eBody, _createEmptyVRL ());
     final String sHtml = MicroWriter.getNodeAsString (eBody,
@@ -417,7 +418,7 @@ public final class PhiveHtmlHelperTest
 
     // Without file name and description
     final IMicroElement eBody2 = new MicroElement ("body");
-    new PhiveHtmlHelper (Locale.US).validationSourceDocument (new ValidationSourceDocument (aContent, null, null))
+    new PhiveHtmlHelper (Locale.US).validationSourceDocument (ValidationSourceDocument.create (aContent, null, "application/xml", null))
                                    .applyTo (eBody2, _createEmptyVRL ());
     final String sHtml2 = MicroWriter.getNodeAsString (eBody2, new XMLWriterSettings ());
     assertFalse (sHtml2, sHtml2.contains ("File Name"));

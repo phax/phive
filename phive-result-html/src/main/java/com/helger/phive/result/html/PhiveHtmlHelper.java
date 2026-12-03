@@ -126,8 +126,9 @@ public class PhiveHtmlHelper
   /**
    * Set the validated source document. A validation report originates from exactly one source
    * document, but it is optional to show it. If it is set, a "Source Document" section with the
-   * optional file name and description, the size and the SHA-256 hash is shown between the VES and the summary section. The content itself is not part of the
-   * HTML (use {@link #sourceData(String)} for that).
+   * optional file name and description, the size and the SHA-256 hash is shown between the VES and
+   * the summary section. The content itself is not part of the HTML (use
+   * {@link #sourceData(String)} for that).
    *
    * @param aSourceDocument
    *        The source document. May be <code>null</code> to have no source document.
@@ -467,28 +468,27 @@ public class PhiveHtmlHelper
     // Source document info
     if (m_aSourceDocument != null)
     {
-      final ValidationSourceDocument aInfo = m_aSourceDocument;
       final IMicroElement eSrcDoc = _createDiv (CPhiveHtmlCss.CSS_SOURCE_DOCUMENT);
       final IMicroElement eSrcDocH2 = new MicroElement ("h2");
       eSrcDocH2.addText (aLabels.get (EPhiveResultLabel.SOURCE_DOCUMENT));
       eSrcDoc.addChild (eSrcDocH2);
-      if (aInfo.hasFileName ())
+      if (m_aSourceDocument.hasFileName ())
       {
         final IMicroElement eRow = new MicroElement ("div");
         eRow.addChild (_createLabelSpan (aLabels.get (EPhiveResultLabel.FILE_NAME)));
-        eRow.addChild (_createValueSpan (aInfo.getFileName (), CPhiveHtmlCss.CSS_SOURCE_DOCUMENT_FILE_NAME));
+        eRow.addChild (_createValueSpan (m_aSourceDocument.getFileName (), CPhiveHtmlCss.CSS_SOURCE_DOCUMENT_FILE_NAME));
         eSrcDoc.addChild (eRow);
       }
-      if (aInfo.hasDescription ())
-        _addLabelValue (eSrcDoc, aLabels.get (EPhiveResultLabel.DESCRIPTION), aInfo.getDescription ());
+      if (m_aSourceDocument.hasDescription ())
+        _addLabelValue (eSrcDoc, aLabels.get (EPhiveResultLabel.DESCRIPTION), m_aSourceDocument.getDescription ());
       _addLabelValue (eSrcDoc,
                       aLabels.get (EPhiveResultLabel.SIZE),
-                      LocaleFormatter.getFormatted (aInfo.getSize (), m_aDisplayLocale) +
+                      LocaleFormatter.getFormatted (m_aSourceDocument.getSize (), m_aDisplayLocale) +
                                                      aLabels.get (EPhiveResultLabel.BYTES_SUFFIX));
       {
         final IMicroElement eRow = new MicroElement ("div");
         eRow.addChild (_createLabelSpan (aLabels.get (EPhiveResultLabel.SHA256)));
-        eRow.addChild (_createValueSpan (aInfo.getSha256Hex (), CPhiveHtmlCss.CSS_SOURCE_DOCUMENT_HASH));
+        eRow.addChild (_createValueSpan (m_aSourceDocument.getSha256Hex (), CPhiveHtmlCss.CSS_SOURCE_DOCUMENT_HASH));
         eSrcDoc.addChild (eRow);
       }
       eContainer.addChild (eSrcDoc);

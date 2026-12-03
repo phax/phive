@@ -19,6 +19,8 @@ package com.helger.phive.api.source;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import java.io.IOException;
@@ -80,6 +82,15 @@ public final class ValidationSourceBinaryTest
       aVS.writeTo (aBAOS);
       assertEquals (sContent, aBAOS.getAsString (StandardCharsets.UTF_8));
     }
+  }
+
+  @Test
+  public void testGetOriginalContent ()
+  {
+    final byte [] aBytes = "Hello World".getBytes (StandardCharsets.UTF_8);
+    final ValidationSourceBinary aVS = ValidationSourceBinary.create ("test.txt", aBytes);
+    assertSame (aVS.getBytes (), aVS.getOriginalContent ());
+    assertNull (ValidationSourceBinary.createPartial ("test.txt", aBytes).getOriginalContent ());
   }
 
   @Test

@@ -25,6 +25,7 @@ import org.jspecify.annotations.Nullable;
 
 import com.helger.annotation.Nonempty;
 import com.helger.annotation.WillNotClose;
+import com.helger.base.io.iface.IHasInputStream;
 import com.helger.base.string.StringHelper;
 
 /**
@@ -85,4 +86,20 @@ public interface IValidationSource
    */
   @Nullable
   String getContentAsString (@NonNull Charset aCharset);
+
+  /**
+   * Get the original, unmodified content of the validation source, as it was provided. In contrast to
+   * {@link #writeTo(OutputStream)} this is not a serialised representation, so it can be used to
+   * calculate a hash that matches the original document. Partial sources and sources based on a DOM
+   * node return <code>null</code>.
+   *
+   * @return The original content that can be read multiple times, or <code>null</code> if it is not
+   *         available. The default implementation always returns <code>null</code>.
+   * @since 13.0.0
+   */
+  @Nullable
+  default IHasInputStream getOriginalContent ()
+  {
+    return null;
+  }
 }
