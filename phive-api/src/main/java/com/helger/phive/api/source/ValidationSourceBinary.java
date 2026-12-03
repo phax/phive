@@ -25,6 +25,7 @@ import org.jspecify.annotations.Nullable;
 import com.helger.annotation.WillNotClose;
 import com.helger.base.array.bytes.ByteArrayWrapper;
 import com.helger.base.enforce.ValueEnforcer;
+import com.helger.base.io.iface.IHasInputStream;
 import com.helger.base.tostring.ToStringGenerator;
 
 /**
@@ -56,6 +57,17 @@ public class ValidationSourceBinary extends AbstractValidationSource implements 
   {
     // Just forward
     m_aBAW.writeTo (aOS);
+  }
+
+  /**
+   * {@inheritDoc} For a complete source these are the bytes; for a partial source it is
+   * <code>null</code>.
+   */
+  @Override
+  @Nullable
+  public IHasInputStream getOriginalContent ()
+  {
+    return isPartialSource () ? null : m_aBAW;
   }
 
   @Override

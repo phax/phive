@@ -19,7 +19,9 @@ package com.helger.phive.xml.source;
 import javax.xml.transform.Source;
 
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 
+import com.helger.base.io.iface.IHasInputStream;
 import com.helger.base.tostring.ToStringGenerator;
 import com.helger.io.resource.IReadableResource;
 import com.helger.xml.serialize.read.DOMReader;
@@ -54,6 +56,16 @@ public class ValidationSourceXMLReadableResource extends ValidationSourceXML
   {
     // Use resource as TransformSource to get error line and column
     return TransformSourceFactory.create (m_aResource);
+  }
+
+  /**
+   * {@inheritDoc} This is the resource, if it can be read multiple times.
+   */
+  @Override
+  @Nullable
+  public IHasInputStream getOriginalContent ()
+  {
+    return m_aResource.isReadMultiple () ? m_aResource : null;
   }
 
   @Override

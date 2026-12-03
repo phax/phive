@@ -44,6 +44,7 @@ import com.helger.phive.api.executorset.ValidationExecutorSet;
 import com.helger.phive.api.executorset.status.ValidationExecutorSetStatus;
 import com.helger.phive.api.result.ValidationResult;
 import com.helger.phive.api.result.ValidationResultList;
+import com.helger.phive.api.result.ValidationSourceDocument;
 import com.helger.phive.api.result.label.EPhiveResultLabel;
 import com.helger.phive.api.validity.EExtendedValidity;
 import com.helger.xml.microdom.IMicroElement;
@@ -393,6 +394,36 @@ public final class PhiveHtmlHelperTest
     // Check CSS classes on cells
     assertTrue (sHtml.contains (CPhiveHtmlCss.CSS_SOURCE_LINE_NUMBER));
     assertTrue (sHtml.contains (CPhiveHtmlCss.CSS_SOURCE_LINE_CONTENT));
+  }
+
+  @Test
+  public void testSourceDocument ()
+  {
+    final byte [] aContent = "<invoice/>".getBytes (StandardCharsets.UTF_8);
+    final IMicroElement eBody = new MicroElement ("body");
+    new PhiveHtmlHelper (Locale.US).validationSourceDocument (ValidationSourceDocument.create (aContent,
+                                                                                            "invoice.xml",
+                                                                                            "application/xml",
+                                                                                            "My invoice"))
+                                   .applyTo (eBody, _createEmptyVRL ());
+    final String sHtml = MicroWriter.getNodeAsString (eBody,
+                                                      new XMLWriterSettings ().setIndent (EXMLSerializeIndent.NONE));
+    assertTrue (sHtml, sHtml.contains (CPhiveHtmlCss.CSS_SOURCE_DOCUMENT));
+    assertTrue (sHtml, sHtml.contains ("Source Document"));
+    assertTrue (sHtml, sHtml.contains ("invoice.xml"));
+    assertTrue (sHtml, sHtml.contains ("My invoice"));
+    assertTrue (sHtml, sHtml.contains ("10 bytes"));
+    assertTrue (sHtml, sHtml.contains (ValidationSourceDocument.getSha256Hex (aContent)));
+    assertTrue (sHtml, sHtml.indexOf (CPhiveHtmlCss.CSS_SOURCE_DOCUMENT) < sHtml.indexOf (CPhiveHtmlCss.CSS_SUMMARY));
+
+    // Without file name and description
+    final IMicroElement eBody2 = new MicroElement ("body");
+    new PhiveHtmlHelper (Locale.US).validationSourceDocument (ValidationSourceDocument.create (aContent, null, "application/xml", null))
+                                   .applyTo (eBody2, _createEmptyVRL ());
+    final String sHtml2 = MicroWriter.getNodeAsString (eBody2, new XMLWriterSettings ());
+    assertFalse (sHtml2, sHtml2.contains ("File Name"));
+    assertFalse (sHtml2, sHtml2.contains ("Description"));
+    assertTrue (sHtml2, sHtml2.contains ("SHA-256"));
   }
 
   @Test

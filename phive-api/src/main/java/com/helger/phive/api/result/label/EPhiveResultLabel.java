@@ -94,6 +94,18 @@ public enum EPhiveResultLabel implements IHasDisplayText
   MILLISECONDS_SUFFIX (" ms", " ms"),
   /** "Source Data" section heading */
   SOURCE_DATA ("Quelldaten", "Source Data"),
+  /** "Source Document" section heading. Since 13.0.0 */
+  SOURCE_DOCUMENT ("Quelldokument", "Source Document"),
+  /** "File Name" label of the source document. Since 13.0.0 */
+  FILE_NAME ("Dateiname", "File Name"),
+  /** "Description" label of the source document. Since 13.0.0 */
+  DESCRIPTION ("Beschreibung", "Description"),
+  /** "Size" label of the source document. Since 13.0.0 */
+  SIZE ("Größe", "Size"),
+  /** Suffix after the size in bytes. Since 13.0.0 */
+  BYTES_SUFFIX (" Bytes", " bytes"),
+  /** "SHA-256" label of the source document hash. Since 13.0.0 */
+  SHA256 ("SHA-256", "SHA-256"),
   /** "Created at" label for the report creation timestamp */
   VALIDATED_AT ("Validiert am", "Validated at"),
   /** "Validated by" label for the vendor that performed the validation */

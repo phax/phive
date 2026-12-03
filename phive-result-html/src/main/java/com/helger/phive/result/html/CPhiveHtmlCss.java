@@ -45,6 +45,27 @@ public final class CPhiveHtmlCss
   /** Applied to VES block when VES is deprecated */
   public static final String CSS_VES_DEPRECATED = "phive-ves-deprecated";
 
+  /**
+   * Source document information block (file name, description, size, hash)
+   *
+   * @since 13.0.0
+   */
+  public static final String CSS_SOURCE_DOCUMENT = "phive-source-document";
+
+  /**
+   * Source document file name value
+   *
+   * @since 13.0.0
+   */
+  public static final String CSS_SOURCE_DOCUMENT_FILE_NAME = "phive-source-document-file-name";
+
+  /**
+   * Source document SHA-256 hash value
+   *
+   * @since 13.0.0
+   */
+  public static final String CSS_SOURCE_DOCUMENT_HASH = "phive-source-document-hash";
+
   /** Single validation layer result block */
   public static final String CSS_RESULT = "phive-result";
 
@@ -191,6 +212,18 @@ public final class CPhiveHtmlCss
       .phive-ves-deprecated {
         background: var(--phive-color-bg-deprecated);
         border-color: var(--phive-color-border-deprecated);
+      }
+      .phive-source-document {
+        background: var(--phive-color-bg-subtle);
+        border: 1px solid var(--phive-color-border);
+        border-radius: 6px;
+        padding: 14px 18px;
+        margin-bottom: 16px;
+      }
+      .phive-source-document-file-name,
+      .phive-source-document-hash {
+        font-family: var(--phive-font-mono);
+        word-break: break-all;
       }
       .phive-summary {
         border-radius: 6px;

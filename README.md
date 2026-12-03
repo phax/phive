@@ -432,6 +432,13 @@ v13.0.0 - work in progress
 * The VES engine now supports the Schematron engines `pure-xslt` (creates XSLT 3.0) and `schxslt-xslt1` (query binding `xslt` only) and the XSLT processor `phoxtrot`.
   Any XSLT processor on the class path can be used; the error message for an unknown XSLT processor lists the available ones.
   Changed `ves-1.0.xsd` (v1.0.0-RC9, only documentation changes).
+* The HTML and PDF reports can show a "Source Document" section with the optional file name and description, the size and the SHA-256 hash of the validated document (new class `ValidationSourceDocument`).
+  A report originates from exactly one source document, which can optionally be shown via `validationSourceDocument (ValidationSourceDocument)` on `PhiveHtmlHelper` and `PhivePdfHelper`.
+  `ValidationSourceDocument` does not keep the content in memory: it is created from a byte array, from a stream provider (read once in a streaming way for size and hash) or via `createFromValidationSource` from an `IValidationSource`, and only keeps a reference to the content.
+  `PhivePdfHelper` additionally embeds the content as associated file with the relationship `SOURCE` and the MIME type of the source document if the PDF/A level allows it (PDF/A-3); without file name it is embedded as `source.xml`.
+  The content is read only when the PDF is created. This is independent of the files added via `PhivePdfHelper.addAssociatedFile`.
+  New labels `EPhiveResultLabel.SOURCE_DOCUMENT`, `FILE_NAME`, `DESCRIPTION`, `SIZE`, `BYTES_SUFFIX` and `SHA256`.
+* Added `IValidationSource.getOriginalContent ()` that returns the original, unmodified content if it is available (complete `ValidationSourceBinary` and `ValidationSourceXMLReadableResource`), and `null` for partial sources and sources based on a DOM node, because serialising a DOM node again does not give the original bytes.
 * `IValidationExecutorSetMutable.setValidationExecutorDoCache` now returns the object itself for chaining (was `void`)
 * The code now uses Java 21 language features (e.g. `switch` with type patterns and with qualified enum constants)
 * Removed all elements that were deprecated for removal:

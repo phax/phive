@@ -20,6 +20,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNotSame;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
@@ -194,5 +195,17 @@ public final class ValidationSourceXMLTest
     // numbers in error messages
     assertTrue (aVS.getAsTransformSource () instanceof StreamSource);
     assertNotNull (aVS.toString ());
+
+    // The original content is the resource itself
+    assertSame (aRes, aVS.getOriginalContent ());
+  }
+
+  @Test
+  public void testNoOriginalContentForNode ()
+  {
+    // A DOM node can only be serialised again, which is not the original content
+    final Document aDoc = DOMReader.readXMLDOM (TEST_XML);
+    assertNull (ValidationSourceXML.create ("doc.xml", aDoc).getOriginalContent ());
+    assertNull (ValidationSourceXML.createPartial ("partial.xml", aDoc.getDocumentElement ()).getOriginalContent ());
   }
 }
