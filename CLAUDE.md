@@ -35,6 +35,8 @@ Dependency flow: `phive-api` → `phive-xml-source` → `phive-xml` → `phive-r
 
 ## Validation Execution Flow
 
+Validities (`EExtendedValidity`): `SKIPPED` only for layers not executed after a failed layer with "stop on error"; `NOT_APPLICABLE` for layers whose prerequisite/precondition is not fulfilled (13.0.0). `ValidationResultList.getOverallValidity` is computed: any `INVALID` wins, `VALID` only if at least one layer is valid and the rest valid or not applicable, otherwise `UNCLEAR` (also for an empty list).
+
 1. Register `ValidationExecutorSet` instances (identified by `VESID`) in a `ValidationExecutorSetRegistry`
 2. Create `ValidationSourceXML` from the document to validate
 3. Execute via `ValidationExecutionManager` which runs each layer (XSD, then Schematron rules)

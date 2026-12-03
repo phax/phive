@@ -115,7 +115,7 @@ public final class PhiveXMLHelperTest
                   "</lastModification>" +
                   "<type>valid</type>" +
                   "</status></ves>" +
-                  "<success>true</success>" +
+                  "<success>false</success>" +
                   "<interrupted>false</interrupted>" +
                   "<mostSevereErrorLevel>SUCCESS</mostSevereErrorLevel>" +
                   "<durationMS>123</durationMS>" +

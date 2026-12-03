@@ -103,7 +103,7 @@ public final class ValidationExecutorXSDTest
   {
     // Prerequisite does not match, so the invalid document is not validated
     final ValidationResult aResult = _validate ("<root xmlns='urn:a'><child /></root>", "/a:other", false);
-    assertTrue (aResult.getValidity ().isSkipped ());
+    assertTrue (aResult.getValidity ().isNotApplicable ());
     assertTrue (aResult.getErrorList ().isEmpty ());
   }
 
@@ -126,7 +126,7 @@ public final class ValidationExecutorXSDTest
     assertTrue (aResult.getErrorList ().toString (), aResult.getErrorList ().containsNoError ());
 
     aResult = _validate (sXML, "/env:envelope", true);
-    assertTrue (aResult.getValidity ().isSkipped ());
+    assertTrue (aResult.getValidity ().isNotApplicable ());
   }
 
   @Test

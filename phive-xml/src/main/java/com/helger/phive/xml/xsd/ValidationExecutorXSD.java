@@ -19,7 +19,6 @@ package com.helger.phive.xml.xsd;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Supplier;
-
 import javax.xml.transform.Source;
 import javax.xml.transform.dom.DOMSource;
 import javax.xml.validation.Schema;
@@ -54,11 +53,11 @@ import com.helger.phive.api.executor.AbstractValidationExecutor;
 import com.helger.phive.api.result.ValidationResult;
 import com.helger.phive.api.validity.IValidityDeterminator;
 import com.helger.phive.xml.source.IValidationSourceXML;
-import com.helger.xml.sax.AbstractSAXErrorHandler;
-import com.helger.xml.schema.XMLSchemaCache;
 import com.helger.xml.XMLHelper;
 import com.helger.xml.namespace.IIterableNamespaceContext;
 import com.helger.xml.namespace.MapBasedNamespaceContext;
+import com.helger.xml.sax.AbstractSAXErrorHandler;
+import com.helger.xml.schema.XMLSchemaCache;
 import com.helger.xml.schema.XMLSchemaValidationHelper;
 import com.helger.xml.xpath.XPathExpressionHelper;
 import com.helger.xml.xpath.XPathHelper;
@@ -213,7 +212,7 @@ public class ValidationExecutorXSD extends AbstractValidationExecutor <IValidati
                        " because the prerequisite XPath expression '" +
                        m_sPrerequisiteXPath +
                        "' is not fulfilled.");
-          return ValidationResult.createSkippedResult (aVA);
+          return ValidationResult.createNotApplicableResult (aVA, aSW.stopAndGetDuration ());
         }
       }
       catch (final IllegalArgumentException ex)

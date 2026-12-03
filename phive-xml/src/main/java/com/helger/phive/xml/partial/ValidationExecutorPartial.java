@@ -17,7 +17,6 @@
 package com.helger.phive.xml.partial;
 
 import java.util.Locale;
-
 import javax.xml.namespace.NamespaceContext;
 import javax.xml.xpath.XPathConstants;
 import javax.xml.xpath.XPathExpression;
@@ -199,7 +198,7 @@ public class ValidationExecutorPartial extends
     if (!bPrerequisiteFulfilled)
     {
       // Prerequisite not fulfilled - nothing to validate
-      return ValidationResult.createSkippedResult (getValidationArtefact ());
+      return ValidationResult.createNotApplicableResult (getValidationArtefact (), aSW.stopAndGetDuration ());
     }
 
     final NodeList aNodeSet;

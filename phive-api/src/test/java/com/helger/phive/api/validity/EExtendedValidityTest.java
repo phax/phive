@@ -16,6 +16,7 @@
  */
 package com.helger.phive.api.validity;
 
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
@@ -36,8 +37,17 @@ public final class EExtendedValidityTest
     for (final var e : EExtendedValidity.values ())
     {
       assertTrue (StringHelper.isNotEmpty (e.getID ()));
-      assertTrue (e.isDefined () || e.isUndefined ());
+      assertTrue (e.isDefined () != e.isUndefined ());
       assertSame (e, EExtendedValidity.getFromIDOrNull (e.getID ()));
     }
+  }
+
+  @Test
+  public void testNotApplicable ()
+  {
+    assertTrue (EExtendedValidity.NOT_APPLICABLE.isNotApplicable ());
+    assertTrue (EExtendedValidity.NOT_APPLICABLE.isUndefined ());
+    assertFalse (EExtendedValidity.NOT_APPLICABLE.isSkipped ());
+    assertFalse (EExtendedValidity.SKIPPED.isNotApplicable ());
   }
 }

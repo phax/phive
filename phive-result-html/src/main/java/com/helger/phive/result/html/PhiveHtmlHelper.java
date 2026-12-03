@@ -370,6 +370,19 @@ public class PhiveHtmlHelper
     return aLabels.get (EPhiveResultLabel.SEVERITY_SUCCESS);
   }
 
+  @NonNull
+  private static EPhiveResultLabel _getValidityLabel (@NonNull final EExtendedValidity eValidity)
+  {
+    return switch (eValidity)
+    {
+      case SKIPPED -> EPhiveResultLabel.SKIPPED;
+      case NOT_APPLICABLE -> EPhiveResultLabel.NOT_APPLICABLE;
+      case VALID -> EPhiveResultLabel.SEVERITY_SUCCESS;
+      case INVALID -> EPhiveResultLabel.SEVERITY_ERROR;
+      case UNCLEAR -> EPhiveResultLabel.UNCLEAR;
+    };
+  }
+
   @Nullable
   private static String _getLocationText (@NonNull final IError aError)
   {
@@ -411,7 +424,7 @@ public class PhiveHtmlHelper
 
     // Calculate overalls
     final ValidationSummary aSummary = ValidationSummary.create (aValidationResultList);
-    final boolean bOverallSuccess = aValidationResultList.getOverallValidity ().isValid ();
+    final EExtendedValidity eOverallValidity = aValidationResultList.getOverallValidity ();
 
     // Outer container
     final IMicroElement eContainer = _createDiv (CPhiveHtmlCss.CSS_RESULTS);
@@ -497,16 +510,16 @@ public class PhiveHtmlHelper
     // Summary section
     {
       final IMicroElement eSummary = _createDiv (CPhiveHtmlCss.CSS_SUMMARY,
-                                                 bOverallSuccess ? CPhiveHtmlCss.CSS_SUMMARY_SUCCESS
-                                                                 : CPhiveHtmlCss.CSS_SUMMARY_FAILURE);
+                                                 eOverallValidity.isValid () ? CPhiveHtmlCss.CSS_SUMMARY_SUCCESS
+                                                                             : eOverallValidity.isInvalid () ? CPhiveHtmlCss.CSS_SUMMARY_FAILURE
+                                                                                                             : CPhiveHtmlCss.CSS_SUMMARY_UNCLEAR);
       final IMicroElement eSummaryH2 = new MicroElement ("h2");
       eSummaryH2.addText (aLabels.get (EPhiveResultLabel.OVERALL_RESULT));
       eSummary.addChild (eSummaryH2);
 
       _addLabelValue (eSummary,
                       aLabels.get (EPhiveResultLabel.OVERALL_RESULT),
-                      bOverallSuccess ? aLabels.get (EPhiveResultLabel.SEVERITY_SUCCESS)
-                                      : aLabels.get (EPhiveResultLabel.SEVERITY_ERROR));
+                      aLabels.get (_getValidityLabel (eOverallValidity)));
       if (aSummary.isValidationInterrupted ())
         _addLabelValue (eSummary, aLabels.get (EPhiveResultLabel.INTERRUPTED), aLabels.get (EPhiveResultLabel.TRUE));
       _addLabelValue (eSummary,
@@ -533,17 +546,17 @@ public class PhiveHtmlHelper
       final IValidationArtefact aVA = aVR.getValidationArtefact ();
       final EExtendedValidity eValidity = aVR.getValidity ();
 
-      final boolean bIsSkipped = eValidity.isSkipped ();
-      final boolean bIsValid = !bIsSkipped && eValidity.isValid ();
+      // Skipped and not applicable layers were not executed
+      final boolean bIsSkipped = eValidity.isSkipped () || eValidity.isNotApplicable ();
 
-      final String sResultCssClass;
-      if (bIsSkipped)
-        sResultCssClass = CPhiveHtmlCss.CSS_RESULT_SKIPPED;
-      else
-        if (bIsValid)
-          sResultCssClass = CPhiveHtmlCss.CSS_RESULT_SUCCESS;
-        else
-          sResultCssClass = CPhiveHtmlCss.CSS_RESULT_FAILURE;
+      final String sResultCssClass = switch (eValidity)
+      {
+        case SKIPPED -> CPhiveHtmlCss.CSS_RESULT_SKIPPED;
+        case NOT_APPLICABLE -> CPhiveHtmlCss.CSS_RESULT_NOT_APPLICABLE;
+        case VALID -> CPhiveHtmlCss.CSS_RESULT_SUCCESS;
+        case INVALID -> CPhiveHtmlCss.CSS_RESULT_FAILURE;
+        case UNCLEAR -> CPhiveHtmlCss.CSS_RESULT_UNCLEAR;
+      };
 
       final IMicroElement eResult = _createDiv (CPhiveHtmlCss.CSS_RESULT, sResultCssClass);
 
@@ -564,15 +577,14 @@ public class PhiveHtmlHelper
       // Status
       if (bIsSkipped)
       {
-        final IMicroElement eSkipped = _createValueSpan (aLabels.get (EPhiveResultLabel.SKIPPED));
+        final IMicroElement eSkipped = _createValueSpan (aLabels.get (_getValidityLabel (eValidity)));
         eResult.addChild (eSkipped);
       }
       else
       {
         _addLabelValue (eResult,
                         aLabels.get (EPhiveResultLabel.OVERALL_RESULT),
-                        bIsValid ? aLabels.get (EPhiveResultLabel.SEVERITY_SUCCESS)
-                                 : aLabels.get (EPhiveResultLabel.SEVERITY_ERROR));
+                        aLabels.get (_getValidityLabel (eValidity)));
       }
 
       // Duration per layer

@@ -96,7 +96,8 @@ public final class PhiveJsonHelperTest
                   "\",\"ves\":{\"vesid\":\"group:art:1\",\"name\":\"name\",\"deprecated\":false,\"status\":{\"lastModification\":\"" +
                   PDTWebDateHelper.getAsStringXSD (aNow) +
                   "\",\"type\":\"valid\"}}," +
-                  "\"success\":true," +
+                  // No result at all is not a success
+                  "\"success\":false," +
                   "\"interrupted\":false," +
                   "\"mostSevereErrorLevel\":\"SUCCESS\"," +
                   "\"results\":[]," +

@@ -39,6 +39,13 @@ public final class CPhiveHtmlCss
   /** Applied to summary when overall result is failure */
   public static final String CSS_SUMMARY_FAILURE = "phive-summary-failure";
 
+  /**
+   * Applied to summary when the overall result is unclear (e.g. no layer applied)
+   *
+   * @since 13.0.0
+   */
+  public static final String CSS_SUMMARY_UNCLEAR = "phive-summary-unclear";
+
   /** VES information block */
   public static final String CSS_VES = "phive-ves";
 
@@ -77,6 +84,20 @@ public final class CPhiveHtmlCss
 
   /** Applied to result block when validation layer was skipped */
   public static final String CSS_RESULT_SKIPPED = "phive-result-skipped";
+
+  /**
+   * Applied to result block when validation layer does not apply to the document
+   *
+   * @since 13.0.0
+   */
+  public static final String CSS_RESULT_NOT_APPLICABLE = "phive-result-not-applicable";
+
+  /**
+   * Applied to result block when the result of a validation layer is unclear
+   *
+   * @since 13.0.0
+   */
+  public static final String CSS_RESULT_UNCLEAR = "phive-result-unclear";
 
   /** Error items table */
   public static final String CSS_ITEMS = "phive-items";
@@ -238,6 +259,10 @@ public final class CPhiveHtmlCss
         background: var(--phive-color-bg-failure);
         border: 1px solid var(--phive-color-border-failure);
       }
+      .phive-summary-unclear {
+        background: var(--phive-color-bg-skipped);
+        border: 1px solid var(--phive-color-accent-skipped);
+      }
       .phive-label {
         font-weight: 600;
         color: var(--phive-color-label);
@@ -257,7 +282,9 @@ public final class CPhiveHtmlCss
       .phive-result-failure {
         border-left: 4px solid var(--phive-color-accent-failure);
       }
-      .phive-result-skipped {
+      .phive-result-skipped,
+      .phive-result-not-applicable,
+      .phive-result-unclear {
         border-left: 4px solid var(--phive-color-accent-skipped);
         background: var(--phive-color-bg-skipped);
       }

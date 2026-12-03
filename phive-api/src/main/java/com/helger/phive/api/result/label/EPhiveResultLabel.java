@@ -79,8 +79,12 @@ public enum EPhiveResultLabel implements IHasDisplayText
   ERROR_TEXT ("Fehlermeldung", "Error Text"),
   /** "Test" table header (Schematron test expression) */
   TEST ("Test", "Test"),
-  /** "Skipped" label */
+  /** "Skipped" label of a validation layer skipped because a previous layer failed */
   SKIPPED ("Übersprungen", "Skipped"),
+  /** "Not applicable" label of a validation layer that does not apply. Since 13.0.0 */
+  NOT_APPLICABLE ("Nicht anwendbar", "Not applicable"),
+  /** "Unclear" label of an undecided result. Since 13.0.0 */
+  UNCLEAR ("Unklar", "Unclear"),
   /** "Interrupted" label */
   INTERRUPTED ("Abgebrochen", "Interrupted"),
   /** "Line" label */

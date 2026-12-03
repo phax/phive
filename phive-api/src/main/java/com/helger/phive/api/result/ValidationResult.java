@@ -133,15 +133,37 @@ public class ValidationResult
   }
 
   /**
-   * Create an instance for an ignored result.
+   * Create an instance for a result that was skipped, because a previous validation layer failed.
+   * Use {@link #createNotApplicableResult(IValidationArtefact, Duration)} for a layer that does not
+   * apply to the document.
    *
    * @param aValidationArtefact
-   *        The validation artefact that was ignored.
+   *        The validation artefact that was skipped.
    * @return Never <code>null</code>.
    */
   @NonNull
   public static ValidationResult createSkippedResult (@NonNull final IValidationArtefact aValidationArtefact)
   {
     return new ValidationResult (aValidationArtefact, new ErrorList (), EExtendedValidity.SKIPPED, Duration.ZERO);
+  }
+
+  /**
+   * Create a result for a validation layer that does not apply to the document, e.g. because a
+   * prerequisite is not fulfilled.
+   *
+   * @param aValidationArtefact
+   *        The validation artefact that was not applied. May not be <code>null</code>.
+   * @param aDuration
+   *        The duration needed to find out that the layer does not apply. May not be
+   *        <code>null</code>.
+   * @return The new result with validity {@link EExtendedValidity#NOT_APPLICABLE}. Never
+   *         <code>null</code>.
+   * @since 13.0.0
+   */
+  @NonNull
+  public static ValidationResult createNotApplicableResult (@NonNull final IValidationArtefact aValidationArtefact,
+                                                            @NonNull final Duration aDuration)
+  {
+    return new ValidationResult (aValidationArtefact, new ErrorList (), EExtendedValidity.NOT_APPLICABLE, aDuration);
   }
 }

@@ -461,6 +461,12 @@ v13.0.0 - work in progress
 * `ValidationExecutorSchematron` now supports the validation types `SCHEMATRON_XSLT1` and `SCHEMATRON_XSLT3` for prebuilt XSLTs (in addition to `SCHEMATRON_XSLT2`); new builder methods `ValidationExecutorSchematronBuilder.xslt1` and `xslt3`
 * Removed `EValidationType.SCHEMATRON_SCH_ISO_XSLT1`, which was never supported - use `SCHEMATRON_SCH_ISO_XSLT2` instead
 * The constructor of `ValidationExecutorSchematron` now rejects validation types it cannot execute (new method `isValidationTypeSupported`); previously this failed only at validation time
+* Added the validity `EExtendedValidity.NOT_APPLICABLE` (ID `not-applicable`) for a validation layer that does not apply to the document, because its prerequisite or precondition is not fulfilled (XSD, Schematron and partial executors).
+  Previously such layers were reported as `SKIPPED`, which is now only used for layers that are not executed because a previous layer failed - so `ValidationSummary.isValidationInterrupted ()` is no longer `true` for a not fulfilled precondition.
+  New factory method `ValidationResult.createNotApplicableResult` and new labels `EPhiveResultLabel.NOT_APPLICABLE` and `UNCLEAR`
+* `ValidationResultList.getOverallValidity ()` is now determined from all results: `INVALID` if one result is invalid, `VALID` if at least one result is valid and all others are valid or not applicable, and `UNCLEAR` otherwise.
+  An empty result list, or one in which no layer applies, is now `UNCLEAR` (was `VALID`), so the `success` of the JSON and XML output and the overall result of the HTML and PDF report are no longer positive for it.
+  The HTML and PDF reports show unclear results neutrally (new CSS classes `CPhiveHtmlCss.CSS_SUMMARY_UNCLEAR`, `CSS_RESULT_NOT_APPLICABLE` and `CSS_RESULT_UNCLEAR`)
 * A VES is no longer loaded if one of its validation layers fails to load (e.g. one of several Schematrons); previously the VES was loaded with the remaining layers only
 * The VES engine no longer reports a circular dependency if the same VES is required multiple times without a cycle (e.g. via `requires` and `partialRequires`), or if a lazily loaded requirement is loaded again.
   `VESLoader.VESLoaderStatus` now contains the chain of VES that are currently being loaded (`pushVESID`/`popVESID` instead of `addVESID`); `getDepedencyChain` was renamed to `getDependencyChain`

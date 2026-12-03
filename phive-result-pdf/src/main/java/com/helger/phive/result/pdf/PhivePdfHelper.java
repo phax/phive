@@ -750,6 +750,27 @@ public class PhivePdfHelper
   }
 
   /**
+   * Get the label to display for a validity.
+   *
+   * @param eValidity
+   *        The validity. May not be <code>null</code>.
+   * @return The label to use. Never <code>null</code>.
+   * @since 13.0.0
+   */
+  @NonNull
+  protected static EPhiveResultLabel getValidityLabel (@NonNull final EExtendedValidity eValidity)
+  {
+    return switch (eValidity)
+    {
+      case SKIPPED -> EPhiveResultLabel.SKIPPED;
+      case NOT_APPLICABLE -> EPhiveResultLabel.NOT_APPLICABLE;
+      case VALID -> EPhiveResultLabel.SEVERITY_SUCCESS;
+      case INVALID -> EPhiveResultLabel.SEVERITY_ERROR;
+      case UNCLEAR -> EPhiveResultLabel.UNCLEAR;
+    };
+  }
+
+  /**
    * Create the section with the overall result.
    *
    * @param aValidationResultList
@@ -760,7 +781,7 @@ public class PhivePdfHelper
   protected IPLRenderableObject <?> createSummarySection (@NonNull final ValidationResultList aValidationResultList)
   {
     final ValidationSummary aSummary = ValidationSummary.create (aValidationResultList);
-    final boolean bOverallSuccess = aValidationResultList.getOverallValidity ().isValid ();
+    final EExtendedValidity eOverallValidity = aValidationResultList.getOverallValidity ();
 
     final PLVBox aContent = new PLVBox ();
     aContent.addRow (createText (getLabel (EPhiveResultLabel.OVERALL_RESULT), EPhivePdfTextStyle.HEADING)
@@ -769,8 +790,7 @@ public class PhivePdfHelper
     final PLTable aTable = createLabelValueTable ();
     addLabelValueRow (aTable,
                       getLabel (EPhiveResultLabel.OVERALL_RESULT),
-                      bOverallSuccess ? getLabel (EPhiveResultLabel.SEVERITY_SUCCESS)
-                                      : getLabel (EPhiveResultLabel.SEVERITY_ERROR));
+                      getLabel (getValidityLabel (eOverallValidity)));
     if (aSummary.isValidationInterrupted ())
       addLabelValueRow (aTable, getLabel (EPhiveResultLabel.INTERRUPTED), getLabel (EPhiveResultLabel.TRUE));
     addLabelValueRow (aTable,
@@ -786,8 +806,11 @@ public class PhivePdfHelper
                                                                getLabel (EPhiveResultLabel.MILLISECONDS_SUFFIX));
     aContent.addRow (aTable);
 
-    return bOverallSuccess ? createSectionBox (aContent, EPhivePdfColor.BG_SUCCESS, EPhivePdfColor.BORDER_SUCCESS)
-                           : createSectionBox (aContent, EPhivePdfColor.BG_FAILURE, EPhivePdfColor.BORDER_FAILURE);
+    if (eOverallValidity.isValid ())
+      return createSectionBox (aContent, EPhivePdfColor.BG_SUCCESS, EPhivePdfColor.BORDER_SUCCESS);
+    if (eOverallValidity.isInvalid ())
+      return createSectionBox (aContent, EPhivePdfColor.BG_FAILURE, EPhivePdfColor.BORDER_FAILURE);
+    return createSectionBox (aContent, EPhivePdfColor.BG_SKIPPED, EPhivePdfColor.ACCENT_SKIPPED);
   }
 
   /**
@@ -898,17 +921,15 @@ public class PhivePdfHelper
   {
     final IValidationArtefact aVA = aVR.getValidationArtefact ();
     final EExtendedValidity eValidity = aVR.getValidity ();
-    final boolean bIsSkipped = eValidity.isSkipped ();
-    final boolean bIsValid = !bIsSkipped && eValidity.isValid ();
+    // Skipped and not applicable layers were not executed
+    final boolean bIsSkipped = eValidity.isSkipped () || eValidity.isNotApplicable ();
 
-    final EPhivePdfColor eAccentColor;
-    if (bIsSkipped)
-      eAccentColor = EPhivePdfColor.ACCENT_SKIPPED;
-    else
-      if (bIsValid)
-        eAccentColor = EPhivePdfColor.ACCENT_SUCCESS;
-      else
-        eAccentColor = EPhivePdfColor.ACCENT_FAILURE;
+    final EPhivePdfColor eAccentColor = switch (eValidity)
+    {
+      case VALID -> EPhivePdfColor.ACCENT_SUCCESS;
+      case INVALID -> EPhivePdfColor.ACCENT_FAILURE;
+      case SKIPPED, NOT_APPLICABLE, UNCLEAR -> EPhivePdfColor.ACCENT_SKIPPED;
+    };
 
     final PLVBox aContent = new PLVBox ();
     aContent.addRow (createText (getLabel (EPhiveResultLabel.VALIDATION_LAYER) + " #" + nLayerIndex,
@@ -922,9 +943,7 @@ public class PhivePdfHelper
                       createText (aVA.getRuleResourcePath (), EPhivePdfTextStyle.VALUE_MONO));
     addLabelValueRow (aTable,
                       getLabel (EPhiveResultLabel.OVERALL_RESULT),
-                      bIsSkipped ? getLabel (EPhiveResultLabel.SKIPPED)
-                                 : bIsValid ? getLabel (EPhiveResultLabel.SEVERITY_SUCCESS)
-                                            : getLabel (EPhiveResultLabel.SEVERITY_ERROR));
+                      getLabel (getValidityLabel (eValidity)));
     addLabelValueRow (aTable,
                       getLabel (EPhiveResultLabel.DURATION),
                       LocaleFormatter.getFormatted (aVR.getDurationMS (), m_aDisplayLocale) +
@@ -938,7 +957,7 @@ public class PhivePdfHelper
                                           .setBorderLeft (new BorderStyleSpec (getColor (eAccentColor), 3))
                                           .setPadding (8, 12)
                                           .setMarginBottom (10);
-    if (bIsSkipped)
+    if (!eValidity.isDefined ())
       ret.setFillColor (getColor (EPhivePdfColor.BG_SKIPPED));
     return ret;
   }

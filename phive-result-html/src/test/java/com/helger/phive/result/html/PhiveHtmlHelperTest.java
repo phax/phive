@@ -100,7 +100,8 @@ public final class PhiveHtmlHelperTest
     // Check CSS classes present
     assertTrue (sHtml.contains ("class=\"" + CPhiveHtmlCss.CSS_RESULTS + "\""));
     assertTrue (sHtml.contains (CPhiveHtmlCss.CSS_SUMMARY));
-    assertTrue (sHtml.contains (CPhiveHtmlCss.CSS_SUMMARY_SUCCESS));
+    // No result at all is unclear
+    assertTrue (sHtml.contains (CPhiveHtmlCss.CSS_SUMMARY_UNCLEAR));
     assertTrue (sHtml.contains (CPhiveHtmlCss.CSS_VES));
 
     // Check labels

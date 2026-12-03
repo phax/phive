@@ -577,7 +577,7 @@ public final class VESLoaderTest
 
     // Precondition not fulfilled
     aResults = _validatePartial ("b", sInvalidPart);
-    assertTrue (aResults.get (0).getValidity ().isSkipped ());
+    assertTrue (aResults.get (0).getValidity ().isNotApplicable ());
     assertTrue (aResults.getAllErrors ().toString (), aResults.containsNoError ());
   }
 
@@ -661,7 +661,9 @@ public final class VESLoaderTest
   {
     final ValidationResultList aResults = _validateMini ("xsd-precondition-false");
     assertEquals (1, aResults.size ());
-    assertTrue (aResults.get (0).getValidity ().isSkipped ());
+    assertTrue (aResults.get (0).getValidity ().isNotApplicable ());
+    // Nothing applied, so the overall result is unclear
+    assertTrue (aResults.getOverallValidity ().isUnclear ());
   }
 
   @Test

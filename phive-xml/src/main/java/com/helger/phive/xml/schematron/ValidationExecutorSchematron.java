@@ -758,7 +758,7 @@ public class ValidationExecutorSchematron extends
                        " because the prerequisite XPath expression '" +
                        m_sPrerequisiteXPath +
                        "' is not fulfilled.");
-          return ValidationResult.createSkippedResult (aArtefact);
+          return ValidationResult.createNotApplicableResult (aArtefact, aSW.stopAndGetDuration ());
         }
       }
       catch (final IllegalArgumentException ex)

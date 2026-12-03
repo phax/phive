@@ -145,9 +145,9 @@ public final class ValidationExecutorPartialTest
     assertFalse (aResult.getValidity ().isSkipped ());
     assertEquals (1, aResult.getErrorList ().size ());
 
-    // Prerequisite not fulfilled - skipped, even though the mandatory part is missing
+    // Prerequisite not fulfilled - not applicable, even though the mandatory part is missing
     aResult = _validate (aVE, ORDER_ENVELOPE);
-    assertTrue (aResult.getValidity ().isSkipped ());
+    assertTrue (aResult.getValidity ().isNotApplicable ());
     assertTrue (aResult.getErrorList ().isEmpty ());
   }
 

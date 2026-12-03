@@ -54,7 +54,6 @@ public final class ValidationResultList implements ICommonsIterable <ValidationR
   /**
    * By default assume it is valid. Each ValidationResult added may change this.
    */
-  private EExtendedValidity m_eValidity = EExtendedValidity.VALID;
 
   /**
    * Create a validation result list with an optional source.
@@ -123,8 +122,6 @@ public final class ValidationResultList implements ICommonsIterable <ValidationR
     ValueEnforcer.notNull (aVR, "ValidationResult");
 
     m_aResults.add (aVR);
-    if (aVR.getValidity ().isInvalid ())
-      m_eValidity = EExtendedValidity.INVALID;
   }
 
   /**
@@ -142,8 +139,6 @@ public final class ValidationResultList implements ICommonsIterable <ValidationR
     ValueEnforcer.notNull (aVR, "ValidationResult");
 
     m_aResults.add (nIndex, aVR);
-    if (aVR.getValidity ().isInvalid ())
-      m_eValidity = EExtendedValidity.INVALID;
   }
 
   @NonNull
@@ -187,13 +182,37 @@ public final class ValidationResultList implements ICommonsIterable <ValidationR
   }
 
   /**
-   * @return The overall validity. Never be <code>null</code>.
+   * Get the overall validity of all contained results:
+   * <ul>
+   * <li>{@link EExtendedValidity#INVALID} if at least one result is invalid</li>
+   * <li>{@link EExtendedValidity#VALID} if at least one result is valid, and all others are valid
+   * or not applicable</li>
+   * <li>{@link EExtendedValidity#UNCLEAR} in all other cases - e.g. if there is no result, if no
+   * result applies to the document or if at least one result is unclear</li>
+   * </ul>
+   * Since 13.0.0 an empty list is {@link EExtendedValidity#UNCLEAR} and no longer
+   * {@link EExtendedValidity#VALID}.
+   *
+   * @return The overall validity. Never <code>null</code>.
    * @since 12.0.0
    */
   @NonNull
   public EExtendedValidity getOverallValidity ()
   {
-    return m_eValidity;
+    boolean bAnyValid = false;
+    boolean bAnyUndefined = false;
+    for (final ValidationResult aResult : m_aResults)
+    {
+      final EExtendedValidity eValidity = aResult.getValidity ();
+      if (eValidity.isInvalid ())
+        return EExtendedValidity.INVALID;
+      if (eValidity.isValid ())
+        bAnyValid = true;
+      else
+        if (!eValidity.isNotApplicable ())
+          bAnyUndefined = true;
+    }
+    return bAnyValid && !bAnyUndefined ? EExtendedValidity.VALID : EExtendedValidity.UNCLEAR;
   }
 
   /**
@@ -322,7 +341,7 @@ public final class ValidationResultList implements ICommonsIterable <ValidationR
                                        .append ("Source", m_aSource)
                                        .append ("ValidationDT", m_aValidationDT)
                                        .append ("ValidationDuration", m_aValidationDuration)
-                                       .append ("Validity", m_eValidity)
+                                       .append ("Validity", getOverallValidity ())
                                        .getToString ();
   }
 
