@@ -22,6 +22,7 @@ A live version of this engine can be found on [Peppol Practical](http://peppol.h
 This project has the following sub-modules:
 * **`phive-bom`** (since v12.3.0) - a Maven Bill of Materials (BOM) that manages the versions of all phive artefacts
 * **`phive-api`** - a generic API that is independent of the effective validation logic. It contains the interfaces for validation sources, validation artefacts, validation execution and validation results.
+* **`phive-binary`** (since v13.0.2; previously the separate project [phive-binary](https://github.com/phax/phive-binary), versions 0.1.0 to 0.3.0) - checks whether the content of a binary file matches its file type, determined by file extension or MIME type (CSV, GIF, JPG, PDF, PNG, PSD, TIFF, XLS, XLSX and XML; more via SPI). It depends only on ph-commons and can be used without the rest of phive. See [Binary file type validation](#binary-file-type-validation).
 * **`phive-ves-model`** - contains the XML representation of a *VES*, a Validation Execution Set.
 * **`phive-ves-repo`** (since v12.0.0) - contains phive specific extensions for repository management with [ph-diver](https://github.com/phax/ph-diver)
 * **`phive-xml-source`** (since v12.2.0) - contains the data structures that represent an XML document to be validated (`IValidationSourceXML` and friends). Split out of `phive-xml` so that a consumer who only needs to create or restore an XML validation source needs neither Saxon nor any Schematron engine.
@@ -391,6 +392,16 @@ If you only need to *create* or *restore* an XML validation source, but never *r
 </dependency>
 ```
 
+If you want to check the content of binary files against their file type you need this artefact (independent of all other phive artefacts):
+
+```xml
+<dependency>
+  <groupId>com.helger.phive</groupId>
+  <artifactId>phive-binary</artifactId>
+  <version>x.y.z</version>
+</dependency>
+```
+
 If you are interested in the validation result transformation you need to also include this artefact.
 
 ```xml
@@ -442,6 +453,29 @@ Please ensure that your stack size is at least 1MB (for Saxon).
 Using the Oracle runtime, this can be achieved by passing `-Xss1m` on the command line.
 This only seems to be a problem when running 32bit Java.
 With 64bit Java, the default stack size of the Oracle JVM is already 1MB.
+
+# Binary file type validation
+
+`phive-binary` (since v13.0.2) checks whether the content of a binary file matches its file type.
+It is independent of the XML validation in phive and only depends on ph-commons.
+
+Each file format is implemented as an instance of `IFileFormatDescriptor` and registered into the singleton `FileFormatRegistry.getInstance ()`.
+Based on a file extension (e.g. `pdf`) or a MIME type (e.g. `application/pdf`) you get the matching `IFileFormatDescriptor`.
+Each file format descriptor may offer several content validators: `getContentValidatorFavourSpeed ()` and `getContentValidatorFavourAccuracy ()` return the matching `IPhiveContentValidator`, which does the actual check.
+
+So to summarise:
+1. Get the `IFileFormatDescriptor` from `FileFormatRegistry.getInstance ()`
+1. Choose the `IPhiveContentValidator` from the file format descriptor (it can be cached)
+1. Let the content validator check whether the provided bytes match
+
+The predefined formats are CSV (no content validator), GIF, JPG, PDF, PNG, PSD, TIFF, XLS, XLSX and XML.
+All of them have a `LEADING_BYTES` check of the file signature; XLSX additionally has a `FULL_PARSE` check of the package content.
+The XML check requires an XML declaration (`<?xml`), which is optional in XML - XML without it is rejected.
+The lookups by file extension and MIME type are case insensitive and ignore a leading dot and MIME type parameters.
+All file formats are loaded via [SPI](https://docs.oracle.com/javase/tutorial/ext/basics/spi.html): implement `com.helger.phive.binary.IFileFormatRegistrarSPI` to add custom file formats.
+
+`phive-binary` was a separate project until v0.3.0 (https://github.com/phax/phive-binary).
+It continues with the phive version line (13.0.2) and unchanged Maven coordinates `com.helger.phive:phive-binary`.
 
 # Migration from v12 to v13
 
@@ -602,6 +636,18 @@ LoadedVES aLoadedVES = new VESLoader (aRepo,
 * `ves-1.0.xsd` is final as version `1.0.0`. All VES files that are valid against v1.0.0-RC10 stay valid.
 
 # News and noteworthy
+
+v13.0.2 - work in progress
+* Added the new submodule `phive-binary` - the former separate project [phive-binary](https://github.com/phax/phive-binary) (last version 0.3.0) moved into phive, with unchanged Maven coordinates `com.helger.phive:phive-binary`.
+  It now follows the phive version line and requires Java 21. See [Binary file type validation](#binary-file-type-validation).
+  Changes compared to phive-binary 0.3.0:
+  * Fixed the XLS check, which used a wrong signature (`D0 CD 11 E0` instead of the OLE2 Compound File signature `D0 CF 11 E0 A1 B1 1A E1`) and therefore rejected every XLS file
+  * The TIFF check now requires the complete header (`II*\0` or `MM\0*`, and the BigTIFF variants) instead of only `II`/`MM`
+  * The JPEG check now requires `FF D8 FF` instead of `FF D8`
+  * XLSX has a new `FULL_PARSE` content validator, which walks the ZIP archive with the limits of ph-io's `ZipWalker` and checks that `[Content_Types].xml` declares the SpreadsheetML workbook content type. The `LEADING_BYTES` check still accepts any ZIP archive.
+  * The lookups by file extension and MIME type are case insensitive and ignore surrounding whitespace, a leading dot of the file extension and the parameters of the MIME type (e.g. `text/xml; charset=UTF-8`) - new `PhiveBinaryHelper.getUnifiedFileExtension` and `getUnifiedMimeType`
+  * Renamed the protected methods `AbstractFileFormatDescriptor.allowedFileExtensions ()` and `internalContentDetectors ()` to `internalAllowedFileExtensions ()` and `internalContentValidators ()`; the old names are deprecated
+  * Documented that the XML check requires an XML declaration
 
 v13.0.1 - 2026-12-04
 * Fixed the copy constructors of `ValidationExecutorSchematronBuilder` and `ValidationExecutorXSDBuilder`, which kept the namespace context only if the source executor had a prerequisite.

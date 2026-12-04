@@ -61,6 +61,11 @@
       </dependency>
       <dependency>
         <groupId>com.helger.phive</groupId>
+        <artifactId>phive-binary</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.helger.phive</groupId>
         <artifactId>phive-ves-model</artifactId>
         <version>${project.version}</version>
       </dependency>
