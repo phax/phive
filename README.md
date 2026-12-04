@@ -603,7 +603,7 @@ LoadedVES aLoadedVES = new VESLoader (aRepo,
 
 # News and noteworthy
 
-v13.0.1 - work in progress
+v13.0.1 - 2026-12-04
 * Fixed the copy constructors of `ValidationExecutorSchematronBuilder` and `ValidationExecutorXSDBuilder`, which kept the namespace context only if the source executor had a prerequisite.
   A prerequisite XPath added to the derived builder had no namespace bindings and silently evaluated to `false`.
   `ValidationExecutorSchematron` and `ValidationExecutorXSD` now keep the namespace context themselves (`getNamespaceContext ()`).
