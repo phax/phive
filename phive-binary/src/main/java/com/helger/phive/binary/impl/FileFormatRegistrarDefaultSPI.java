@@ -33,6 +33,7 @@ public final class FileFormatRegistrarDefaultSPI implements IFileFormatRegistrar
   public void registerFileFormats (@NonNull final IFileFormatRegistry aRegistry)
   {
     aRegistry.registerFileFormat (new FileFormatDescriptorCSV ());
+    aRegistry.registerFileFormat (new FileFormatDescriptorDOCX ());
     aRegistry.registerFileFormat (new FileFormatDescriptorGIF ());
     aRegistry.registerFileFormat (new FileFormatDescriptorJPG ());
     aRegistry.registerFileFormat (new FileFormatDescriptorPDF ());

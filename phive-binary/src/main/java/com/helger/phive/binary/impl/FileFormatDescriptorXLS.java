@@ -20,13 +20,14 @@ import java.util.Map;
 
 import org.jspecify.annotations.NonNull;
 
-import com.helger.base.array.ArrayHelper;
 import com.helger.collection.commons.CommonsArrayList;
 import com.helger.collection.commons.CommonsHashMap;
 import com.helger.mime.CMimeType;
 import com.helger.phive.binary.AbstractFileFormatDescriptor;
 import com.helger.phive.binary.EPhiveContentValidationMode;
 import com.helger.phive.binary.IPhiveContentValidator;
+import com.helger.phive.binary.validator.LeadingBytesContentValidator;
+import com.helger.phive.binary.validator.OLE2ContentValidator;
 
 /**
  * File format descriptor for Excel XLS files
@@ -36,21 +37,14 @@ import com.helger.phive.binary.IPhiveContentValidator;
 public class FileFormatDescriptorXLS extends AbstractFileFormatDescriptor
 {
   public static final String NAME = "Excel Document (before 2007)";
-  /** The signature of an OLE2 Compound File Binary ([MS-CFB] 2.2), the container of XLS files */
-  private static final byte [] MIME_ID_XLS = { (byte) 0xd0,
-                                               (byte) 0xcf,
-                                               0x11,
-                                               (byte) 0xe0,
-                                               (byte) 0xa1,
-                                               (byte) 0xb1,
-                                               0x1a,
-                                               (byte) 0xe1 };
 
   @NonNull
   private static Map <EPhiveContentValidationMode, IPhiveContentValidator> _getContentValidators ()
   {
     final Map <EPhiveContentValidationMode, IPhiveContentValidator> ret = new CommonsHashMap <> ();
-    ret.put (EPhiveContentValidationMode.LEADING_BYTES, data -> ArrayHelper.startsWith (data, MIME_ID_XLS));
+    ret.put (EPhiveContentValidationMode.LEADING_BYTES,
+             new LeadingBytesContentValidator (OLE2ContentValidator.SIGNATURE));
+    ret.put (EPhiveContentValidationMode.FULL_PARSE, new OLE2ContentValidator ("Workbook", "Book"));
     return ret;
   }
 

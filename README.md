@@ -468,9 +468,20 @@ So to summarise:
 1. Choose the `IPhiveContentValidator` from the file format descriptor (it can be cached)
 1. Let the content validator check whether the provided bytes match
 
-The predefined formats are CSV (no content validator), GIF, JPG, PDF, PNG, PSD, TIFF, XLS, XLSX and XML.
-All of them have a `LEADING_BYTES` check of the file signature; XLSX additionally has a `FULL_PARSE` check of the package content.
-The XML check requires an XML declaration (`<?xml`), which is optional in XML - XML without it is rejected.
+The predefined formats are CSV (no content validator), DOCX, GIF, JPG, PDF, PNG, PSD, TIFF, XLS, XLSX and XML.
+
+| Format | `LEADING_BYTES` (favour speed) | `FULL_PARSE` (favour accuracy) |
+|--------|--------------------------------|--------------------------------|
+| CSV | - | - |
+| DOCX, XLSX | ZIP header (any ZIP archive) | Office Open XML package with the main content type of the format |
+| GIF, JPG, PNG, TIFF | File signature | All images decoded with `javax.imageio` (at most 100 megapixels per image) |
+| PDF, PSD | File signature | - |
+| XLS | OLE2 Compound File signature | Compound file structure with a `Workbook` stream |
+| XML | XML declaration (`<?xml`, in any encoding) | Well-formed, parsed with a secure SAX parser |
+
+The `LEADING_BYTES` check of XML requires an XML declaration, which is optional in XML - use `FULL_PARSE` for XML without it.
+For large files use `isValidContent (IHasInputStream)` instead of `isValidContent (byte [])`: it reads only as much as the check needs.
+The `FULL_PARSE` checks of images need the JDK module `java.desktop`.
 The lookups by file extension and MIME type are case insensitive and ignore a leading dot and MIME type parameters.
 All file formats are loaded via [SPI](https://docs.oracle.com/javase/tutorial/ext/basics/spi.html): implement `com.helger.phive.binary.IFileFormatRegistrarSPI` to add custom file formats.
 
@@ -644,7 +655,15 @@ v13.0.2 - work in progress
   * Fixed the XLS check, which used a wrong signature (`D0 CD 11 E0` instead of the OLE2 Compound File signature `D0 CF 11 E0 A1 B1 1A E1`) and therefore rejected every XLS file
   * The TIFF check now requires the complete header (`II*\0` or `MM\0*`, and the BigTIFF variants) instead of only `II`/`MM`
   * The JPEG check now requires `FF D8 FF` instead of `FF D8`
-  * XLSX has a new `FULL_PARSE` content validator, which walks the ZIP archive with the limits of ph-io's `ZipWalker` and checks that `[Content_Types].xml` declares the SpreadsheetML workbook content type. The `LEADING_BYTES` check still accepts any ZIP archive.
+  * New `FULL_PARSE` content validators (in the new package `com.helger.phive.binary.validator`), so that "favour accuracy" now differs from "favour speed":
+    * XLSX and the new DOCX: `OOXMLContentValidator` walks the ZIP archive with the limits of ph-io's `ZipWalker` and checks that `[Content_Types].xml` declares the main content type of the format. The `LEADING_BYTES` check still accepts any ZIP archive.
+    * XLS: `OLE2ContentValidator` checks the structure of the OLE2 Compound File (header, FAT, directory) and that the root storage contains a `Workbook` (or BIFF5 `Book`) stream
+    * PNG, JPEG, GIF and TIFF: `ImageContentValidator` decodes all images with `javax.imageio` and refuses images with more than 100 megapixels before decoding them
+    * XML: `XMLContentValidator` checks well-formedness with a secure SAX parser (no external DTDs or entities, entity expansion limits) - also without an XML declaration
+    * PDF, PSD and CSV have no `FULL_PARSE` check (it would need an external library, and any text could be CSV)
+  * Added the new file format DOCX (`FileFormatDescriptorDOCX`)
+  * New method `IPhiveContentValidator.isValidContent (IHasInputStream)`, which only reads as much as needed - the leading bytes checks read only the signature, the ZIP checks stream the archive. The default implementation reads all bytes.
+  * The leading bytes checks use the new `LeadingBytesContentValidator`
   * The lookups by file extension and MIME type are case insensitive and ignore surrounding whitespace, a leading dot of the file extension and the parameters of the MIME type (e.g. `text/xml; charset=UTF-8`) - new `PhiveBinaryHelper.getUnifiedFileExtension` and `getUnifiedMimeType`
   * Renamed the protected methods `AbstractFileFormatDescriptor.allowedFileExtensions ()` and `internalContentDetectors ()` to `internalAllowedFileExtensions ()` and `internalContentValidators ()`; the old names are deprecated
   * Documented that the XML check requires an XML declaration

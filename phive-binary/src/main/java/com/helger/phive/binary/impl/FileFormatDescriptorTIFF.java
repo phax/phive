@@ -20,13 +20,14 @@ import java.util.Map;
 
 import org.jspecify.annotations.NonNull;
 
-import com.helger.base.array.ArrayHelper;
 import com.helger.collection.commons.CommonsArrayList;
 import com.helger.collection.commons.CommonsHashMap;
 import com.helger.mime.CMimeType;
 import com.helger.phive.binary.AbstractFileFormatDescriptor;
 import com.helger.phive.binary.EPhiveContentValidationMode;
 import com.helger.phive.binary.IPhiveContentValidator;
+import com.helger.phive.binary.validator.ImageContentValidator;
+import com.helger.phive.binary.validator.LeadingBytesContentValidator;
 
 /**
  * File format descriptor for TIFF
@@ -47,10 +48,11 @@ public class FileFormatDescriptorTIFF extends AbstractFileFormatDescriptor
   {
     final Map <EPhiveContentValidationMode, IPhiveContentValidator> ret = new CommonsHashMap <> ();
     ret.put (EPhiveContentValidationMode.LEADING_BYTES,
-             data -> ArrayHelper.startsWith (data, MIME_ID_TIFF_INTEL) ||
-                     ArrayHelper.startsWith (data, MIME_ID_TIFF_MOTOROLA) ||
-                     ArrayHelper.startsWith (data, MIME_ID_BIGTIFF_INTEL) ||
-                     ArrayHelper.startsWith (data, MIME_ID_BIGTIFF_MOTOROLA));
+             new LeadingBytesContentValidator (MIME_ID_TIFF_INTEL,
+                                               MIME_ID_TIFF_MOTOROLA,
+                                               MIME_ID_BIGTIFF_INTEL,
+                                               MIME_ID_BIGTIFF_MOTOROLA));
+    ret.put (EPhiveContentValidationMode.FULL_PARSE, new ImageContentValidator ("tiff"));
     return ret;
   }
 

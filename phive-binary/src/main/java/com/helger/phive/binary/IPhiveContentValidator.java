@@ -19,6 +19,9 @@ package com.helger.phive.binary;
 import org.jspecify.annotations.NonNull;
 
 import com.helger.annotation.concurrent.Immutable;
+import com.helger.base.enforce.ValueEnforcer;
+import com.helger.base.io.iface.IHasInputStream;
+import com.helger.base.io.stream.StreamHelper;
 
 /**
  * A single content detector interface
@@ -36,4 +39,24 @@ public interface IPhiveContentValidator
    * @return <code>true</code> if the expected content was detected, <code>false</code> if not.
    */
   boolean isValidContent (@NonNull byte [] aData);
+
+  /**
+   * Check if the content of the provided input stream provider matches the requirements. Use this
+   * for large content, because implementations only read as much as they need: a check of the
+   * leading bytes only reads these bytes, a check of a ZIP archive reads it as a stream. The
+   * default implementation reads the whole content and calls {@link #isValidContent(byte[])}.
+   *
+   * @param aContent
+   *        The provider of the content to check. Each call of this method opens one input stream
+   *        and closes it. May not be <code>null</code>.
+   * @return <code>true</code> if the expected content was detected, <code>false</code> if not or
+   *         if the content could not be read.
+   * @since 13.0.2
+   */
+  default boolean isValidContent (@NonNull final IHasInputStream aContent)
+  {
+    ValueEnforcer.notNull (aContent, "Content");
+    final byte [] aData = StreamHelper.getAllBytes (aContent);
+    return aData != null && isValidContent (aData);
+  }
 }

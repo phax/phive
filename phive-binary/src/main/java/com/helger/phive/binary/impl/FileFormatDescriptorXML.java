@@ -29,6 +29,8 @@ import com.helger.mime.CMimeType;
 import com.helger.phive.binary.AbstractFileFormatDescriptor;
 import com.helger.phive.binary.EPhiveContentValidationMode;
 import com.helger.phive.binary.IPhiveContentValidator;
+import com.helger.phive.binary.validator.LeadingBytesContentValidator;
+import com.helger.phive.binary.validator.XMLContentValidator;
 
 /**
  * File format descriptor for XML documents.
@@ -38,6 +40,9 @@ import com.helger.phive.binary.IPhiveContentValidator;
  * the encodings listed in appendix F of the XML specification. The XML declaration is optional, so
  * a well-formed XML document without it (or with leading whitespace or a comment) is rejected. This
  * cannot be decided from the leading bytes without heuristics.
+ * <p>
+ * The {@link EPhiveContentValidationMode#FULL_PARSE} check parses the document with a secure SAX
+ * parser and accepts every well-formed XML document, with or without an XML declaration.
  *
  * @author Philip Helger
  */
@@ -80,12 +85,8 @@ public class FileFormatDescriptorXML extends AbstractFileFormatDescriptor
   private static Map <EPhiveContentValidationMode, IPhiveContentValidator> _getContentValidators ()
   {
     final Map <EPhiveContentValidationMode, IPhiveContentValidator> ret = new CommonsHashMap <> ();
-    ret.put (EPhiveContentValidationMode.LEADING_BYTES, data -> {
-      for (final byte [] aPrefix : PREFIXES)
-        if (ArrayHelper.startsWith (data, aPrefix))
-          return true;
-      return false;
-    });
+    ret.put (EPhiveContentValidationMode.LEADING_BYTES, new LeadingBytesContentValidator (PREFIXES));
+    ret.put (EPhiveContentValidationMode.FULL_PARSE, new XMLContentValidator ());
     return ret;
   }
 
