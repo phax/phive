@@ -145,6 +145,33 @@ public final class DefaultVESLoaderSchematronXsltVersionTest
   }
 
   @Test
+  public void testPackage ()
+  {
+    // An XSLT 3.0 package instead of a stylesheet - a package must declare the unnamed mode
+    final String sPackage = _createXslt ("3.0").replace ("<xsl:stylesheet", "<xsl:package")
+                                               .replace ("<xsl:template match='/'>", "<xsl:mode /><xsl:template match='/'>")
+                                               .replace ("</xsl:stylesheet>", "</xsl:package>");
+    for (final String sXsltProcessor : new String [] { "saxon", "phoxtrot" })
+    {
+      final ErrorList aErrorList = new ErrorList ();
+      final IValidationExecutor <IValidationSourceXML> aExecutor = _load ("xslt-version-package-" + sXsltProcessor,
+                                                                         sPackage,
+                                                                         sXsltProcessor,
+                                                                         aErrorList);
+      assertNotNull (sXsltProcessor + ": " + aErrorList, aExecutor);
+      assertTrue (sXsltProcessor + ": " + aErrorList, aErrorList.isEmpty ());
+      assertEquals (sXsltProcessor,
+                    EValidationType.SCHEMATRON_XSLT3,
+                    aExecutor.getValidationArtefact ().getValidationType ());
+
+      // The package runs
+      final IErrorList aErrors = _validate (aExecutor);
+      assertEquals (sXsltProcessor + ": " + aErrors, 1, aErrors.size ());
+      assertEquals (sXsltProcessor + ": " + aErrors, "OK-01", aErrors.getFirstOrNull ().getErrorID ());
+    }
+  }
+
+  @Test
   public void testInvalidVersion ()
   {
     ErrorList aErrorList = new ErrorList ();

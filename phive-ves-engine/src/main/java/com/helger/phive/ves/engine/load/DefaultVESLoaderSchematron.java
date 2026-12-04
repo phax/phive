@@ -61,9 +61,9 @@ import com.helger.phive.xml.schematron.ValidationExecutorSchematronBuilder;
 import com.helger.phive.xml.source.IValidationSourceXML;
 import com.helger.schematron.ESchematronEngine;
 import com.helger.schematron.EXsltVersion;
+import com.helger.schematron.api.xslt.XsltStylesheetVersionHelper;
 import com.helger.schematron.api.xslt.processor.ISchematronXsltProcessor;
 import com.helger.schematron.api.xslt.processor.SchematronXsltProcessorRegistry;
-import com.helger.schematron.xslt.XsltStylesheetVersionHelper;
 import com.helger.xml.namespace.MapBasedNamespaceContext;
 
 /**
@@ -187,7 +187,7 @@ public class DefaultVESLoaderSchematron implements IVESLoaderSchematron
                                                                  @NonNull final ErrorList aErrorList)
   {
     final String sDeclaredVersion = XsltStylesheetVersionHelper.getDeclaredVersion (aXSLTRes);
-    final EXsltVersion eXsltVersion = XsltStylesheetVersionHelper.getXsltVersionOfDeclaredVersion (sDeclaredVersion);
+    final EXsltVersion eXsltVersion = EXsltVersion.getFromDeclaredVersionOrNull (sDeclaredVersion);
     if (eXsltVersion == null)
     {
       aErrorList.add (SingleError.builderError ()
