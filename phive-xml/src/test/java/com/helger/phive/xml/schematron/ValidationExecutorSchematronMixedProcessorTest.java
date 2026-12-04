@@ -74,10 +74,15 @@ public final class ValidationExecutorSchematronMixedProcessorTest
                                        "<schema xmlns='http://purl.oclc.org/dsdl/schematron' queryBinding='" +
                                                                           sQueryBinding +
                                                                           "'>" +
-                                                                          // SchXslt2 needs the prefix of system-property declared; SchXslt
-                                                                          // for XSLT 1 cannot declare the XSLT namespace
+                                                                          // SchXslt2 needs the
+                                                                          // prefix of
+                                                                          // system-property
+                                                                          // declared; SchXslt
+                                                                          // for XSLT 1 cannot
+                                                                          // declare the XSLT
+                                                                          // namespace
                                                                           ("xslt2".equals (sQueryBinding) ? "<ns prefix='xsl' uri='http://www.w3.org/1999/XSL/Transform'/>"
-                                                                                                         : "") +
+                                                                                                          : "") +
                                                                           "<pattern id='p'><rule context='/root'>" +
                                                                           "<assert id='OK-01' test='@ok'>Attribute ok is missing</assert>" +
                                                                           "<report id='VENDOR' test='true()'>Vendor <value-of select=\"system-property('xsl:vendor')\"/></report>" +
@@ -125,8 +130,7 @@ public final class ValidationExecutorSchematronMixedProcessorTest
     return new Layer (new ValidationExecutorSchematronBuilder ().validationType (eType)
                                                                 .resource (aRes)
                                                                 .xsltProcessor (aXsltProcessor)
-                                                                .build (),
-                      bSaxon);
+                                                                .build (), bSaxon);
   }
 
   @NonNull
@@ -179,9 +183,7 @@ public final class ValidationExecutorSchematronMixedProcessorTest
 
       // Exactly the assertion (if expected) and the vendor report
       assertEquals (sCtx, bExpectAssert ? 2 : 1, aResult.getErrorList ().size ());
-      assertEquals (sCtx,
-                    bExpectAssert,
-                    aResult.getErrorList ().containsAny (x -> "OK-01".equals (x.getErrorID ())));
+      assertTrue (sCtx, bExpectAssert == aResult.getErrorList ().containsAny (x -> "OK-01".equals (x.getErrorID ())));
 
       // The layer really runs on the selected XSLT processor
       final IError aVendor = aResult.getErrorList ().findFirst (x -> "VENDOR".equals (x.getErrorID ()));
@@ -231,9 +233,9 @@ public final class ValidationExecutorSchematronMixedProcessorTest
       for (int i = 0; i < 16; ++i)
       {
         final boolean bInvalid = (i % 2) == 0;
-        aFutures.add (aES.submit ( () -> _checkResults (aLayers,
-                                                        _validate (aMgr, bInvalid ? "<root />" : "<root ok='yes' />"),
-                                                        bInvalid)));
+        aFutures.add (aES.submit (() -> _checkResults (aLayers,
+                                                       _validate (aMgr, bInvalid ? "<root />" : "<root ok='yes' />"),
+                                                       bInvalid)));
       }
       // Rethrows assertion errors of the threads
       for (final Future <?> aFuture : aFutures)
