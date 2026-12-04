@@ -603,6 +603,13 @@ LoadedVES aLoadedVES = new VESLoader (aRepo,
 
 # News and noteworthy
 
+v13.0.1 - work in progress
+* Fixed the copy constructors of `ValidationExecutorSchematronBuilder` and `ValidationExecutorXSDBuilder`, which kept the namespace context only if the source executor had a prerequisite.
+  A prerequisite XPath added to the derived builder had no namespace bindings and silently evaluated to `false`.
+  `ValidationExecutorSchematron` and `ValidationExecutorXSD` now keep the namespace context themselves (`getNamespaceContext ()`).
+* `XPathPrerequisite` now rejects an XPath expression with a namespace prefix if no namespace context is provided.
+  Previously the JDK resolved the unknown prefix to no namespace, so that the prerequisite was never fulfilled.
+
 v13.0.0 - 2026-12-04
 * Requires Java 21 as the minimum version (was Java 17)
 * Updated to ph-schematron 11.2.0, which separates the Schematron engine from the XSLT processor that runs it (Saxon or phoxtrot).

@@ -83,4 +83,10 @@ public final class XPathPrerequisiteTest
   {
     new XPathPrerequisite ("/b:root", NSCTX);
   }
+
+  @Test (expected = IllegalArgumentException.class)
+  public void testPrefixWithoutNamespaceContext ()
+  {
+    new XPathPrerequisite ("/b:root", null);
+  }
 }

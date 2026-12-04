@@ -64,9 +64,10 @@ public final class XPathPrerequisite
    *        nor empty.
    * @param aNamespaceContext
    *        The namespace context to resolve the prefixes of the XPath expression. A copy is
-   *        stored. May be <code>null</code>.
+   *        stored. May be <code>null</code> if the XPath expression uses no namespace prefixes.
    * @throws IllegalArgumentException
-   *         if the XPath expression cannot be compiled
+   *         if the XPath expression cannot be compiled, e.g. because it uses a namespace prefix
+   *         that is not mapped
    */
   public XPathPrerequisite (@NonNull @Nonempty final String sXPath,
                             @Nullable final IIterableNamespaceContext aNamespaceContext)
@@ -76,7 +77,17 @@ public final class XPathPrerequisite
     m_aNamespaceContext = aNamespaceContext == null ? null : new MapBasedNamespaceContext (aNamespaceContext);
 
     // Compile once, to detect errors early
-    XPathHelper.createNewXPathExpression (m_aNamespaceContext, m_sXPath);
+    _createXPathExpression ();
+  }
+
+  @NonNull
+  private XPathExpression _createXPathExpression ()
+  {
+    // Without a namespace context, the JDK XPath silently resolves unknown prefixes to no namespace,
+    // so that the expression never matches. An empty namespace context makes it fail instead.
+    return XPathHelper.createNewXPathExpression (m_aNamespaceContext != null ? m_aNamespaceContext
+                                                                              : new MapBasedNamespaceContext (),
+                                                 m_sXPath);
   }
 
   /**
@@ -114,7 +125,7 @@ public final class XPathPrerequisite
     ValueEnforcer.notNull (aNode, "Node");
 
     // A new expression per evaluation - thread-safe
-    final XPathExpression aXE = XPathHelper.createNewXPathExpression (m_aNamespaceContext, m_sXPath);
+    final XPathExpression aXE = _createXPathExpression ();
     final Boolean aResult = (Boolean) aXE.evaluate (XMLHelper.getOwnerDocument (aNode), XPathConstants.BOOLEAN);
     return aResult.booleanValue ();
   }

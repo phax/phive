@@ -34,6 +34,7 @@ import com.helger.phive.api.executorset.ValidationExecutorSet;
 import com.helger.phive.api.executorset.status.ValidationExecutorSetStatus;
 import com.helger.phive.xml.source.IValidationSourceXML;
 import com.helger.xml.namespace.MapBasedNamespaceContext;
+import com.helger.xml.serialize.read.DOMReader;
 
 /**
  * Test class for class {@link ValidationExecutorSchematronBuilder}.
@@ -151,6 +152,31 @@ public class ValidationExecutorSchematronBuilderTest
     assertEquals (1, aCopy.getAllCustomErrorDetails ().size ());
     assertTrue (aCopy.isValidateSVRL ());
     assertEquals (aOriginal, aCopy);
+  }
+
+  @Test
+  public void testCopyConstructorKeepsNamespaceContextWithoutPrerequisite () throws Exception
+  {
+    final MapBasedNamespaceContext aNSCtx = new MapBasedNamespaceContext ().addMapping ("a", "urn:a");
+    final ValidationExecutorSchematron aOriginal = ValidationExecutorSchematronBuilder.xslt2 (RES)
+                                                                                      .namespaceContext (aNSCtx)
+                                                                                      .build ();
+    assertNull (aOriginal.getPrerequisite ());
+    assertEquals (aNSCtx, aOriginal.getNamespaceContext ());
+
+    // Add a prerequisite with a namespace prefix to a derived executor
+    final ValidationExecutorSchematron aDerived = new ValidationExecutorSchematronBuilder (aOriginal).prerequisiteXPath ("/a:root")
+                                                                                                    .build ();
+    assertEquals (aNSCtx, aDerived.getNamespaceContext ());
+    assertEquals (aNSCtx, aDerived.getPrerequisite ().getNamespaceContext ());
+    assertTrue (aDerived.getPrerequisite ().isFulfilled (DOMReader.readXMLDOM ("<root xmlns='urn:a' />")));
+    assertFalse (aDerived.getPrerequisite ().isFulfilled (DOMReader.readXMLDOM ("<root xmlns='urn:b' />")));
+  }
+
+  @Test (expected = IllegalArgumentException.class)
+  public void testPrerequisiteWithUnmappedPrefix ()
+  {
+    ValidationExecutorSchematronBuilder.xslt2 (RES).prerequisiteXPath ("/a:root").build ();
   }
 
   @Test (expected = IllegalStateException.class)

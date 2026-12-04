@@ -76,10 +76,9 @@ public class ValidationExecutorSchematronBuilder implements IBuilder <Validation
     m_aResource = aSrc.getValidationArtefact ().getRuleResource ();
     final XPathPrerequisite aPrerequisite = aSrc.getPrerequisite ();
     if (aPrerequisite != null)
-    {
       m_sPrerequisiteXPath = aPrerequisite.getXPath ();
-      m_aNamespaceContext = aPrerequisite.getNamespaceContext ();
-    }
+    // Taken from the executor, so that it is also present without a prerequisite
+    m_aNamespaceContext = aSrc.getNamespaceContext ();
     m_bCacheSchematron = aSrc.isCacheArtefact ();
     m_bStopValidationOnError = aSrc.isStopValidationOnError ();
     m_bStopValidationOnErrorSet = true;
@@ -139,7 +138,8 @@ public class ValidationExecutorSchematronBuilder implements IBuilder <Validation
   }
 
   /**
-   * Set the optional namespace context for nice error messages.
+   * Set the optional namespace context to resolve the namespace prefixes of the prerequisite XPath
+   * expression.
    *
    * @param a
    *        The namespace context. May be <code>null</code>.
@@ -355,7 +355,8 @@ public class ValidationExecutorSchematronBuilder implements IBuilder <Validation
                                              m_sPhase,
                                              m_aParameters,
                                              m_aXsltProcessor,
-                                             m_aTimeZone);
+                                             m_aTimeZone,
+                                             m_aNamespaceContext);
   }
 
   /**

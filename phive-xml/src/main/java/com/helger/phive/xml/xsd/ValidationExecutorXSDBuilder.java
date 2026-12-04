@@ -71,10 +71,9 @@ public class ValidationExecutorXSDBuilder implements IBuilder <ValidationExecuto
     m_aSchemaProvider = aSrc.getSchemaProvider ();
     final XPathPrerequisite aPrerequisite = aSrc.getPrerequisite ();
     if (aPrerequisite != null)
-    {
       m_sPrerequisiteXPath = aPrerequisite.getXPath ();
-      m_aNamespaceContext = aPrerequisite.getNamespaceContext ();
-    }
+    // Taken from the executor, so that it is also present without a prerequisite
+    m_aNamespaceContext = aSrc.getNamespaceContext ();
     m_bStopValidationOnError = aSrc.isStopValidationOnError ();
     m_bStopValidationOnErrorSet = true;
   }
@@ -270,7 +269,8 @@ public class ValidationExecutorXSDBuilder implements IBuilder <ValidationExecuto
                                       aSchemaProvider,
                                       XPathPrerequisite.createOrNull (m_sPrerequisiteXPath, m_aNamespaceContext),
                                       m_bStopValidationOnErrorSet ? m_bStopValidationOnError
-                                                                  : m_aValidationType.isStopValidationOnError ());
+                                                                  : m_aValidationType.isStopValidationOnError (),
+                                      m_aNamespaceContext);
   }
 
   /**

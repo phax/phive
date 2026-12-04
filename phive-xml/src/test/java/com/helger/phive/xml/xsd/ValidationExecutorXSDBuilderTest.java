@@ -19,6 +19,7 @@ package com.helger.phive.xml.xsd;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
@@ -26,6 +27,8 @@ import org.junit.Test;
 import com.helger.io.resource.ClassPathResource;
 import com.helger.io.resource.IReadableResource;
 import com.helger.phive.api.EValidationType;
+import com.helger.xml.namespace.MapBasedNamespaceContext;
+import com.helger.xml.serialize.read.DOMReader;
 
 /**
  * Test class for class {@link ValidationExecutorXSDBuilder}.
@@ -108,6 +111,25 @@ public class ValidationExecutorXSDBuilderTest
     assertEquals (EValidationType.XSD, aCopy.getValidationArtefact ().getValidationType ());
     assertEquals (RES, aCopy.getValidationArtefact ().getRuleResource ());
     assertFalse (aCopy.isStopValidationOnError ());
+  }
+
+  @Test
+  public void testCopyConstructorKeepsNamespaceContextWithoutPrerequisite () throws Exception
+  {
+    final MapBasedNamespaceContext aNSCtx = new MapBasedNamespaceContext ().addMapping ("a", "urn:a");
+    final ValidationExecutorXSD aOriginal = new ValidationExecutorXSDBuilder ().resource (RES)
+                                                                               .namespaceContext (aNSCtx)
+                                                                               .build ();
+    assertNull (aOriginal.getPrerequisite ());
+    assertEquals (aNSCtx, aOriginal.getNamespaceContext ());
+
+    // Add a prerequisite with a namespace prefix to a derived executor
+    final ValidationExecutorXSD aDerived = new ValidationExecutorXSDBuilder (aOriginal).prerequisiteXPath ("/a:root")
+                                                                                       .build ();
+    assertEquals (aNSCtx, aDerived.getNamespaceContext ());
+    assertEquals (aNSCtx, aDerived.getPrerequisite ().getNamespaceContext ());
+    assertTrue (aDerived.getPrerequisite ().isFulfilled (DOMReader.readXMLDOM ("<root xmlns='urn:a' />")));
+    assertFalse (aDerived.getPrerequisite ().isFulfilled (DOMReader.readXMLDOM ("<root xmlns='urn:b' />")));
   }
 
   @Test

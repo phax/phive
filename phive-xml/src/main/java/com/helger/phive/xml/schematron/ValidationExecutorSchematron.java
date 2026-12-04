@@ -74,6 +74,8 @@ import com.helger.schematron.svrl.SVRLResourceError.SVRLErrorBuilder;
 import com.helger.schematron.svrl.SVRLSuccessfulReport;
 import com.helger.schematron.svrl.jaxb.SchematronOutputType;
 import com.helger.xml.XMLHelper;
+import com.helger.xml.namespace.IIterableNamespaceContext;
+import com.helger.xml.namespace.MapBasedNamespaceContext;
 import com.helger.xml.serialize.write.XMLWriter;
 
 /**
@@ -135,6 +137,7 @@ public class ValidationExecutorSchematron extends AbstractValidationExecutor <IV
   private final ICommonsOrderedMap <String, String> m_aParameters;
   private final ISchematronXsltProcessor m_aXsltProcessor;
   private final ZoneId m_aTimeZone;
+  private final MapBasedNamespaceContext m_aNamespaceContext;
 
   /**
    * Check if the provided validation type can be executed by this class.
@@ -154,7 +157,8 @@ public class ValidationExecutorSchematron extends AbstractValidationExecutor <IV
   }
 
   /**
-   * Constructor. Use {@link ValidationExecutorSchematronBuilder} to create instances.
+   * Constructor. Use {@link ValidationExecutorSchematronBuilder} to create instances. The namespace
+   * context is taken from the prerequisite.
    *
    * @param aValidationArtefact
    *        The validation artefact. Its validation type must be supported (see
@@ -189,6 +193,7 @@ public class ValidationExecutorSchematron extends AbstractValidationExecutor <IV
    *         if a setting is not supported by the validation type
    * @since 13.0.0
    */
+  @Deprecated (forRemoval = true, since = "13.0.1")
   protected ValidationExecutorSchematron (@NonNull final IValidationArtefact aValidationArtefact,
                                           final boolean bStopValidationOnError,
                                           @Nullable final XPathPrerequisite aPrerequisite,
@@ -199,6 +204,72 @@ public class ValidationExecutorSchematron extends AbstractValidationExecutor <IV
                                           @Nullable final Map <String, String> aParameters,
                                           @Nullable final ISchematronXsltProcessor aXsltProcessor,
                                           @Nullable final ZoneId aTimeZone)
+  {
+    this (aValidationArtefact,
+          bStopValidationOnError,
+          aPrerequisite,
+          bCacheSchematron,
+          bValidateSVRL,
+          aCustomErrorDetails,
+          sPhase,
+          aParameters,
+          aXsltProcessor,
+          aTimeZone,
+          aPrerequisite == null ? null : aPrerequisite.getNamespaceContext ());
+  }
+
+  /**
+   * Constructor. Use {@link ValidationExecutorSchematronBuilder} to create instances.
+   *
+   * @param aValidationArtefact
+   *        The validation artefact. Its validation type must be supported (see
+   *        {@link #isValidationTypeSupported(IValidationType)}). May not be <code>null</code>.
+   * @param bStopValidationOnError
+   *        <code>true</code> to stop the validation if this executor finds an error.
+   * @param aPrerequisite
+   *        An optional prerequisite. If it is not fulfilled by the document to be validated, the
+   *        validation layer is not applicable. May be <code>null</code>.
+   * @param bCacheSchematron
+   *        <code>true</code> to cache the compiled Schematron.
+   * @param bValidateSVRL
+   *        <code>true</code> to validate the created SVRL against the SVRL XML Schema.
+   * @param aCustomErrorDetails
+   *        Custom error details from error ID to details, that override the error levels of the
+   *        Schematron. May be <code>null</code>.
+   * @param sPhase
+   *        The Schematron phase to use. May be <code>null</code>. Only allowed if
+   *        {@link #isPhaseSupported(IValidationType)}.
+   * @param aParameters
+   *        Custom XSLT parameters. May be <code>null</code>. Only allowed if
+   *        {@link #isParameterSupported(IValidationType)}; the names {@link #PARAMETER_PHASE} and
+   *        {@link #PARAMETER_LANG_CODE} are reserved.
+   * @param aXsltProcessor
+   *        The XSLT processor to use. May be <code>null</code> to use the one with the ID
+   *        {@link #DEFAULT_XSLT_PROCESSOR_ID}. Only allowed if
+   *        {@link #isXsltProcessorSupported(IValidationType)}.
+   * @param aTimeZone
+   *        The time zone of the current date and time. May be <code>null</code> to use the system
+   *        default. Only allowed if {@link #isTimeZoneSupported(IValidationType)}.
+   * @param aNamespaceContext
+   *        The namespace context the executor was configured with. It is kept, so that it is
+   *        available when deriving a new executor via
+   *        {@link ValidationExecutorSchematronBuilder#ValidationExecutorSchematronBuilder(ValidationExecutorSchematron)}.
+   *        A copy is stored. May be <code>null</code>.
+   * @throws IllegalArgumentException
+   *         if a setting is not supported by the validation type
+   * @since 13.0.1
+   */
+  protected ValidationExecutorSchematron (@NonNull final IValidationArtefact aValidationArtefact,
+                                          final boolean bStopValidationOnError,
+                                          @Nullable final XPathPrerequisite aPrerequisite,
+                                          final boolean bCacheSchematron,
+                                          final boolean bValidateSVRL,
+                                          @Nullable final Map <String, ? extends CustomErrorDetails> aCustomErrorDetails,
+                                          @Nullable final String sPhase,
+                                          @Nullable final Map <String, String> aParameters,
+                                          @Nullable final ISchematronXsltProcessor aXsltProcessor,
+                                          @Nullable final ZoneId aTimeZone,
+                                          @Nullable final IIterableNamespaceContext aNamespaceContext)
   {
     super (aValidationArtefact, bStopValidationOnError);
     final IValidationType aVT = aValidationArtefact.getValidationType ();
@@ -232,6 +303,7 @@ public class ValidationExecutorSchematron extends AbstractValidationExecutor <IV
     m_aParameters = new CommonsLinkedHashMap <> (aParameters);
     m_aXsltProcessor = aXsltProcessor;
     m_aTimeZone = aTimeZone;
+    m_aNamespaceContext = aNamespaceContext == null ? null : new MapBasedNamespaceContext (aNamespaceContext);
   }
 
   /**
@@ -363,6 +435,18 @@ public class ValidationExecutorSchematron extends AbstractValidationExecutor <IV
   public final ZoneId getTimeZone ()
   {
     return m_aTimeZone;
+  }
+
+  /**
+   * @return A copy of the namespace context this executor was configured with. It is used for the
+   *         prerequisite XPath. May be <code>null</code>.
+   * @since 13.0.1
+   */
+  @Nullable
+  @ReturnsMutableCopy
+  public final MapBasedNamespaceContext getNamespaceContext ()
+  {
+    return m_aNamespaceContext == null ? null : m_aNamespaceContext.getClone ();
   }
 
   /**
@@ -804,7 +888,8 @@ public class ValidationExecutorSchematron extends AbstractValidationExecutor <IV
            EqualsHelper.equals (m_sPhase, rhs.m_sPhase) &&
            m_aParameters.equals (rhs.m_aParameters) &&
            EqualsHelper.equals (_getEffectiveXsltProcessorID (), rhs._getEffectiveXsltProcessorID ()) &&
-           EqualsHelper.equals (m_aTimeZone, rhs.m_aTimeZone);
+           EqualsHelper.equals (m_aTimeZone, rhs.m_aTimeZone) &&
+           EqualsHelper.equals (m_aNamespaceContext, rhs.m_aNamespaceContext);
   }
 
   @Override
@@ -819,6 +904,7 @@ public class ValidationExecutorSchematron extends AbstractValidationExecutor <IV
                             .append (m_aParameters)
                             .append (_getEffectiveXsltProcessorID ())
                             .append (m_aTimeZone)
+                            .append (m_aNamespaceContext)
                             .getHashCode ();
   }
 
@@ -834,6 +920,7 @@ public class ValidationExecutorSchematron extends AbstractValidationExecutor <IV
                             .append ("Parameters", m_aParameters)
                             .appendIfNotNull ("XsltProcessorID", _getEffectiveXsltProcessorID ())
                             .appendIfNotNull ("TimeZone", m_aTimeZone)
+                            .appendIfNotNull ("NamespaceContext", m_aNamespaceContext)
                             .getToString ();
   }
 }
