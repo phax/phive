@@ -16,12 +16,18 @@
  */
 package com.helger.phive.xml.source;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import javax.xml.transform.Source;
 
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
+import com.helger.annotation.WillNotClose;
+import com.helger.base.enforce.ValueEnforcer;
 import com.helger.base.io.iface.IHasInputStream;
+import com.helger.base.io.stream.StreamHelper;
 import com.helger.base.tostring.ToStringGenerator;
 import com.helger.io.resource.IReadableResource;
 import com.helger.xml.serialize.read.DOMReader;
@@ -39,8 +45,23 @@ public class ValidationSourceXMLReadableResource extends ValidationSourceXML
 
   public ValidationSourceXMLReadableResource (@NonNull final IReadableResource aResource)
   {
+    this (aResource, aResource.getPath ());
+  }
+
+  /**
+   * Constructor with an explicit system ID.
+   *
+   * @param aResource
+   *        The resource with the XML. May not be <code>null</code>.
+   * @param sSystemID
+   *        The system ID to use. May be <code>null</code>.
+   * @since 13.0.0
+   */
+  public ValidationSourceXMLReadableResource (@NonNull final IReadableResource aResource,
+                                              @Nullable final String sSystemID)
+  {
     // Read on demand only
-    super (aResource.getPath (), () -> DOMReader.readXMLDOM (aResource), false);
+    super (sSystemID, () -> DOMReader.readXMLDOM (aResource), false);
     m_aResource = aResource;
   }
 
@@ -61,6 +82,27 @@ public class ValidationSourceXMLReadableResource extends ValidationSourceXML
   /**
    * {@inheritDoc} This is the resource, if it can be read multiple times.
    */
+  /**
+   * Write the original bytes of the resource, if it can be read multiple times. Otherwise the parsed
+   * DOM is serialised.
+   */
+  @Override
+  public void writeTo (@NonNull @WillNotClose final OutputStream aOS) throws IOException
+  {
+    ValueEnforcer.notNull (aOS, "OutputStream");
+    final IHasInputStream aOriginal = getOriginalContent ();
+    if (aOriginal == null)
+      super.writeTo (aOS);
+    else
+      try (final InputStream aIS = aOriginal.getInputStream ())
+      {
+        if (aIS == null)
+          throw new IOException ("Failed to open the resource " + m_aResource.getPath ());
+        if (StreamHelper.copyInputStreamToOutputStream (aIS, aOS).isFailure ())
+          throw new IOException ("Failed to copy the resource " + m_aResource.getPath ());
+      }
+  }
+
   @Override
   @Nullable
   public IHasInputStream getOriginalContent ()

@@ -31,117 +31,122 @@ import com.helger.phive.api.artefact.IValidationArtefact;
 import com.helger.phive.api.validity.EExtendedValidity;
 
 /**
- * This class captures the validation result of a single validation layer. It contains the
- * validation artefact and the errors occurred.
+ * This record captures the validation result of a single validation layer. It contains the
+ * validation artefact, the errors occurred, the validity and the duration. Since 13.0.0 it is a
+ * record; the getters are kept.
  *
+ * @param validationArtefact
+ *        The validation artefact that was applied. May not be <code>null</code>.
+ * @param errorList
+ *        The list of errors applying the validation artefact. May not be <code>null</code>.
+ * @param validity
+ *        The validity determined by a validity determinator. May not be <code>null</code>.
+ * @param duration
+ *        The duration it took to get the validation results. May not be <code>null</code>.
  * @author Philip Helger
  */
 @Immutable
-public class ValidationResult
+public record ValidationResult (@NonNull IValidationArtefact validationArtefact,
+                                @NonNull IErrorList errorList,
+                                @NonNull EExtendedValidity validity,
+                                @NonNull Duration duration)
 {
-  private final IValidationArtefact m_aValidationArtefact;
-  private final IErrorList m_aErrorList;
-  private final EExtendedValidity m_eValidity;
-  private final Duration m_aDuration;
-
-  /**
-   * Constructor for non-skipped results
-   *
-   * @param aValidationArtefact
-   *        The validation artefact that was applied. May not be <code>null</code>.
-   * @param aErrorList
-   *        The list of errors applying the validation artefact. May not be <code>null</code>.
-   * @param eValidity
-   *        The validity determined by a validity determinator. May not be <code>null</code>.
-   * @param aDuration
-   *        The duration it took to get the validation results. May not be <code>null</code>.
-   * @since 12.1.0
-   */
-  public ValidationResult (@NonNull final IValidationArtefact aValidationArtefact,
-                           @NonNull final IErrorList aErrorList,
-                           @NonNull final EExtendedValidity eValidity,
-                           @NonNull final Duration aDuration)
+  public ValidationResult
   {
-    ValueEnforcer.notNull (aValidationArtefact, "ValidationArtefact");
-    ValueEnforcer.notNull (aErrorList, "ErrorList");
-    ValueEnforcer.notNull (eValidity, "Validity");
-    ValueEnforcer.notNull (aDuration, "Duration");
-
-    m_aValidationArtefact = aValidationArtefact;
-    m_aErrorList = aErrorList;
-    m_eValidity = eValidity;
-    m_aDuration = aDuration;
+    ValueEnforcer.notNull (validationArtefact, "ValidationArtefact");
+    ValueEnforcer.notNull (errorList, "ErrorList");
+    ValueEnforcer.notNull (validity, "Validity");
+    ValueEnforcer.notNull (duration, "Duration");
   }
 
   /**
-   * @return The validation artefact used to perform validation. Never <code>null</code>.
+   * @return The validation artefact that was applied. Never <code>null</code>.
    */
   @NonNull
-  public final IValidationArtefact getValidationArtefact ()
+  public IValidationArtefact getValidationArtefact ()
   {
-    return m_aValidationArtefact;
+    return validationArtefact;
   }
 
   /**
-   * @return The errors occurred during the validation execution on this layer. Never
-   *         <code>null</code> but maybe empty.
+   * @return The errors of the validation layer. Never <code>null</code>.
    */
   @NonNull
   @ReturnsMutableObject
-  public final IErrorList getErrorList ()
+  public IErrorList getErrorList ()
   {
-    return m_aErrorList;
+    return errorList;
   }
 
   /**
-   * @return The validity of this layer as provided in the constructor. Never <code>null</code>.
+   * @return The validity of the validation layer. Never <code>null</code>.
    */
   @NonNull
-  public final EExtendedValidity getValidity ()
+  public EExtendedValidity getValidity ()
   {
-    return m_eValidity;
+    return validity;
   }
 
   /**
-   * @return The duration it took to create this validation result. Never <code>null</code>.
-   * @since 12.1.0
+   * @return The duration of the validation layer. Never <code>null</code>.
    */
   @NonNull
-  public final Duration getDuration ()
+  public Duration getDuration ()
   {
-    return m_aDuration;
+    return duration;
   }
 
   /**
-   * @return The duration in milliseconds it took to create this validation result. Always &ge; 0.
-   * @since 10.1.0
+   * @return The duration of the validation layer in milliseconds.
    */
   @Nonnegative
-  public final long getDurationMS ()
+  public long getDurationMS ()
   {
-    return m_aDuration.toMillis ();
+    return duration.toMillis ();
   }
 
   @Override
   public String toString ()
   {
-    return new ToStringGenerator (this).append ("ValidationArtefact", m_aValidationArtefact)
-                                       .append ("ErrorList", m_aErrorList)
-                                       .append ("Validity", m_eValidity)
-                                       .append ("Duration", m_aDuration)
+    return new ToStringGenerator (null).append ("ValidationArtefact", validationArtefact)
+                                       .append ("ErrorList", errorList)
+                                       .append ("Validity", validity)
+                                       .append ("Duration", duration)
                                        .getToString ();
   }
 
   /**
-   * Create an instance for an ignored result.
+   * Create an instance for a result that was skipped, because a previous validation layer failed.
+   * Use {@link #createNotApplicableResult(IValidationArtefact, Duration)} for a layer that does not
+   * apply to the document.
    *
    * @param aValidationArtefact
-   *        The validation artefact that was ignored.
+   *        The validation artefact that was skipped.
    * @return Never <code>null</code>.
    */
   @NonNull
   public static ValidationResult createSkippedResult (@NonNull final IValidationArtefact aValidationArtefact)
   {
     return new ValidationResult (aValidationArtefact, new ErrorList (), EExtendedValidity.SKIPPED, Duration.ZERO);
+  }
+
+  /**
+   * Create a result for a validation layer that does not apply to the document, e.g. because a
+   * prerequisite is not fulfilled.
+   *
+   * @param aValidationArtefact
+   *        The validation artefact that was not applied. May not be <code>null</code>.
+   * @param aDuration
+   *        The duration needed to find out that the layer does not apply. May not be
+   *        <code>null</code>.
+   * @return The new result with validity {@link EExtendedValidity#NOT_APPLICABLE}. Never
+   *         <code>null</code>.
+   * @since 13.0.0
+   */
+  @NonNull
+  public static ValidationResult createNotApplicableResult (@NonNull final IValidationArtefact aValidationArtefact,
+                                                            @NonNull final Duration aDuration)
+  {
+    return new ValidationResult (aValidationArtefact, new ErrorList (), EExtendedValidity.NOT_APPLICABLE, aDuration);
   }
 }

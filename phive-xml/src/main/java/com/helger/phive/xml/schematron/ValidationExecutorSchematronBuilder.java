@@ -34,6 +34,7 @@ import com.helger.phive.api.EValidationType;
 import com.helger.phive.api.IValidationType;
 import com.helger.phive.api.artefact.ValidationArtefact;
 import com.helger.phive.api.execute.IValidationExecutorCacheSupport;
+import com.helger.phive.xml.prerequisite.XPathPrerequisite;
 import com.helger.schematron.api.xslt.processor.ISchematronXsltProcessor;
 import com.helger.xml.namespace.IIterableNamespaceContext;
 
@@ -53,6 +54,7 @@ public class ValidationExecutorSchematronBuilder implements IBuilder <Validation
   private boolean m_bStopValidationOnError;
   private boolean m_bStopValidationOnErrorSet;
   private ICommonsMap <String, CustomErrorDetails> m_aCustomErrorDetails;
+  private boolean m_bValidateSVRL = ValidationExecutorSchematron.DEFAULT_VALIDATE_SVRL;
   private String m_sPhase;
   private final ICommonsOrderedMap <String, String> m_aParameters = new CommonsLinkedHashMap <> ();
   private ISchematronXsltProcessor m_aXsltProcessor;
@@ -72,11 +74,19 @@ public class ValidationExecutorSchematronBuilder implements IBuilder <Validation
     ValueEnforcer.notNull (aSrc, "Src");
     m_aValidationType = aSrc.getValidationArtefact ().getValidationType ();
     m_aResource = aSrc.getValidationArtefact ().getRuleResource ();
-    m_sPrerequisiteXPath = aSrc.getPrerequisiteXPath ();
-    m_aNamespaceContext = aSrc.getNamespaceContext ();
+    final XPathPrerequisite aPrerequisite = aSrc.getPrerequisite ();
+    if (aPrerequisite != null)
+    {
+      m_sPrerequisiteXPath = aPrerequisite.getXPath ();
+      m_aNamespaceContext = aPrerequisite.getNamespaceContext ();
+    }
     m_bCacheSchematron = aSrc.isCacheArtefact ();
     m_bStopValidationOnError = aSrc.isStopValidationOnError ();
     m_bStopValidationOnErrorSet = true;
+    final ICommonsMap <String, CustomErrorDetails> aCustomErrorDetails = aSrc.getAllCustomErrorDetails ();
+    if (aCustomErrorDetails.isNotEmpty ())
+      m_aCustomErrorDetails = aCustomErrorDetails;
+    m_bValidateSVRL = aSrc.isValidateSVRL ();
     m_sPhase = aSrc.getPhase ();
     m_aParameters.putAll (aSrc.getAllParameters ());
     m_aXsltProcessor = aSrc.getXsltProcessor ();
@@ -215,6 +225,22 @@ public class ValidationExecutorSchematronBuilder implements IBuilder <Validation
   }
 
   /**
+   * Enable or disable the XML Schema validation of the created SVRL.
+   *
+   * @param b
+   *        <code>true</code> to validate the SVRL, <code>false</code> to not do it.
+   * @return this for chaining
+   * @see ValidationExecutorSchematron#isValidateSVRL()
+   * @since 13.0.0
+   */
+  @NonNull
+  public ValidationExecutorSchematronBuilder validateSVRL (final boolean b)
+  {
+    m_bValidateSVRL = b;
+    return this;
+  }
+
+  /**
    * Set the Schematron phase to be used. Only supported by the validation types that work on a
    * Schematron, not by prebuilt XSLTs.
    *
@@ -239,7 +265,8 @@ public class ValidationExecutorSchematronBuilder implements IBuilder <Validation
    * @param sValue
    *        The parameter value. May not be <code>null</code>.
    * @return this for chaining
-   * @see ValidationExecutorSchematron#addParameter(String, String)
+   * @see ValidationExecutorSchematron#PARAMETER_PHASE
+   * @see ValidationExecutorSchematron#PARAMETER_LANG_CODE
    * @since 12.5.0
    */
   @NonNull
@@ -247,6 +274,9 @@ public class ValidationExecutorSchematronBuilder implements IBuilder <Validation
                                                         @NonNull final String sValue)
   {
     ValueEnforcer.notEmpty (sName, "Name");
+    ValueEnforcer.isFalse ( () -> ValidationExecutorSchematron.PARAMETER_PHASE.equals (sName) ||
+                                  ValidationExecutorSchematron.PARAMETER_LANG_CODE.equals (sName),
+                            () -> "The parameter name '" + sName + "' is reserved");
     ValueEnforcer.notNull (sValue, "Value");
     m_aParameters.put (sName, sValue);
     return this;
@@ -259,7 +289,7 @@ public class ValidationExecutorSchematronBuilder implements IBuilder <Validation
    * @param a
    *        The parameters to use. May be <code>null</code> to remove all parameters.
    * @return this for chaining
-   * @see ValidationExecutorSchematron#addParameters(Map)
+   * @see ValidationExecutorSchematron#getAllParameters()
    * @since 12.5.0
    */
   @NonNull
@@ -279,7 +309,7 @@ public class ValidationExecutorSchematronBuilder implements IBuilder <Validation
    *        The XSLT processor to use. May be <code>null</code> to use the XSLT processor with the ID
    *        {@link ValidationExecutorSchematron#DEFAULT_XSLT_PROCESSOR_ID}.
    * @return this for chaining
-   * @see ValidationExecutorSchematron#setXsltProcessor(ISchematronXsltProcessor)
+   * @see ValidationExecutorSchematron#getXsltProcessor()
    * @since 13.0.0
    */
   @NonNull
@@ -297,7 +327,7 @@ public class ValidationExecutorSchematronBuilder implements IBuilder <Validation
    *        The time zone to use. May be <code>null</code> to use the default time zone of the
    *        system.
    * @return this for chaining
-   * @see ValidationExecutorSchematron#setTimeZone(ZoneId)
+   * @see ValidationExecutorSchematron#getTimeZone()
    * @since 13.0.0
    */
   @NonNull
@@ -315,20 +345,17 @@ public class ValidationExecutorSchematronBuilder implements IBuilder <Validation
     if (m_aResource == null)
       throw new IllegalStateException ("Resource is missing");
 
-    final ValidationExecutorSchematron ret = new ValidationExecutorSchematron (new ValidationArtefact (m_aValidationType,
-                                                                                                       m_aResource),
-                                                                               m_sPrerequisiteXPath,
-                                                                               m_aNamespaceContext);
-    ret.setCacheArtefact (m_bCacheSchematron);
-    if (m_bStopValidationOnErrorSet)
-      ret.setStopValidationOnError (m_bStopValidationOnError);
-    if (m_aCustomErrorDetails != null)
-      ret.addCustomErrorDetails (m_aCustomErrorDetails);
-    ret.setPhase (m_sPhase);
-    ret.addParameters (m_aParameters);
-    ret.setXsltProcessor (m_aXsltProcessor);
-    ret.setTimeZone (m_aTimeZone);
-    return ret;
+    return new ValidationExecutorSchematron (new ValidationArtefact (m_aValidationType, m_aResource),
+                                             m_bStopValidationOnErrorSet ? m_bStopValidationOnError
+                                                                         : m_aValidationType.isStopValidationOnError (),
+                                             XPathPrerequisite.createOrNull (m_sPrerequisiteXPath, m_aNamespaceContext),
+                                             m_bCacheSchematron,
+                                             m_bValidateSVRL,
+                                             m_aCustomErrorDetails,
+                                             m_sPhase,
+                                             m_aParameters,
+                                             m_aXsltProcessor,
+                                             m_aTimeZone);
   }
 
   /**
@@ -424,6 +451,20 @@ public class ValidationExecutorSchematronBuilder implements IBuilder <Validation
   }
 
   /**
+   * Create a new builder with the validation type set to {@link EValidationType#SCHEMATRON_XSLT1}.
+   *
+   * @param aRes
+   *        The resource pointing to the prebuilt XSLT 1.0. May not be <code>null</code>.
+   * @return A new builder instance. Never <code>null</code>.
+   * @since 13.0.0
+   */
+  @NonNull
+  public static ValidationExecutorSchematronBuilder xslt1 (@NonNull final IReadableResource aRes)
+  {
+    return new ValidationExecutorSchematronBuilder ().validationType (EValidationType.SCHEMATRON_XSLT1).resource (aRes);
+  }
+
+  /**
    * Create a new builder with the validation type set to {@link EValidationType#SCHEMATRON_XSLT2}.
    *
    * @param aRes
@@ -434,6 +475,20 @@ public class ValidationExecutorSchematronBuilder implements IBuilder <Validation
   public static ValidationExecutorSchematronBuilder xslt2 (@NonNull final IReadableResource aRes)
   {
     return new ValidationExecutorSchematronBuilder ().validationType (EValidationType.SCHEMATRON_XSLT2).resource (aRes);
+  }
+
+  /**
+   * Create a new builder with the validation type set to {@link EValidationType#SCHEMATRON_XSLT3}.
+   *
+   * @param aRes
+   *        The resource pointing to the prebuilt XSLT 3.0. May not be <code>null</code>.
+   * @return A new builder instance. Never <code>null</code>.
+   * @since 13.0.0
+   */
+  @NonNull
+  public static ValidationExecutorSchematronBuilder xslt3 (@NonNull final IReadableResource aRes)
+  {
+    return new ValidationExecutorSchematronBuilder ().validationType (EValidationType.SCHEMATRON_XSLT3).resource (aRes);
   }
 
   /**

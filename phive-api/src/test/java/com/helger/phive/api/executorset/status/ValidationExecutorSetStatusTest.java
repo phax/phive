@@ -91,7 +91,7 @@ public final class ValidationExecutorSetStatusTest
 
     final ValidationExecutorSetStatus aStatus = ValidationExecutorSetStatus.builder ()
                                                                            .statusLastModification (aNow)
-                                                                           .type (EValidationExecutorStatusType.DEPRECATED)
+                                                                           .deprecated (true)
                                                                            .validFrom (aNow.minusDays (1))
                                                                            .validTo (aNow.plusDays (1))
                                                                            .deprecationReason ("Too old")
@@ -99,6 +99,7 @@ public final class ValidationExecutorSetStatusTest
                                                                            .addHistoryItem (aHistoryItem)
                                                                            .build ();
     assertEquals (aNow, aStatus.getStatusLastModification ());
+    assertTrue (aStatus.isDeprecated ());
     assertSame (EValidationExecutorStatusType.DEPRECATED, aStatus.getType ());
     assertEquals (aNow.minusDays (1), aStatus.getValidFrom ());
     assertEquals (aNow.plusDays (1), aStatus.getValidTo ());
@@ -109,17 +110,27 @@ public final class ValidationExecutorSetStatusTest
   }
 
   @Test
-  public void testBuilderType ()
+  public void testGetTypePer ()
   {
     final OffsetDateTime aNow = PDTFactory.getCurrentOffsetDateTimeMillisOnlyUTC ();
+    final OffsetDateTime aFrom = aNow.minusDays (10);
+    final OffsetDateTime aTo = aNow.plusDays (10);
 
-    for (final EValidationExecutorStatusType eType : EValidationExecutorStatusType.values ())
-      assertSame (eType,
-                  ValidationExecutorSetStatus.builder ()
-                                             .statusLastModification (aNow)
-                                             .type (eType)
-                                             .build ()
-                                             .getType ());
+    for (final boolean bDeprecated : new boolean [] { false, true })
+    {
+      final ValidationExecutorSetStatus aStatus = ValidationExecutorSetStatus.builder ()
+                                                                             .statusLastModification (aNow)
+                                                                             .deprecated (bDeprecated)
+                                                                             .validFrom (aFrom)
+                                                                             .validTo (aTo)
+                                                                             .build ();
+      // The deprecation flag is kept, independent of the check date
+      assertEquals (Boolean.valueOf (bDeprecated), Boolean.valueOf (aStatus.isDeprecated ()));
+      assertSame (EValidationExecutorStatusType.NOT_YET_ACTIVE, aStatus.getTypePer (aFrom.minusDays (1)));
+      assertSame (bDeprecated ? EValidationExecutorStatusType.DEPRECATED : EValidationExecutorStatusType.VALID,
+                  aStatus.getTypePer (aNow));
+      assertSame (EValidationExecutorStatusType.EXPIRED, aStatus.getTypePer (aTo.plusDays (1)));
+    }
   }
 
   @Test
@@ -168,7 +179,7 @@ public final class ValidationExecutorSetStatusTest
     // Deprecated - still valid, but never active
     aStatus = ValidationExecutorSetStatus.builder ()
                                          .statusLastModification (aNow)
-                                         .type (EValidationExecutorStatusType.DEPRECATED)
+                                         .deprecated (true)
                                          .validFrom (aFrom)
                                          .validTo (aTo)
                                          .build ();
@@ -187,11 +198,5 @@ public final class ValidationExecutorSetStatusTest
   public void testBuilderNoStatusLastModification ()
   {
     ValidationExecutorSetStatus.builder ().statusLastModification ((OffsetDateTime) null).build ();
-  }
-
-  @Test (expected = IllegalStateException.class)
-  public void testBuilderNoType ()
-  {
-    ValidationExecutorSetStatus.builder ().type (null).build ();
   }
 }

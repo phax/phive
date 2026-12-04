@@ -23,7 +23,6 @@ import java.util.Locale;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
-
 import javax.xml.XMLConstants;
 import javax.xml.validation.Schema;
 
@@ -45,12 +44,15 @@ import com.helger.diver.api.coord.DVRCoordinate;
 import com.helger.diver.repo.IRepoStorageBase;
 import com.helger.diver.repo.IRepoStorageReadItem;
 import com.helger.diver.repo.RepoStorageKey;
+import com.helger.diver.repo.RepoStorageKeyOfArtefact;
 import com.helger.diver.repo.RepoStorageReadableResource;
 import com.helger.io.file.FilenameHelper;
 import com.helger.io.misc.SizeHelper;
 import com.helger.io.resource.IReadableResource;
 import com.helger.io.resource.inmemory.ReadableResourceByteArray;
 import com.helger.io.resource.inmemory.ReadableResourceInputStream;
+import com.helger.phive.api.EValidationType;
+import com.helger.phive.api.artefact.ValidationArtefact;
 import com.helger.phive.api.executor.IValidationExecutor;
 import com.helger.phive.ves.engine.load.catalog.EVESCatalogType;
 import com.helger.phive.ves.engine.load.catalog.VESCatalog;
@@ -60,9 +62,9 @@ import com.helger.phive.ves.v10.VesXmlPreconditionType;
 import com.helger.phive.ves.v10.VesXsdCatalogItemPublicType;
 import com.helger.phive.ves.v10.VesXsdCatalogItemSystemType;
 import com.helger.phive.ves.v10.VesXsdType;
+import com.helger.phive.xml.prerequisite.XPathPrerequisite;
 import com.helger.phive.xml.source.IValidationSourceXML;
 import com.helger.phive.xml.xsd.ValidationExecutorXSD;
-import com.helger.phive.xml.xsd.ValidationExecutorXSDBuilder;
 import com.helger.phive.xml.zip.InMemoryZipContent;
 import com.helger.xml.ls.SimpleLSResourceResolver;
 import com.helger.xml.namespace.MapBasedNamespaceContext;
@@ -95,20 +97,25 @@ public class DefaultVESLoaderXSD implements IVESLoaderXSD
    */
   public static final boolean DEFAULT_LOAD_EXTERNAL_DTDS = false;
 
-  private static final AtomicLong MAX_UNZIPPED_SIZE = new AtomicLong (DEFAULT_MAX_UNZIPPED_SIZE);
-  private static final AtomicInteger MAX_ZIP_ENTRY_COUNT = new AtomicInteger (DEFAULT_MAX_ZIP_ENTRY_COUNT);
-  private static final AtomicBoolean LOAD_EXTERNAL_DTDS = new AtomicBoolean (DEFAULT_LOAD_EXTERNAL_DTDS);
   private static final byte [] EMPTY_DTD = new byte [0];
   private static final Logger LOGGER = LoggerFactory.getLogger (DefaultVESLoaderXSD.class);
+
+  // Since 13.0.0 these are settings of the instance (were static before)
+  private final AtomicLong m_aMaxUnzippedSize = new AtomicLong (DEFAULT_MAX_UNZIPPED_SIZE);
+  private final AtomicInteger m_aMaxZipEntryCount = new AtomicInteger (DEFAULT_MAX_ZIP_ENTRY_COUNT);
+  private final AtomicBoolean m_aLoadExternalDtds = new AtomicBoolean (DEFAULT_LOAD_EXTERNAL_DTDS);
+
+  public DefaultVESLoaderXSD ()
+  {}
 
   /**
    * @return The maximum allowed unzipped size in bytes. Defaults to
    *         {@link #DEFAULT_MAX_UNZIPPED_SIZE}.
    */
   @Nonnegative
-  public static long getMaxUnzippedSize ()
+  public final long getMaxUnzippedSize ()
   {
-    return MAX_UNZIPPED_SIZE.get ();
+    return m_aMaxUnzippedSize.get ();
   }
 
   /**
@@ -116,11 +123,14 @@ public class DefaultVESLoaderXSD implements IVESLoaderXSD
    *
    * @param nMaxUnzippedSize
    *        The maximum unzipped size in bytes. Must be &gt; 0.
+   * @return this for chaining
    */
-  public static void setMaxUnzippedSize (@Nonnegative final long nMaxUnzippedSize)
+  @NonNull
+  public final DefaultVESLoaderXSD setMaxUnzippedSize (@Nonnegative final long nMaxUnzippedSize)
   {
     ValueEnforcer.isGT0 (nMaxUnzippedSize, "MaxUnzippedSize");
-    MAX_UNZIPPED_SIZE.set (nMaxUnzippedSize);
+    m_aMaxUnzippedSize.set (nMaxUnzippedSize);
+    return this;
   }
 
   /**
@@ -129,9 +139,9 @@ public class DefaultVESLoaderXSD implements IVESLoaderXSD
    * @since 12.3.1
    */
   @Nonnegative
-  public static int getMaxZipEntryCount ()
+  public final int getMaxZipEntryCount ()
   {
-    return MAX_ZIP_ENTRY_COUNT.get ();
+    return m_aMaxZipEntryCount.get ();
   }
 
   /**
@@ -140,12 +150,15 @@ public class DefaultVESLoaderXSD implements IVESLoaderXSD
    *
    * @param nMaxZipEntryCount
    *        The maximum number of entries. Must be &gt; 0.
+   * @return this for chaining
    * @since 12.3.1
    */
-  public static void setMaxZipEntryCount (@Nonnegative final int nMaxZipEntryCount)
+  @NonNull
+  public final DefaultVESLoaderXSD setMaxZipEntryCount (@Nonnegative final int nMaxZipEntryCount)
   {
     ValueEnforcer.isGT0 (nMaxZipEntryCount, "MaxZipEntryCount");
-    MAX_ZIP_ENTRY_COUNT.set (nMaxZipEntryCount);
+    m_aMaxZipEntryCount.set (nMaxZipEntryCount);
+    return this;
   }
 
   /**
@@ -154,9 +167,9 @@ public class DefaultVESLoaderXSD implements IVESLoaderXSD
    *         {@link #DEFAULT_LOAD_EXTERNAL_DTDS}.
    * @since 12.5.0
    */
-  public static boolean isLoadExternalDtds ()
+  public final boolean isLoadExternalDtds ()
   {
-    return LOAD_EXTERNAL_DTDS.get ();
+    return m_aLoadExternalDtds.get ();
   }
 
   /**
@@ -167,11 +180,14 @@ public class DefaultVESLoaderXSD implements IVESLoaderXSD
    *
    * @param bLoadExternalDtds
    *        <code>true</code> to load external DTDs, <code>false</code> to ignore them.
+   * @return this for chaining
    * @since 12.5.0
    */
-  public static void setLoadExternalDtds (final boolean bLoadExternalDtds)
+  @NonNull
+  public final DefaultVESLoaderXSD setLoadExternalDtds (final boolean bLoadExternalDtds)
   {
-    LOAD_EXTERNAL_DTDS.set (bLoadExternalDtds);
+    m_aLoadExternalDtds.set (bLoadExternalDtds);
+    return this;
   }
 
   /**
@@ -184,14 +200,14 @@ public class DefaultVESLoaderXSD implements IVESLoaderXSD
    *        The catalog entries to use. May not be <code>null</code> but maybe empty.
    * @param aZIPContent
    *        The ZIP content, if the resource type is a ZIP file. May be <code>null</code>.
-   * @param aAsyncLoader
+   * @param aResourceLoader
    *        The loader for the catalog resources. May not be <code>null</code>.
    * @return The new resource resolver. Never <code>null</code>.
    */
   @NonNull
-  private static LSResourceResolver _createResourceResolver (@NonNull final VESCatalog aCatalogEntries,
+  private LSResourceResolver _createResourceResolver (@NonNull final VESCatalog aCatalogEntries,
                                                              @Nullable final InMemoryZipContent aZIPContent,
-                                                             @NonNull final IVESAsyncLoader aAsyncLoader)
+                                                             @NonNull final IVESResourceLoader aResourceLoader)
   {
     return new SimpleLSResourceResolver ()
     {
@@ -252,7 +268,7 @@ public class DefaultVESLoaderXSD implements IVESLoaderXSD
               final DVRCoordinate aTargetVESID = aEntry.getRepoStorageKey ().getCoordinate ();
 
               // Load referenced catalog resource
-              final IRepoStorageReadItem aLoadedCatalogRes = aAsyncLoader.loadResource (aTargetVESID,
+              final IRepoStorageReadItem aLoadedCatalogRes = aResourceLoader.loadResource (aTargetVESID,
                                                                                         "." + RESOURCE_TYPE_XSD);
               if (aLoadedCatalogRes != null)
               {
@@ -286,7 +302,7 @@ public class DefaultVESLoaderXSD implements IVESLoaderXSD
               final DVRCoordinate aTargetVESID = aEntry.getRepoStorageKey ().getCoordinate ();
 
               // Load referenced catalog resource
-              final IRepoStorageReadItem aLoadedCatalogRes = aAsyncLoader.loadResource (aTargetVESID,
+              final IRepoStorageReadItem aLoadedCatalogRes = aResourceLoader.loadResource (aTargetVESID,
                                                                                         "." + RESOURCE_TYPE_XSD);
               if (aLoadedCatalogRes != null)
               {
@@ -367,14 +383,16 @@ public class DefaultVESLoaderXSD implements IVESLoaderXSD
                                                              @NonNull final VesXsdType aXSD,
                                                              final LoadedVES.@Nullable RequiredVES aLoadingRequiredVES,
                                                              @NonNull final ErrorList aErrorList,
-                                                             @NonNull final IVESAsyncLoader aAsyncLoader)
+                                                             @NonNull final IVESResourceLoader aResourceLoader)
   {
     ValueEnforcer.notNull (aRepo, "Repo");
     ValueEnforcer.notNull (aXSD, "XSD");
     ValueEnforcer.notNull (aErrorList, "ErrorList");
-    ValueEnforcer.notNull (aAsyncLoader, "AsyncLoader");
+    ValueEnforcer.notNull (aResourceLoader, "AsyncLoader");
 
-    final RepoStorageKey aXSDKey = VESLoader.createRepoStorageKey (aXSD.getResource ());
+    final RepoStorageKey aXSDKey = VESLoaderHelper.createRepoStorageKey (aXSD.getResource (), aErrorList);
+    if (aXSDKey == null)
+      return null;
 
     // Read referenced Item
     final IRepoStorageReadItem aXSDItem = aRepo.read (aXSDKey);
@@ -395,21 +413,25 @@ public class DefaultVESLoaderXSD implements IVESLoaderXSD
       {
         final VESCatalogEntry aEntry;
         final VesResourceType aCatalogResource;
+        final EVESCatalogType eType;
+        final String sID;
         if (aItem instanceof final VesXsdCatalogItemPublicType aPublic)
         {
+          eType = EVESCatalogType.PUBLIC;
+          sID = aPublic.getUri ();
           aCatalogResource = aPublic.getResource ();
-          aEntry = new VESCatalogEntry (EVESCatalogType.PUBLIC,
-                                        aPublic.getUri (),
-                                        VESLoader.createRepoStorageKey (aCatalogResource));
         }
         else
         {
           final VesXsdCatalogItemSystemType aSystem = (VesXsdCatalogItemSystemType) aItem;
+          eType = EVESCatalogType.SYSTEM;
+          sID = aSystem.getId ();
           aCatalogResource = aSystem.getResource ();
-          aEntry = new VESCatalogEntry (EVESCatalogType.SYSTEM,
-                                        aSystem.getId (),
-                                        VESLoader.createRepoStorageKey (aCatalogResource));
         }
+        final RepoStorageKeyOfArtefact aCatalogKey = VESLoaderHelper.createRepoStorageKey (aCatalogResource, aErrorList);
+        if (aCatalogKey == null)
+          return null;
+        aEntry = new VESCatalogEntry (eType, sID, aCatalogKey);
 
         // Catalog entries are always loaded as XML Schemas
         final String sCatalogResourceType = aCatalogResource.getType ();
@@ -443,18 +465,20 @@ public class DefaultVESLoaderXSD implements IVESLoaderXSD
 
     // Check for precondition
     final VesXmlPreconditionType aPrecondition = aXSD.getPrecondition ();
-    final MapBasedNamespaceContext aNSCtx = new MapBasedNamespaceContext ();
-    String sPrerequisiteXPath = null;
+    XPathPrerequisite aPrerequisite = null;
     if (aPrecondition != null)
     {
-      VESLoader.internalWrapNamespaceList (aXSD.getNamespaces (), aNSCtx);
-      // Compile once, to detect errors when loading
-      if (VESLoader.internalCreatePreconditionXPath (aPrecondition,
-                                                     VESLoader.internalCreateXPath (aNSCtx),
-                                                     aErrorList) == null)
+      final MapBasedNamespaceContext aNSCtx = new MapBasedNamespaceContext ();
+      if (!VESLoaderHelper.internalWrapNamespaceList (aXSD.getNamespaces (), aNSCtx, aErrorList))
         return null;
-      sPrerequisiteXPath = VESLoader.internalGetPreconditionXPath (aPrecondition, aErrorList);
+      aPrerequisite = VESLoaderHelper.internalCreatePrerequisite (aPrecondition, aNSCtx, aErrorList);
+      if (aPrerequisite == null)
+        return null;
     }
+
+    // Optionally override the validation type specific "stop on error" default
+    final boolean bStopOnError = aXSD.isStopOnError () != null ? aXSD.isStopOnError ().booleanValue ()
+                                                                 : EValidationType.XSD.isStopValidationOnError ();
 
     // Readable resource from repository content
     final IReadableResource aRepoRes = new RepoStorageReadableResource (aXSDKey, aXSDItem.getContent ());
@@ -478,7 +502,7 @@ public class DefaultVESLoaderXSD implements IVESLoaderXSD
 
         // Always use the own resolver (catalog entries and DTD handling) and parse it now, so that
         // errors are reported when loading
-        final LSResourceResolver aResResolver = _createResourceResolver (aCatalogEntries, null, aAsyncLoader);
+        final LSResourceResolver aResResolver = _createResourceResolver (aCatalogEntries, null, aResourceLoader);
         final Schema aSchema = _parseSchema (aResResolver, aRepoRes, aXSDKey.getPath (), aErrorList);
         if (aSchema == null)
         {
@@ -486,11 +510,10 @@ public class DefaultVESLoaderXSD implements IVESLoaderXSD
           return null;
         }
 
-        aExecutorXSD = new ValidationExecutorXSDBuilder ().artefactResource (aRepoRes)
-                                                          .schemaProvider ( () -> aSchema)
-                                                          .prerequisiteXPath (sPrerequisiteXPath)
-                                                          .namespaceContext (aNSCtx)
-                                                          .build ();
+        aExecutorXSD = new ValidationExecutorXSD (new ValidationArtefact (EValidationType.XSD, aRepoRes),
+                                                  () -> aSchema,
+                                                  aPrerequisite,
+                                                  bStopOnError);
         break;
       }
       case RESOURCE_TYPE_ZIP:
@@ -550,7 +573,7 @@ public class DefaultVESLoaderXSD implements IVESLoaderXSD
         // file
         final LSResourceResolver aResResolver = _createResourceResolver (aCatalogEntries,
                                                                          aZIPContent,
-                                                                         aAsyncLoader);
+                                                                         aResourceLoader);
 
         // Now create the parsed XML Schema using a ResourceResolver and an
         // InputStream based on the Main file of the ZIP
@@ -563,11 +586,10 @@ public class DefaultVESLoaderXSD implements IVESLoaderXSD
           return null;
         }
 
-        aExecutorXSD = new ValidationExecutorXSDBuilder ().artefactResource (aRepoRes)
-                                                          .schemaProvider ( () -> aSchema)
-                                                          .prerequisiteXPath (sPrerequisiteXPath)
-                                                          .namespaceContext (aNSCtx)
-                                                          .build ();
+        aExecutorXSD = new ValidationExecutorXSD (new ValidationArtefact (EValidationType.XSD, aRepoRes),
+                                                  () -> aSchema,
+                                                  aPrerequisite,
+                                                  bStopOnError);
         break;
       }
       default:
@@ -578,11 +600,6 @@ public class DefaultVESLoaderXSD implements IVESLoaderXSD
         return null;
       }
     }
-
-    // Optionally override the validation type specific "stop on error" default
-    final Boolean aStopOnError = aXSD.isStopOnError ();
-    if (aStopOnError != null)
-      aExecutorXSD.setStopValidationOnError (aStopOnError.booleanValue ());
 
     aSW.stop ();
     LOGGER.info ("Loaded ValidationExecutorXSD using resource type '" +

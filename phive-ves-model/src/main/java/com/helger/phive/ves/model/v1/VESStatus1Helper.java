@@ -26,14 +26,12 @@ import org.slf4j.LoggerFactory;
 import com.helger.base.enforce.ValueEnforcer;
 import com.helger.collection.commons.CommonsArrayList;
 import com.helger.collection.commons.ICommonsList;
-import com.helger.datetime.helper.PDTFactory;
 import com.helger.datetime.xml.XMLOffsetDateTime;
 import com.helger.diagnostics.error.IError;
 import com.helger.diagnostics.error.SingleError;
 import com.helger.diagnostics.error.list.ErrorList;
 import com.helger.diver.api.coord.DVRCoordinate;
 import com.helger.diver.api.version.DVRVersionException;
-import com.helger.phive.api.executorset.status.EValidationExecutorStatusType;
 import com.helger.phive.api.executorset.status.IValidationExecutorSetStatus;
 import com.helger.phive.api.executorset.status.ValidationExecutorSetStatus;
 import com.helger.phive.api.executorset.status.ValidationExecutorSetStatusHistoryItem;
@@ -95,24 +93,9 @@ public final class VESStatus1Helper
     ValueEnforcer.notNull (aVESStatus, "VESStatus");
     ValueEnforcer.notNull (aErrorList, "ErrorList");
 
-    final EValidationExecutorStatusType eType;
-    // Determine the status type
-    final OffsetDateTime aCheckDT = PDTFactory.getCurrentOffsetDateTime ();
     final OffsetDateTime aValidFrom = _toODT (aVESStatus.getValidFrom ());
     final OffsetDateTime aValidTo = _toODT (aVESStatus.getValidTo ());
-    // Already valid?
-    if (aValidFrom != null && aCheckDT.isBefore (aValidFrom))
-      eType = EValidationExecutorStatusType.NOT_YET_ACTIVE;
-    else
-      // Still valid?
-      if (aValidTo != null && aCheckDT.isAfter (aValidTo))
-        eType = EValidationExecutorStatusType.EXPIRED;
-      else
-        // Deprecated?
-        if (aVESStatus.isDeprecated () != null && aVESStatus.isDeprecated ().booleanValue ())
-          eType = EValidationExecutorStatusType.DEPRECATED;
-        else
-          eType = EValidationExecutorStatusType.VALID;
+    final boolean bDeprecated = aVESStatus.isDeprecated () != null && aVESStatus.isDeprecated ().booleanValue ();
 
     // Is a replacement ID present?
     DVRCoordinate aReplacementVESID = null;
@@ -160,7 +143,7 @@ public final class VESStatus1Helper
 
     return ValidationExecutorSetStatus.builder ()
                                       .statusLastModification (aVESStatus.getStatusLastModified ())
-                                      .type (eType)
+                                      .deprecated (bDeprecated)
                                       .validFrom (aValidFrom)
                                       .validTo (aValidTo)
                                       .deprecationReason (aVESStatus.getDeprecationReason ())

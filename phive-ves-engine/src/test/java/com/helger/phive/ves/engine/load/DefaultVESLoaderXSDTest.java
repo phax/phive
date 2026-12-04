@@ -69,7 +69,9 @@ public final class DefaultVESLoaderXSDTest
   }
 
   @NonNull
-  private static ErrorList _load (final byte @NonNull [] aZip, final boolean bExpectSuccess)
+  private static ErrorList _load (@NonNull final DefaultVESLoaderXSD aLoader,
+                                  final byte @NonNull [] aZip,
+                                  final boolean bExpectSuccess)
   {
     final RepoStorageInMemory aRepo = RepoStorageInMemory.createDefault ("test",
                                                                         ERepoWritable.WITH_WRITE,
@@ -89,11 +91,11 @@ public final class DefaultVESLoaderXSDTest
     aXSD.setMain ("main.xsd");
 
     final ErrorList aErrorList = new ErrorList ();
-    final IValidationExecutor <IValidationSourceXML> aExecutor = new DefaultVESLoaderXSD ().loadXSD (aRepo,
-                                                                                                      aXSD,
-                                                                                                      null,
-                                                                                                      aErrorList,
-                                                                                                      (v, e) -> null);
+    final IValidationExecutor <IValidationSourceXML> aExecutor = aLoader.loadXSD (aRepo,
+                                                                                   aXSD,
+                                                                                   null,
+                                                                                   aErrorList,
+                                                                                   (v, e) -> null);
     if (bExpectSuccess)
     {
       assertNotNull (aErrorList.toString (), aExecutor);
@@ -110,27 +112,27 @@ public final class DefaultVESLoaderXSDTest
   @Test
   public void testValid () throws IOException
   {
-    _load (_zip ("main.xsd", MAIN_XSD, "other.xsd", MAIN_XSD), true);
+    _load (new DefaultVESLoaderXSD (), _zip ("main.xsd", MAIN_XSD, "other.xsd", MAIN_XSD), true);
   }
 
   @Test
   public void testInvalidMain () throws IOException
   {
-    final ErrorList aErrorList = _load (_zip ("main.xsd", "not an XML Schema"), false);
+    final ErrorList aErrorList = _load (new DefaultVESLoaderXSD (), _zip ("main.xsd", "not an XML Schema"), false);
     assertTrue (aErrorList.toString (), aErrorList.toString ().contains ("Failed to read the XML Schema"));
   }
 
   @Test
   public void testNotAZip ()
   {
-    final ErrorList aErrorList = _load ("not a zip".getBytes (StandardCharsets.UTF_8), false);
+    final ErrorList aErrorList = _load (new DefaultVESLoaderXSD (), "not a zip".getBytes (StandardCharsets.UTF_8), false);
     assertTrue (aErrorList.toString (), aErrorList.toString ().contains ("is not a ZIP archive"));
   }
 
   @Test
   public void testMainMissing () throws IOException
   {
-    final ErrorList aErrorList = _load (_zip ("other.xsd", MAIN_XSD), false);
+    final ErrorList aErrorList = _load (new DefaultVESLoaderXSD (), _zip ("other.xsd", MAIN_XSD), false);
     assertTrue (aErrorList.toString (), aErrorList.toString ().contains ("does not contain the main element"));
   }
 
@@ -138,7 +140,7 @@ public final class DefaultVESLoaderXSDTest
   public void testDuplicateEntry () throws IOException
   {
     // Both names unify to "/dir/main.xsd"
-    final ErrorList aErrorList = _load (_zip ("main.xsd", MAIN_XSD, "dir/a.xsd", MAIN_XSD, "dir\\a.xsd", MAIN_XSD),
+    final ErrorList aErrorList = _load (new DefaultVESLoaderXSD (), _zip ("main.xsd", MAIN_XSD, "dir/a.xsd", MAIN_XSD, "dir\\a.xsd", MAIN_XSD),
                                         false);
     assertTrue (aErrorList.toString (), aErrorList.toString ().contains ("more than once"));
   }
@@ -147,39 +149,25 @@ public final class DefaultVESLoaderXSDTest
   public void testMaxZipEntryCount () throws IOException
   {
     final byte [] aZip = _zip ("main.xsd", MAIN_XSD, "a.xsd", MAIN_XSD, "b.xsd", MAIN_XSD);
-    final int nOld = DefaultVESLoaderXSD.getMaxZipEntryCount ();
-    try
-    {
-      DefaultVESLoaderXSD.setMaxZipEntryCount (3);
-      _load (aZip, true);
+    assertEquals (DefaultVESLoaderXSD.DEFAULT_MAX_ZIP_ENTRY_COUNT, new DefaultVESLoaderXSD ().getMaxZipEntryCount ());
 
-      DefaultVESLoaderXSD.setMaxZipEntryCount (2);
-      final ErrorList aErrorList = _load (aZip, false);
-      assertTrue (aErrorList.toString (), aErrorList.toString ().contains ("more than 2 entries"));
-    }
-    finally
-    {
-      DefaultVESLoaderXSD.setMaxZipEntryCount (nOld);
-    }
+    _load (new DefaultVESLoaderXSD ().setMaxZipEntryCount (3), aZip, true);
+
+    final ErrorList aErrorList = _load (new DefaultVESLoaderXSD ().setMaxZipEntryCount (2), aZip, false);
+    assertTrue (aErrorList.toString (), aErrorList.toString ().contains ("more than 2 entries"));
   }
 
   @Test
   public void testMaxUnzippedSize () throws IOException
   {
     final byte [] aZip = _zip ("main.xsd", MAIN_XSD);
-    final long nOld = DefaultVESLoaderXSD.getMaxUnzippedSize ();
-    try
-    {
-      DefaultVESLoaderXSD.setMaxUnzippedSize (MAIN_XSD.length ());
-      _load (aZip, true);
+    assertEquals (DefaultVESLoaderXSD.DEFAULT_MAX_UNZIPPED_SIZE, new DefaultVESLoaderXSD ().getMaxUnzippedSize ());
 
-      DefaultVESLoaderXSD.setMaxUnzippedSize (MAIN_XSD.length () - 1);
-      final ErrorList aErrorList = _load (aZip, false);
-      assertTrue (aErrorList.toString (), aErrorList.toString ().contains ("exceeds maximum unzipped size"));
-    }
-    finally
-    {
-      DefaultVESLoaderXSD.setMaxUnzippedSize (nOld);
-    }
+    _load (new DefaultVESLoaderXSD ().setMaxUnzippedSize (MAIN_XSD.length ()), aZip, true);
+
+    final ErrorList aErrorList = _load (new DefaultVESLoaderXSD ().setMaxUnzippedSize (MAIN_XSD.length () - 1),
+                                        aZip,
+                                        false);
+    assertTrue (aErrorList.toString (), aErrorList.toString ().contains ("exceeds maximum unzipped size"));
   }
 }

@@ -19,7 +19,12 @@ package com.helger.phive.api.diver;
 import java.time.OffsetDateTime;
 import java.util.Set;
 
+import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
+
+import com.helger.diver.api.version.DVRPseudoVersionRegistry;
+import com.helger.diver.api.version.IDVRPseudoVersion;
+import com.helger.phive.api.config.PhivePseudoVersionRegistrarSPIImpl;
 
 /**
  * Specific pseudo version resolver interface
@@ -139,4 +144,60 @@ public interface IPseudoVersionResolver <RESULTTYPE>
                                             @Nullable String sArtifactID,
                                             @Nullable Set <String> aVersionsToIgnore,
                                             @Nullable OffsetDateTime aCheckDateTime);
+
+  /**
+   * Check if a pseudo version is supported by {@link #getOfPseudoVersion}.
+   *
+   * @param aPseudoVersion
+   *        The pseudo version to check. May be <code>null</code>.
+   * @return <code>true</code> if it is supported.
+   * @since 13.0.0
+   */
+  static boolean isSupportedPseudoVersion (@Nullable final IDVRPseudoVersion aPseudoVersion)
+  {
+    return DVRPseudoVersionRegistry.OLDEST.equals (aPseudoVersion) ||
+           DVRPseudoVersionRegistry.LATEST.equals (aPseudoVersion) ||
+           DVRPseudoVersionRegistry.LATEST_RELEASE.equals (aPseudoVersion) ||
+           PhivePseudoVersionRegistrarSPIImpl.LATEST_ACTIVE.equals (aPseudoVersion) ||
+           PhivePseudoVersionRegistrarSPIImpl.LATEST_RELEASE_ACTIVE.equals (aPseudoVersion);
+  }
+
+  /**
+   * Resolve a pseudo version by calling the respective method of this interface. This is the only
+   * place that maps the pseudo versions to the methods.
+   *
+   * @param aPseudoVersion
+   *        The pseudo version to resolve. May not be <code>null</code>.
+   * @param sGroupID
+   *        VES Group ID to use. May be <code>null</code>.
+   * @param sArtifactID
+   *        VES Artefact ID to use. May be <code>null</code>.
+   * @param aVersionsToIgnore
+   *        An optional set of versions to ignore. May be <code>null</code>.
+   * @param aCheckDateTime
+   *        The date and time for the "active" pseudo versions. May be <code>null</code> to use the
+   *        current date and time.
+   * @return <code>null</code> if the pseudo version is not supported (see
+   *         {@link #isSupportedPseudoVersion(IDVRPseudoVersion)}) or if nothing matches.
+   * @since 13.0.0
+   */
+  @Nullable
+  default RESULTTYPE getOfPseudoVersion (@NonNull final IDVRPseudoVersion aPseudoVersion,
+                                         @Nullable final String sGroupID,
+                                         @Nullable final String sArtifactID,
+                                         @Nullable final Set <String> aVersionsToIgnore,
+                                         @Nullable final OffsetDateTime aCheckDateTime)
+  {
+    if (DVRPseudoVersionRegistry.OLDEST.equals (aPseudoVersion))
+      return getOldestVersion (sGroupID, sArtifactID, aVersionsToIgnore);
+    if (DVRPseudoVersionRegistry.LATEST.equals (aPseudoVersion))
+      return getLatestVersion (sGroupID, sArtifactID, aVersionsToIgnore);
+    if (DVRPseudoVersionRegistry.LATEST_RELEASE.equals (aPseudoVersion))
+      return getLatestReleaseVersion (sGroupID, sArtifactID, aVersionsToIgnore);
+    if (PhivePseudoVersionRegistrarSPIImpl.LATEST_ACTIVE.equals (aPseudoVersion))
+      return getLatestActiveVersion (sGroupID, sArtifactID, aVersionsToIgnore, aCheckDateTime);
+    if (PhivePseudoVersionRegistrarSPIImpl.LATEST_RELEASE_ACTIVE.equals (aPseudoVersion))
+      return getLatestReleaseActiveVersion (sGroupID, sArtifactID, aVersionsToIgnore, aCheckDateTime);
+    return null;
+  }
 }

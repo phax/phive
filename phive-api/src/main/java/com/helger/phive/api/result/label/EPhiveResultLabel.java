@@ -50,6 +50,8 @@ public enum EPhiveResultLabel implements IHasDisplayText
   NAME ("Name", "Name"),
   /** Overall result heading */
   OVERALL_RESULT ("Gesamtergebnis", "Overall Result"),
+  /** "Result" label of a single validation layer. Since 13.0.0 */
+  LAYER_RESULT ("Ergebnis", "Result"),
   /** "Warnings" label */
   WARNINGS ("Warnungen", "Warnings"),
   /** "Errors" label */
@@ -59,9 +61,9 @@ public enum EPhiveResultLabel implements IHasDisplayText
   /** Validation layer heading */
   VALIDATION_LAYER ("Validierungsebene", "Validation Layer"),
   /** "Artifact Type" label */
-  ARTIFACT_TYPE ("Artifakttyp", "Artifact Type"),
+  ARTIFACT_TYPE ("Artefakttyp", "Artifact Type"),
   /** "Artifact Path" label */
-  ARTIFACT_PATH ("Artifaktpfad", "Artifact Path"),
+  ARTIFACT_PATH ("Artefaktpfad", "Artifact Path"),
   /** "Severity" table header */
   SEVERITY ("Schweregrad", "Severity"),
   /** "Highest Severity" table header */
@@ -79,18 +81,17 @@ public enum EPhiveResultLabel implements IHasDisplayText
   ERROR_TEXT ("Fehlermeldung", "Error Text"),
   /** "Test" table header (Schematron test expression) */
   TEST ("Test", "Test"),
-  /** "Skipped" label */
+  /** "Skipped" label of a validation layer skipped because a previous layer failed */
   SKIPPED ("Übersprungen", "Skipped"),
+  /** "Not applicable" label of a validation layer that does not apply. Since 13.0.0 */
+  NOT_APPLICABLE ("Nicht anwendbar", "Not applicable"),
+  /** "Unclear" label of an undecided result. Since 13.0.0 */
+  UNCLEAR ("Unklar", "Unclear"),
   /** "Interrupted" label */
   INTERRUPTED ("Abgebrochen", "Interrupted"),
-  /** "Line" label */
-  LINE ("Zeile", "Line"),
-  /** "Column" label */
-  COLUMN ("Spalte", "Column"),
   /** "Deprecated" label */
   DEPRECATED ("Veraltet", "Deprecated"),
   TRUE ("Wahr", "True"),
-  FALSE ("Falsch", "False"),
   MILLISECONDS_SUFFIX (" ms", " ms"),
   /** "Source Data" section heading */
   SOURCE_DATA ("Quelldaten", "Source Data"),
@@ -117,7 +118,7 @@ public enum EPhiveResultLabel implements IHasDisplayText
   /** Footer text before the phive link */
   FOOTER_PREFIX ("Dieser Bericht wurde mit der ", "This report was created with the "),
   /** Footer text after the phive link */
-  FOOTER_SUFFIX (" Opensource Bibliothek erstellt", " open source library");
+  FOOTER_SUFFIX (" Open-Source-Bibliothek erstellt", " open source library");
 
   private final IMultilingualText m_aTP;
 

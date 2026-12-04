@@ -115,9 +115,9 @@ public class ValidationExecutorSet <SOURCETYPE extends IValidationSource> implem
   @NonNull
   public ValidationExecutorSet <SOURCETYPE> setValidationExecutorDoCache (final boolean bCache)
   {
-    for (final IValidationExecutor <SOURCETYPE> aExecutor : m_aList)
-      if (aExecutor instanceof final IValidationExecutorCacheSupport aVECS)
-        aVECS.setCacheArtefact (bCache);
+    // Executors are immutable - replace them with variants
+    m_aList.replaceAll (x -> x instanceof final IValidationExecutorCacheSupport <SOURCETYPE> aVECS ? aVECS.getWithCacheArtefact (bCache)
+                                                                                                   : x);
     return this;
   }
 

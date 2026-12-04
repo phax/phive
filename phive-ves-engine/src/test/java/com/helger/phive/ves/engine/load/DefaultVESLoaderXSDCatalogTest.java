@@ -40,9 +40,9 @@ import com.helger.diver.repo.ERepoWritable;
 import com.helger.diver.repo.RepoStorageContentByteArray;
 import com.helger.diver.repo.RepoStorageKeyOfArtefact;
 import com.helger.diver.repo.impl.RepoStorageInMemory;
+import com.helger.phive.api.execute.ValidationContext;
 import com.helger.phive.api.executor.IValidationExecutor;
 import com.helger.phive.api.result.ValidationResult;
-import com.helger.phive.api.validity.IValidityDeterminator;
 import com.helger.phive.ves.v10.VesResourceType;
 import com.helger.phive.ves.v10.VesXsdCatalogItemPublicType;
 import com.helger.phive.ves.v10.VesXsdCatalogItemSystemType;
@@ -111,7 +111,8 @@ public final class DefaultVESLoaderXSDCatalogTest
   }
 
   @Nullable
-  private static IValidationExecutor <IValidationSourceXML> _load (@NonNull final String sMainXSD,
+  private static IValidationExecutor <IValidationSourceXML> _load (@NonNull final DefaultVESLoaderXSD aLoader,
+                                                                  @NonNull final String sMainXSD,
                                                                   @NonNull final String sCommonXSD,
                                                                   @NonNull final VesXsdCatalogType aCatalog,
                                                                   @NonNull final ErrorList aErrorList)
@@ -132,12 +133,11 @@ public final class DefaultVESLoaderXSDCatalogTest
     aXSD.setResource (_resource ("main", DefaultVESLoaderXSD.RESOURCE_TYPE_XSD));
     aXSD.setCatalog (aCatalog);
 
-    return new DefaultVESLoaderXSD ().loadXSD (aRepo,
-                                              aXSD,
-                                              null,
-                                              aErrorList,
-                                              (aCoord, sFileExt) -> aRepo.read (RepoStorageKeyOfArtefact.of (aCoord,
-                                                                                                             sFileExt)));
+    return aLoader.loadXSD (aRepo,
+                            aXSD,
+                            null,
+                            aErrorList,
+                            (aCoord, sFileExt) -> aRepo.read (RepoStorageKeyOfArtefact.of (aCoord, sFileExt)));
   }
 
   @NonNull
@@ -148,7 +148,7 @@ public final class DefaultVESLoaderXSDCatalogTest
                                                                      DOMReader.readXMLDOM ("<root xmlns='urn:main'>" +
                                                                                            sValue +
                                                                                            "</root>"));
-    return aExecutor.applyValidation (aSource, IValidityDeterminator.createDefault (), Locale.ROOT);
+    return aExecutor.applyValidation (aSource, ValidationContext.createDefault (Locale.ROOT));
   }
 
   private static void _assertResolved (@Nullable final IValidationExecutor <IValidationSourceXML> aExecutor,
@@ -175,7 +175,7 @@ public final class DefaultVESLoaderXSDCatalogTest
     aCatalog.addPublicOrSystem (_system ("common.xsd", DefaultVESLoaderXSD.RESOURCE_TYPE_XSD));
 
     final ErrorList aErrorList = new ErrorList ();
-    _assertResolved (_load (_mainXSD ("./common.xsd"), COMMON_XSD_BODY, aCatalog, aErrorList), aErrorList);
+    _assertResolved (_load (new DefaultVESLoaderXSD (), _mainXSD ("./common.xsd"), COMMON_XSD_BODY, aCatalog, aErrorList), aErrorList);
   }
 
   @Test
@@ -186,7 +186,7 @@ public final class DefaultVESLoaderXSDCatalogTest
     aCatalog.addPublicOrSystem (_public ("urn:common"));
 
     final ErrorList aErrorList = new ErrorList ();
-    _assertResolved (_load (_mainXSD ("does-not-exist.xsd"), COMMON_XSD_BODY, aCatalog, aErrorList), aErrorList);
+    _assertResolved (_load (new DefaultVESLoaderXSD (), _mainXSD ("does-not-exist.xsd"), COMMON_XSD_BODY, aCatalog, aErrorList), aErrorList);
   }
 
   @Test
@@ -196,7 +196,7 @@ public final class DefaultVESLoaderXSDCatalogTest
     aCatalog.addPublicOrSystem (_system ("common.xsd", DefaultVESLoaderXSD.RESOURCE_TYPE_ZIP));
 
     final ErrorList aErrorList = new ErrorList ();
-    assertNull (_load (_mainXSD ("common.xsd"), COMMON_XSD_BODY, aCatalog, aErrorList));
+    assertNull (_load (new DefaultVESLoaderXSD (), _mainXSD ("common.xsd"), COMMON_XSD_BODY, aCatalog, aErrorList));
     assertTrue (aErrorList.toString (),
                 aErrorList.toString ().contains ("must reference a resource of type 'xsd' but references type 'zip'"));
   }
@@ -209,7 +209,7 @@ public final class DefaultVESLoaderXSDCatalogTest
     aCatalog.addPublicOrSystem (_system ("./common.xsd", DefaultVESLoaderXSD.RESOURCE_TYPE_XSD));
 
     final ErrorList aErrorList = new ErrorList ();
-    assertNull (_load (_mainXSD ("common.xsd"), COMMON_XSD_BODY, aCatalog, aErrorList));
+    assertNull (_load (new DefaultVESLoaderXSD (), _mainXSD ("common.xsd"), COMMON_XSD_BODY, aCatalog, aErrorList));
     assertTrue (aErrorList.toString (), aErrorList.toString ().contains ("is already present"));
   }
 
@@ -228,7 +228,7 @@ public final class DefaultVESLoaderXSDCatalogTest
     aCatalog.addPublicOrSystem (_public ("urn:common"));
 
     final ErrorList aErrorList = new ErrorList ();
-    _assertResolved (_load (_mainXSD ("common.xsd"), sCommonXSD, aCatalog, aErrorList), aErrorList);
+    _assertResolved (_load (new DefaultVESLoaderXSD (), _mainXSD ("common.xsd"), sCommonXSD, aCatalog, aErrorList), aErrorList);
     assertTrue (aErrorList.toString (), aErrorList.isEmpty ());
   }
 
@@ -244,22 +244,19 @@ public final class DefaultVESLoaderXSDCatalogTest
     aCatalog.addPublicOrSystem (_public ("urn:common"));
 
     // Default: the DTD is not loaded
-    assertFalse (DefaultVESLoaderXSD.isLoadExternalDtds ());
+    assertFalse (new DefaultVESLoaderXSD ().isLoadExternalDtds ());
     ErrorList aErrorList = new ErrorList ();
-    _assertResolved (_load (_mainXSD ("common.xsd"), sCommonXSD, aCatalog, aErrorList), aErrorList);
+    _assertResolved (_load (new DefaultVESLoaderXSD (), _mainXSD ("common.xsd"), sCommonXSD, aCatalog, aErrorList),
+                     aErrorList);
 
     // Explicitly enabled: the broken DTD is loaded and the XML Schema cannot be read
-    DefaultVESLoaderXSD.setLoadExternalDtds (true);
-    try
-    {
-      aErrorList = new ErrorList ();
-      assertNull (_load (_mainXSD ("common.xsd"), sCommonXSD, aCatalog, aErrorList));
-      assertTrue (aErrorList.toString (), aErrorList.toString ().contains ("Failed to read the XML Schema"));
-    }
-    finally
-    {
-      DefaultVESLoaderXSD.setLoadExternalDtds (DefaultVESLoaderXSD.DEFAULT_LOAD_EXTERNAL_DTDS);
-    }
+    aErrorList = new ErrorList ();
+    assertNull (_load (new DefaultVESLoaderXSD ().setLoadExternalDtds (true),
+                       _mainXSD ("common.xsd"),
+                       sCommonXSD,
+                       aCatalog,
+                       aErrorList));
+    assertTrue (aErrorList.toString (), aErrorList.toString ().contains ("Failed to read the XML Schema"));
   }
 
   @Test
@@ -276,7 +273,7 @@ public final class DefaultVESLoaderXSDCatalogTest
 
     // Without catalog entries
     final ErrorList aErrorList = new ErrorList ();
-    final IValidationExecutor <IValidationSourceXML> aExecutor = _load (sMainXSD,
+    final IValidationExecutor <IValidationSourceXML> aExecutor = _load (new DefaultVESLoaderXSD (), sMainXSD,
                                                                        COMMON_XSD_BODY,
                                                                        new VesXsdCatalogType (),
                                                                        aErrorList);
@@ -293,19 +290,19 @@ public final class DefaultVESLoaderXSDCatalogTest
 
     // Without catalog entries
     ErrorList aErrorList = new ErrorList ();
-    assertNull (_load (sBrokenXSD, COMMON_XSD_BODY, new VesXsdCatalogType (), aErrorList));
+    assertNull (_load (new DefaultVESLoaderXSD (), sBrokenXSD, COMMON_XSD_BODY, new VesXsdCatalogType (), aErrorList));
     assertTrue (aErrorList.toString (), aErrorList.toString ().contains ("Failed to read the XML Schema"));
 
     // With catalog entries
     final VesXsdCatalogType aCatalog = new VesXsdCatalogType ();
     aCatalog.addPublicOrSystem (_public ("urn:common"));
     aErrorList = new ErrorList ();
-    assertNull (_load (sBrokenXSD, COMMON_XSD_BODY, aCatalog, aErrorList));
+    assertNull (_load (new DefaultVESLoaderXSD (), sBrokenXSD, COMMON_XSD_BODY, aCatalog, aErrorList));
     assertTrue (aErrorList.toString (), aErrorList.toString ().contains ("Failed to read the XML Schema"));
 
     // Broken imported XML Schema
     aErrorList = new ErrorList ();
-    assertNull (_load (_mainXSD ("common.xsd"), "not an XML Schema", aCatalog, aErrorList));
+    assertNull (_load (new DefaultVESLoaderXSD (), _mainXSD ("common.xsd"), "not an XML Schema", aCatalog, aErrorList));
     assertTrue (aErrorList.toString (), aErrorList.toString ().contains ("Failed to read the XML Schema"));
   }
 }

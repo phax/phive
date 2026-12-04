@@ -17,9 +17,7 @@
 package com.helger.phive.ves.engine.load;
 
 import java.util.Collection;
-import java.util.Locale;
 import java.util.Map;
-
 
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
@@ -29,6 +27,7 @@ import org.slf4j.LoggerFactory;
 import com.helger.annotation.Nonempty;
 import com.helger.annotation.concurrent.Immutable;
 import com.helger.annotation.concurrent.NotThreadSafe;
+import com.helger.annotation.concurrent.ThreadSafe;
 import com.helger.annotation.style.ReturnsMutableCopy;
 import com.helger.annotation.style.ReturnsMutableObject;
 import com.helger.base.enforce.ValueEnforcer;
@@ -44,8 +43,8 @@ import com.helger.diagnostics.error.IError;
 import com.helger.diagnostics.error.list.ErrorList;
 import com.helger.diver.api.coord.DVRCoordinate;
 import com.helger.phive.api.EValidationBaseType;
+import com.helger.phive.api.execute.ValidationContext;
 import com.helger.phive.api.execute.ValidationExecutionManager;
-import com.helger.phive.api.executor.AbstractValidationExecutor;
 import com.helger.phive.api.executor.IValidationExecutor;
 import com.helger.phive.api.executorset.IValidationExecutorSet;
 import com.helger.phive.api.executorset.ValidationExecutorSet;
@@ -53,21 +52,22 @@ import com.helger.phive.api.executorset.status.EValidationExecutorStatusType;
 import com.helger.phive.api.executorset.status.IValidationExecutorSetStatus;
 import com.helger.phive.api.result.ValidationResultList;
 import com.helger.phive.api.source.IValidationSource;
-import com.helger.phive.api.validity.IValidityDeterminator;
 import com.helger.phive.ves.model.v1.EVESSyntax;
+import com.helger.phive.xml.partial.PartialContext;
 import com.helger.phive.xml.partial.ValidationExecutorPartial;
+import com.helger.phive.xml.prerequisite.XPathPrerequisite;
 import com.helger.phive.xml.schematron.CustomErrorDetails;
 import com.helger.phive.xml.schematron.ValidationExecutorSchematron;
 import com.helger.phive.xml.source.IValidationSourceXML;
-import com.helger.phive.xml.xsd.XSDPartialContext;
 import com.helger.xml.namespace.MapBasedNamespaceContext;
 
 /**
- * This class represents a single Loaded VES.
+ * This class represents a single Loaded VES. It is filled by the {@link VESLoader} only, and can be
+ * used for validation from multiple threads afterwards (lazy requirements are loaded only once).
  *
  * @author Philip Helger
  */
-@NotThreadSafe
+@ThreadSafe
 public final class LoadedVES
 {
   private static final Logger LOGGER = LoggerFactory.getLogger (LoadedVES.class);
@@ -306,20 +306,20 @@ public final class LoadedVES
   public static final class PartialRequiredVES
   {
     private final RequiredVES m_aRequiredVES;
-    private final XSDPartialContext m_aPartialContext;
-    private final String m_sPrerequisiteXPath;
+    private final PartialContext m_aPartialContext;
+    private final XPathPrerequisite m_aPrerequisite;
     private IVESSpecificDeferredLoader m_aLoader;
     private LoadedVES m_aLoaded;
 
     PartialRequiredVES (@NonNull final RequiredVES aRequiredVES,
-                        @NonNull final XSDPartialContext aPartialContext,
-                        @Nullable final String sPrerequisiteXPath)
+                        @NonNull final PartialContext aPartialContext,
+                        @Nullable final XPathPrerequisite aPrerequisite)
     {
       ValueEnforcer.notNull (aRequiredVES, "RequiredVES");
       ValueEnforcer.notNull (aPartialContext, "PartialContext");
       m_aRequiredVES = aRequiredVES;
       m_aPartialContext = aPartialContext;
-      m_sPrerequisiteXPath = sPrerequisiteXPath;
+      m_aPrerequisite = aPrerequisite;
     }
 
     /**
@@ -336,25 +336,24 @@ public final class LoadedVES
      *         <code>null</code>.
      */
     @NonNull
-    public XSDPartialContext getPartialContext ()
+    public PartialContext getPartialContext ()
     {
       return m_aPartialContext;
     }
 
     /**
-     * @return The optional prerequisite XPath expression that is evaluated on the complete
-     *         document. May be <code>null</code>. The prefixes are resolved with the namespace
-     *         context of {@link #getRequiredVES()}.
-     * @since 12.5.0
+     * @return The optional prerequisite that is evaluated on the complete document. May be
+     *         <code>null</code>.
+     * @since 13.0.0
      */
     @Nullable
-    public String getPrerequisiteXPathString ()
+    public XPathPrerequisite getPrerequisite ()
     {
-      return m_sPrerequisiteXPath;
+      return m_aPrerequisite;
     }
 
     @NonNull
-    private LoadedVES _getLoadedVESNotNull ()
+    private synchronized LoadedVES _getLoadedVESNotNull ()
     {
       LoadedVES ret = m_aLoaded;
       if (ret == null)
@@ -385,6 +384,8 @@ public final class LoadedVES
   private final ICommonsList <IValidationExecutor <? extends IValidationSource>> m_aExecutors = new CommonsArrayList <> ();
 
   private boolean m_bFromExecutorSet = false;
+  // The executor set is created once on first use
+  private IValidationExecutorSet <IValidationSource> m_aCachedVES;
 
   LoadedVES (@NonNull final Header aHeader, @NonNull final IValidationExecutorSetStatus aStatus)
   {
@@ -442,8 +443,8 @@ public final class LoadedVES
     {
       if (aCustomErrorDetails.isNotEmpty () && aExecutor instanceof final ValidationExecutorSchematron aExecutorSCH)
       {
-        // Don't modify the executor of the caller
-        ret.addExecutor (aExecutorSCH.getClone ().addCustomErrorDetails (aCustomErrorDetails));
+        // Executors are immutable - a variant is created
+        ret.addExecutor (aExecutorSCH.getWithCustomErrorDetails (aCustomErrorDetails));
       }
       else
         ret.addExecutor (aExecutor);
@@ -472,6 +473,7 @@ public final class LoadedVES
   void setLazyRequires (@NonNull final RequiredVES aRequirement,
                         @NonNull final IVESSpecificDeferredLoader aDeferredLoader)
   {
+    m_aCachedVES = null;
     ValueEnforcer.notNull (aRequirement, "Requirement");
     ValueEnforcer.notNull (aDeferredLoader, "DeferredLoader");
     if (m_aRequires != null)
@@ -483,6 +485,7 @@ public final class LoadedVES
 
   void setEagerRequires (@NonNull final RequiredVES aRequirement, @NonNull final LoadedVES aLoadedVES)
   {
+    m_aCachedVES = null;
     ValueEnforcer.notNull (aRequirement, "Requirement");
     ValueEnforcer.notNull (aLoadedVES, "LoadedVES");
     if (m_aRequires != null)
@@ -495,6 +498,7 @@ public final class LoadedVES
   void addLazyPartialRequires (@NonNull final PartialRequiredVES aRequirement,
                                @NonNull final IVESSpecificDeferredLoader aDeferredLoader)
   {
+    m_aCachedVES = null;
     ValueEnforcer.notNull (aRequirement, "Requirement");
     ValueEnforcer.notNull (aDeferredLoader, "DeferredLoader");
     aRequirement.m_aLoaded = null;
@@ -504,6 +508,7 @@ public final class LoadedVES
 
   void addEagerPartialRequires (@NonNull final PartialRequiredVES aRequirement, @NonNull final LoadedVES aLoadedVES)
   {
+    m_aCachedVES = null;
     ValueEnforcer.notNull (aRequirement, "Requirement");
     ValueEnforcer.notNull (aLoadedVES, "LoadedVES");
     aRequirement.m_aLoaded = aLoadedVES;
@@ -543,6 +548,7 @@ public final class LoadedVES
 
   void addExecutor (@Nullable final IValidationExecutor <? extends IValidationSource> aExecutor)
   {
+    m_aCachedVES = null;
     if (aExecutor != null)
       m_aExecutors.add (aExecutor);
   }
@@ -555,7 +561,7 @@ public final class LoadedVES
   }
 
   @NonNull
-  private LoadedVES _getLoadedVESRequiresNotNull ()
+  private synchronized LoadedVES _getLoadedVESRequiresNotNull ()
   {
     LoadedVES ret = m_aLoadedRequires;
     if (ret == null)
@@ -588,27 +594,17 @@ public final class LoadedVES
   }
 
   /**
-   * Make sure that the validation stops after the passed executor, if it creates an error. The
-   * passed executor is not modified.
+   * Make sure that the validation stops after the passed executor, if it creates an error.
    *
    * @param aExecutor
    *        The executor to use. May not be <code>null</code>.
-   * @return The passed executor, if it already stops on error, or a clone of it that stops on error
+   * @return The passed executor, if it already stops on error, or a variant of it that stops on
+   *         error
    */
   @NonNull
   private static IValidationExecutor <IValidationSource> _getStoppingOnError (@NonNull final IValidationExecutor <IValidationSource> aExecutor)
   {
-    if (aExecutor.isStopValidationOnError ())
-      return aExecutor;
-
-    final IValidationExecutor <IValidationSource> ret = aExecutor.getClone ();
-    if (ret instanceof final AbstractValidationExecutor <?, ?> aAbstractExecutor)
-      aAbstractExecutor.setStopValidationOnError (true);
-    else
-      throw new VESLoadingException ("The validation executor " +
-                                     aExecutor.getClass ().getName () +
-                                     " does not support setting 'stop on error'");
-    return ret;
+    return aExecutor.getWithStopValidationOnError (true);
   }
 
   @NonNull
@@ -637,15 +633,13 @@ public final class LoadedVES
                                                                                      ._getValidationExecutorsRecursive ())
       {
         final IValidationExecutor <IValidationSourceXML> aExecutorXML = GenericReflection.uncheckedCast (aExecutor);
-        final ValidationExecutorPartial aExecutorPartial = new ValidationExecutorPartial (aExecutorXML,
-                                                                                          aPartialRequires.getPartialContext (),
-                                                                                          aPartialRequires.getPrerequisiteXPathString (),
-                                                                                          aPartialRequires.getRequiredVES ()
-                                                                                                          .getNamespaceContext ());
+        ValidationExecutorPartial aExecutorPartial = new ValidationExecutorPartial (aExecutorXML,
+                                                                                    aPartialRequires.getPartialContext (),
+                                                                                    aPartialRequires.getPrerequisite ());
         // All subsequent executors are skipped, if one of the partially required ones creates an
         // error
         if (aPartialRequires.getRequiredVES ().isStopOnError ())
-          aExecutorPartial.setStopValidationOnError (true);
+          aExecutorPartial = aExecutorPartial.getWithStopValidationOnError (true);
         ret.add (GenericReflection.uncheckedCast (aExecutorPartial));
       }
 
@@ -684,39 +678,54 @@ public final class LoadedVES
   }
 
   /**
-   * @return A new {@link IValidationExecutorSet} that can be used to perform validation. Never
+   * @return The {@link IValidationExecutorSet} that can be used to perform validation. It is created
+   *         on the first call (loading lazy requirements) and reused afterwards. Never
    *         <code>null</code>.
    * @since 12.1.0
    */
   @NonNull
-  public IValidationExecutorSet <IValidationSource> createVES ()
+  public synchronized IValidationExecutorSet <IValidationSource> createVES ()
   {
-    if (!hasExecutor ())
-      throw new VESLoadingException ("The loaded VES has no Executor and can therefore not be used for validating objects");
+    IValidationExecutorSet <IValidationSource> ret = m_aCachedVES;
+    if (ret == null)
+    {
+      if (!hasExecutor ())
+        throw new VESLoadingException ("The loaded VES has no Executor and can therefore not be used for validating objects");
 
-    // Build executors
-    final ICommonsList <IValidationExecutor <IValidationSource>> aExecutors = _getValidationExecutorsRecursive ();
+      // Build executors
+      final ICommonsList <IValidationExecutor <IValidationSource>> aExecutors = _getValidationExecutorsRecursive ();
 
-    // Assemble VES
-    return ValidationExecutorSet.create (m_aHeader.getVESID (), m_aHeader.getName (), m_aStatus, aExecutors);
+      // Assemble VES - the executors are immutable, so it can be reused
+      ret = m_aCachedVES = ValidationExecutorSet.create (m_aHeader.getVESID (),
+                                                         m_aHeader.getName (),
+                                                         m_aStatus,
+                                                         aExecutors);
+    }
+    return ret;
   }
 
+  /**
+   * Validate the provided source with this VES.
+   *
+   * @param aValidationSource
+   *        The source to validate. May not be <code>null</code>.
+   * @param aValidationResultList
+   *        The result list to be filled. May not be <code>null</code>.
+   * @param aContext
+   *        The context of the validation run. May not be <code>null</code>. Since 13.0.0
+   */
   public void applyValidation (@NonNull final IValidationSource aValidationSource,
                                @NonNull final ValidationResultList aValidationResultList,
-                               @NonNull final Locale aLocale)
+                               @NonNull final ValidationContext aContext)
   {
     ValueEnforcer.notNull (aValidationSource, "ValidationSource");
     ValueEnforcer.notNull (aValidationResultList, "ValidationResultList");
-    ValueEnforcer.notNull (aLocale, "Locale");
+    ValueEnforcer.notNull (aContext, "Context");
 
     // Assemble VES
     final IValidationExecutorSet <IValidationSource> aVES = createVES ();
 
     // Validate
-    ValidationExecutionManager.executeValidation (IValidityDeterminator.createDefault (),
-                                                  GenericReflection.uncheckedCast (aVES),
-                                                  aValidationSource,
-                                                  aValidationResultList,
-                                                  aLocale);
+    ValidationExecutionManager.executeValidation (aVES, aValidationSource, aValidationResultList, aContext);
   }
 }

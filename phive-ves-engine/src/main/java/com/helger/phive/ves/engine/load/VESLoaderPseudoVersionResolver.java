@@ -23,6 +23,8 @@ import java.util.function.Predicate;
 
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import com.helger.base.compare.ESortOrder;
 import com.helger.base.enforce.ValueEnforcer;
@@ -31,7 +33,6 @@ import com.helger.collection.commons.ICommonsList;
 import com.helger.collection.iterator.ReverseListIterator;
 import com.helger.datetime.helper.PDTFactory;
 import com.helger.diver.api.coord.DVRCoordinate;
-import com.helger.diver.api.version.DVRPseudoVersionRegistry;
 import com.helger.diver.api.version.DVRVersion;
 import com.helger.diver.api.version.IDVRPseudoVersion;
 import com.helger.diver.repo.IRepoStorageReadItem;
@@ -39,7 +40,6 @@ import com.helger.diver.repo.RepoStorageKeyOfArtefact;
 import com.helger.diver.repo.RepoStorageReadableResource;
 import com.helger.diver.repo.toc.IRepoStorageWithToc;
 import com.helger.diver.repo.toc.RepoToc;
-import com.helger.phive.api.config.PhivePseudoVersionRegistrarSPIImpl;
 import com.helger.phive.api.diver.IPseudoVersionResolver;
 import com.helger.phive.api.executorset.status.IValidationExecutorSetStatus;
 import com.helger.phive.ves.model.v1.VESStatus1Helper;
@@ -54,6 +54,8 @@ import com.helger.phive.ves.v10.VesStatusType;
  */
 public final class VESLoaderPseudoVersionResolver implements IPseudoVersionResolver <DVRCoordinate>
 {
+  private static final Logger LOGGER = LoggerFactory.getLogger (VESLoaderPseudoVersionResolver.class);
+
   private final IRepoStorageWithToc m_aRepo;
 
   public VESLoaderPseudoVersionResolver (@NonNull final IRepoStorageWithToc aRepo)
@@ -168,18 +170,18 @@ public final class VESLoaderPseudoVersionResolver implements IPseudoVersionResol
         // We found a status - interpret it
         final VesStatusType aVESStatus = new VESStatus1Marshaller ().read (new RepoStorageReadableResource (aRepoKeyStatus,
                                                                                                             aRepoContentStatus.getContent ()));
-        if (aVESStatus != null)
+        if (aVESStatus == null)
         {
-          // Deprecated VES are never active. The flag is taken from the JAXB model, because the
-          // converted status type is determined for the current date and time, and an expired or
-          // not yet active VES would not report as deprecated there.
-          if (aVESStatus.isDeprecated () != null && aVESStatus.isDeprecated ().booleanValue ())
-            return false;
-
-          // Convert JAXB data model to Java date model
-          final IValidationExecutorSetStatus aStatus = VESStatus1Helper.convert (aVESStatus);
-          return aStatus.isValidPer (m_aRealCheckDateTime);
+          // A status that cannot be read must not make the VES active
+          LOGGER.error ("Failed to read the VES status '" +
+                        aRepoKeyStatus.getPath () +
+                        "' - the VES is therefore not considered active");
+          return false;
         }
+
+        // Convert JAXB data model to Java date model. Deprecated VES are never active.
+        final IValidationExecutorSetStatus aStatus = VESStatus1Helper.convert (aVESStatus);
+        return aStatus.isActivePer (m_aRealCheckDateTime);
       }
       // Accept if no status is present etc.
       return true;
@@ -244,29 +246,15 @@ public final class VESLoaderPseudoVersionResolver implements IPseudoVersionResol
     ValueEnforcer.isTrue (() -> aVESID.getVersionObj ().isPseudoVersion (), "VESID Version must be a pseudo version");
 
     final IDVRPseudoVersion aPseudoVersion = aVESID.getVersionObj ().getPseudoVersion ();
-    final VESLoaderPseudoVersionResolver aResolver = new VESLoaderPseudoVersionResolver (aRepo);
-
-    if (aPseudoVersion.equals (DVRPseudoVersionRegistry.OLDEST))
-      return aResolver.getOldestVersion (aVESID.getGroupID (), aVESID.getArtifactID (), aVersionsToIgnore);
-
-    if (aPseudoVersion.equals (DVRPseudoVersionRegistry.LATEST_RELEASE))
-      return aResolver.getLatestReleaseVersion (aVESID.getGroupID (), aVESID.getArtifactID (), aVersionsToIgnore);
-
-    if (aPseudoVersion.equals (DVRPseudoVersionRegistry.LATEST))
-      return aResolver.getLatestVersion (aVESID.getGroupID (), aVESID.getArtifactID (), aVersionsToIgnore);
-
-    if (aPseudoVersion.equals (PhivePseudoVersionRegistrarSPIImpl.LATEST_ACTIVE))
-      return aResolver.getLatestActiveVersion (aVESID.getGroupID (),
-                                               aVESID.getArtifactID (),
-                                               aVersionsToIgnore,
-                                               aCheckDateTime);
-
-    if (aPseudoVersion.equals (PhivePseudoVersionRegistrarSPIImpl.LATEST_RELEASE_ACTIVE))
-      return aResolver.getLatestReleaseActiveVersion (aVESID.getGroupID (),
-                                                      aVESID.getArtifactID (),
-                                                      aVersionsToIgnore,
-                                                      aCheckDateTime);
-
-    throw new IllegalStateException ("Unsupported pseudo version " + aPseudoVersion);
+    if (!IPseudoVersionResolver.isSupportedPseudoVersion (aPseudoVersion))
+    {
+      LOGGER.warn ("The pseudo version " + aPseudoVersion + " is not supported");
+      return null;
+    }
+    return new VESLoaderPseudoVersionResolver (aRepo).getOfPseudoVersion (aPseudoVersion,
+                                                                          aVESID.getGroupID (),
+                                                                          aVESID.getArtifactID (),
+                                                                          aVersionsToIgnore,
+                                                                          aCheckDateTime);
   }
 }

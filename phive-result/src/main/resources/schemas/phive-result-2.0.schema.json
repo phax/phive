@@ -1,0 +1,121 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:com:helger:phive:result:v2.0",
+  "title": "phive validation result",
+  "description": "The JSON representation of the results of a phive validation, as created by PhiveJsonCodec / PhiveJsonHelper of the phive-result module (format version 2.0, phive 13.0.0). The XML representation has the same structure and is described by phive-result-2.0.xsd.",
+  "type": "object",
+  "properties": {
+    "formatVersion": { "type": "string" },
+    "validationDateTime": { "type": "string", "format": "date-time" },
+    "validationSource": { "$ref": "#/$defs/validationSource" },
+    "sourceDocument": { "$ref": "#/$defs/sourceDocument" },
+    "ves": { "$ref": "#/$defs/ves" },
+    "validity": { "$ref": "#/$defs/validity" },
+    "success": { "type": "boolean", "description": "true if the overall validity is valid" },
+    "interrupted": { "type": "boolean", "description": "true if at least one layer was skipped, because a previous layer failed" },
+    "mostSevereErrorLevel": { "$ref": "#/$defs/errorLevel" },
+    "results": { "type": "array", "items": { "$ref": "#/$defs/result" } },
+    "durationMS": { "$ref": "#/$defs/nonNegativeLong" }
+  },
+  "required": [ "formatVersion", "validity", "success", "interrupted", "results" ],
+  "$defs": {
+    "validity": {
+      "type": "string",
+      "enum": [ "skipped", "not-applicable", "valid", "invalid", "unclear" ]
+    },
+    "errorLevel": {
+      "type": "string",
+      "enum": [ "SUCCESS", "WARN", "ERROR" ]
+    },
+    "nonNegativeLong": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "validationSource": {
+      "type": "object",
+      "properties": {
+        "sourceTypeID": { "type": "string" },
+        "systemID": { "type": "string" },
+        "partialSource": { "type": "boolean" },
+        "payloadBase64": { "type": "string", "contentEncoding": "base64", "description": "The content of the source. Only present if requested explicitly." }
+      },
+      "required": [ "sourceTypeID", "partialSource" ]
+    },
+    "sourceDocument": {
+      "type": "object",
+      "properties": {
+        "fileName": { "type": "string" },
+        "mimeType": { "type": "string" },
+        "description": { "type": "string" },
+        "size": { "$ref": "#/$defs/nonNegativeLong" },
+        "sha256": { "type": "string", "pattern": "^[0-9a-fA-F]{64}$" }
+      },
+      "required": [ "mimeType", "size", "sha256" ]
+    },
+    "vesStatus": {
+      "type": "object",
+      "properties": {
+        "lastModification": { "type": "string", "format": "date-time" },
+        "type": { "type": "string" },
+        "validFrom": { "type": "string", "format": "date-time" },
+        "validTo": { "type": "string", "format": "date-time" },
+        "deprecationReason": { "type": "string" },
+        "replacementVesid": { "type": "string" }
+      },
+      "required": [ "lastModification", "type" ]
+    },
+    "ves": {
+      "type": "object",
+      "properties": {
+        "vesid": { "type": "string" },
+        "name": { "type": "string" },
+        "deprecated": { "type": "boolean" },
+        "status": { "$ref": "#/$defs/vesStatus" }
+      },
+      "required": [ "vesid", "name", "deprecated", "status" ]
+    },
+    "location": {
+      "type": "object",
+      "properties": {
+        "resource": { "type": "string" },
+        "line": { "type": "integer" },
+        "col": { "type": "integer" }
+      }
+    },
+    "exception": {
+      "type": "object",
+      "properties": {
+        "class": { "type": "string" },
+        "message": { "type": "string" },
+        "stackTrace": { "type": "string" }
+      },
+      "required": [ "class", "stackTrace" ]
+    },
+    "item": {
+      "type": "object",
+      "properties": {
+        "errorDateTime": { "type": "string", "description": "A date and time without time zone (xs:dateTime)" },
+        "errorLevel": { "$ref": "#/$defs/errorLevel" },
+        "errorID": { "type": "string" },
+        "errorFieldName": { "type": "string" },
+        "errorLocation": { "$ref": "#/$defs/location" },
+        "test": { "type": "string", "description": "The test that failed, e.g. the Schematron test expression" },
+        "errorText": { "type": "string" },
+        "exception": { "$ref": "#/$defs/exception" }
+      }
+    },
+    "result": {
+      "type": "object",
+      "description": "The result of a single validation layer",
+      "properties": {
+        "validity": { "$ref": "#/$defs/validity" },
+        "artifactType": { "type": "string" },
+        "artifactPathType": { "type": "string", "description": "One of classpath, file, url, in-memory, wrapped or unknown" },
+        "artifactPath": { "type": "string" },
+        "items": { "type": "array", "items": { "$ref": "#/$defs/item" } },
+        "durationMS": { "$ref": "#/$defs/nonNegativeLong" }
+      },
+      "required": [ "validity", "artifactType", "artifactPath", "items", "durationMS" ]
+    }
+  }
+}

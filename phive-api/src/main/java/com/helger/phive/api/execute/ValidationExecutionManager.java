@@ -16,121 +16,66 @@
  */
 package com.helger.phive.api.execute;
 
-import java.util.Locale;
-
 import org.jspecify.annotations.NonNull;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import com.helger.annotation.Nonnegative;
-import com.helger.annotation.concurrent.NotThreadSafe;
+import com.helger.annotation.concurrent.Immutable;
 import com.helger.annotation.style.ReturnsMutableCopy;
 import com.helger.base.enforce.ValueEnforcer;
 import com.helger.base.state.EValidity;
 import com.helger.base.timing.StopWatch;
+import com.helger.base.tostring.ToStringGenerator;
 import com.helger.collection.commons.CommonsArrayList;
-import com.helger.collection.commons.ICommonsIterable;
 import com.helger.collection.commons.ICommonsList;
 import com.helger.phive.api.executor.IValidationExecutor;
 import com.helger.phive.api.executorset.IValidationExecutorSet;
 import com.helger.phive.api.result.ValidationResult;
 import com.helger.phive.api.result.ValidationResultList;
 import com.helger.phive.api.source.IValidationSource;
-import com.helger.phive.api.validity.EExtendedValidity;
-import com.helger.phive.api.validity.IValidityDeterminator;
 
 /**
  * Execute multiple {@link IValidationExecutor}s at once. It is basically a chain of validators with
  * different syntaxes (XSD, Schematron) and different rules (rule files). All validation executors
  * are handled in the order they are specified.
+ * <p>
+ * Since 13.0.0 this class is immutable and can be reused for multiple validations, also from
+ * multiple threads at the same time. The settings of a validation run are passed as
+ * {@link ValidationContext}.
  *
  * @author Philip Helger
  * @param <SOURCETYPE>
  *        The validation source type to be used.
  */
-@NotThreadSafe
+@Immutable
 public class ValidationExecutionManager <SOURCETYPE extends IValidationSource> implements
                                         IValidationExecutionManager <SOURCETYPE>
 {
   private static final Logger LOGGER = LoggerFactory.getLogger (ValidationExecutionManager.class);
 
-  private final IValidityDeterminator <SOURCETYPE> m_aValidityDeterminator;
-  private final ICommonsList <IValidationExecutor <SOURCETYPE>> m_aExecutors = new CommonsArrayList <> ();
+  private final ICommonsList <IValidationExecutor <SOURCETYPE>> m_aExecutors;
 
   /**
-   * Default constructor without executors.
-   *
-   * @param aValidityDeterminator
-   *        The validity determinator to be used. May not be <code>null</code>.
-   */
-  public ValidationExecutionManager (@NonNull final IValidityDeterminator <SOURCETYPE> aValidityDeterminator)
-  {
-    ValueEnforcer.notNull (aValidityDeterminator, "ValidityDeterminator");
-    m_aValidityDeterminator = aValidityDeterminator;
-  }
-
-  /**
-   * Constructor with a collection of executors.
-   *
-   * @param aValidityDeterminator
-   *        The validity determinator to be used. May not be <code>null</code>.
-   * @param aExecutors
-   *        The executors to be added. May be <code>null</code> but may not contain
-   *        <code>null</code> values.
-   */
-  public ValidationExecutionManager (@NonNull final IValidityDeterminator <SOURCETYPE> aValidityDeterminator,
-                                     @Nullable final Iterable <? extends IValidationExecutor <SOURCETYPE>> aExecutors)
-  {
-    this (aValidityDeterminator);
-    addExecutors (aExecutors);
-  }
-
-  @NonNull
-  public final IValidityDeterminator <SOURCETYPE> getValidityDeterminator ()
-  {
-    return m_aValidityDeterminator;
-  }
-
-  /**
-   * Add a single executor.
-   *
-   * @param aExecutor
-   *        The executor to be added. May not be <code>null</code>.
-   * @return this for chaining
-   * @see #addExecutors(Iterable)
-   */
-  @NonNull
-  public final ValidationExecutionManager <SOURCETYPE> addExecutor (@NonNull final IValidationExecutor <SOURCETYPE> aExecutor)
-  {
-    ValueEnforcer.notNull (aExecutor, "Executor");
-    m_aExecutors.add (aExecutor);
-    return this;
-  }
-
-  /**
-   * Add 0-n executors at once.
+   * Constructor
    *
    * @param aExecutors
-   *        The executors to be added. May be <code>null</code> but may not contain
-   *        <code>null</code> values.
-   * @return this for chaining
-   * @see #addExecutor(IValidationExecutor)
+   *        The executors to be used. May not be <code>null</code> and may not contain
+   *        <code>null</code> values. A copy is stored.
+   * @since 13.0.0
    */
-  @NonNull
-  public final ValidationExecutionManager <SOURCETYPE> addExecutors (@Nullable final Iterable <? extends IValidationExecutor <SOURCETYPE>> aExecutors)
+  public ValidationExecutionManager (@NonNull final Iterable <? extends IValidationExecutor <SOURCETYPE>> aExecutors)
   {
-    if (aExecutors != null)
-      for (final IValidationExecutor <SOURCETYPE> aExecutor : aExecutors)
-        addExecutor (aExecutor);
-    return this;
+    ValueEnforcer.notNull (aExecutors, "Executors");
+    m_aExecutors = new CommonsArrayList <> (aExecutors);
+    ValueEnforcer.noNullValue (m_aExecutors, "Executors");
   }
 
   /**
    * @return The number contained executors. Always &ge; 0.
    */
   @Nonnegative
-  public int getExecutorCount ()
+  public final int getExecutorCount ()
   {
     return m_aExecutors.size ();
   }
@@ -140,36 +85,27 @@ public class ValidationExecutionManager <SOURCETYPE extends IValidationSource> i
    */
   @NonNull
   @ReturnsMutableCopy
-  public ICommonsList <IValidationExecutor <SOURCETYPE>> getAllExecutors ()
+  public final ICommonsList <IValidationExecutor <SOURCETYPE>> getAllExecutors ()
   {
     return m_aExecutors.getClone ();
   }
 
-  /**
-   * @return A read-only iterable with all contained executors. The only difference to
-   *         {@link #getAllExecutors()} is that the returned object is not a clone!
-   */
-  @NonNull
-  public ICommonsIterable <IValidationExecutor <SOURCETYPE>> getExecutors ()
-  {
-    return m_aExecutors;
-  }
-
   public void executeValidation (@NonNull final SOURCETYPE aSource,
                                  @NonNull final ValidationResultList aValidationResults,
-                                 @Nullable final Locale aLocale)
+                                 @NonNull final ValidationContext aContext)
   {
     ValueEnforcer.notNull (aSource, "Source");
     ValueEnforcer.notNull (aValidationResults, "ValidationResults");
+    ValueEnforcer.notNull (aContext, "Context");
 
     if (LOGGER.isDebugEnabled ())
-      LOGGER.debug ("Executing validation on source " + aSource + (aLocale == null ? "" : " and locale " + aLocale));
+      LOGGER.debug ("Executing validation on source " + aSource + " with " + aContext);
 
     final StopWatch aSW = StopWatch.createdStarted ();
     boolean bSkipRest = false;
 
     // Run over all executors
-    for (final IValidationExecutor <SOURCETYPE> aExecutor : getAllExecutors ())
+    for (final IValidationExecutor <SOURCETYPE> aExecutor : m_aExecutors)
     {
       if (bSkipRest)
       {
@@ -178,14 +114,11 @@ public class ValidationExecutionManager <SOURCETYPE extends IValidationSource> i
       }
       else
       {
-        // Execute validation
-        final ValidationResult aResult = aExecutor.applyValidation (aSource, m_aValidityDeterminator, aLocale);
-        assert aResult != null;
+        // Execute validation - the validity is determined by the executor via the context
+        final ValidationResult aResult = aExecutor.applyValidation (aSource, aContext);
         aValidationResults.add (aResult);
 
-        // Determine validity
-        final EExtendedValidity eValidity = m_aValidityDeterminator.getValidity (aExecutor, aResult.getErrorList ());
-        if (eValidity.isInvalid () && aExecutor.isStopValidationOnError ())
+        if (aResult.getValidity ().isInvalid () && aExecutor.isStopValidationOnError ())
         {
           // Ignore all following executors
           bSkipRest = true;
@@ -198,19 +131,15 @@ public class ValidationExecutionManager <SOURCETYPE extends IValidationSource> i
   }
 
   @NonNull
-  public EValidity executeFastValidation (@NonNull final SOURCETYPE aSource)
+  public EValidity executeFastValidation (@NonNull final SOURCETYPE aSource, @NonNull final ValidationContext aContext)
   {
     ValueEnforcer.notNull (aSource, "Source");
+    ValueEnforcer.notNull (aContext, "Context");
 
-    for (final IValidationExecutor <SOURCETYPE> aExecutor : getAllExecutors ())
+    for (final IValidationExecutor <SOURCETYPE> aExecutor : m_aExecutors)
     {
-      // Execute validation
-      // Note: locale doesn't matter because we don't use the texts
-      final ValidationResult aResult = aExecutor.applyValidation (aSource, m_aValidityDeterminator, (Locale) null);
-
-      // Determine validity
-      final EExtendedValidity eValidity = m_aValidityDeterminator.getValidity (aExecutor, aResult.getErrorList ());
-      if (eValidity.isInvalid ())
+      final ValidationResult aResult = aExecutor.applyValidation (aSource, aContext);
+      if (aResult.getValidity ().isInvalid ())
       {
         // Break asap
         return EValidity.INVALID;
@@ -218,59 +147,56 @@ public class ValidationExecutionManager <SOURCETYPE extends IValidationSource> i
     }
 
     // Absence of invalidity means (currently) valid
-    // This interpretation may change sometimes
     return EValidity.VALID;
   }
 
+  @Override
+  public String toString ()
+  {
+    return new ToStringGenerator (this).append ("Executors", m_aExecutors).getToString ();
+  }
+
   /**
-   * This is a shortcut method to perform the full validation of a VES onto a specific object to be
-   * validated.
+   * Shortcut method to perform the full validation of a VES onto a specific object to be validated,
+   * using the default validation context.
    *
-   * @param aValidityDeterminator
-   *        The validity determinator to be used. May not be <code>null</code>.
    * @param aVES
    *        The VES to be used. May not be <code>null</code>.
    * @param aSource
    *        The object to be validated. May not be <code>null</code>.
    * @return The validation result list and never <code>null</code>.
+   * @since 13.0.0
    */
   @NonNull
-  public static <ST extends IValidationSource> ValidationResultList executeValidation (@NonNull final IValidityDeterminator <ST> aValidityDeterminator,
-                                                                                       @NonNull final IValidationExecutorSet <ST> aVES,
+  public static <ST extends IValidationSource> ValidationResultList executeValidation (@NonNull final IValidationExecutorSet <ST> aVES,
                                                                                        @NonNull final ST aSource)
   {
-    return new ValidationExecutionManager <> (aValidityDeterminator, aVES).executeValidation (aSource);
+    return new ValidationExecutionManager <> (aVES).executeValidation (aSource);
   }
 
   /**
-   * This is a shortcut method to perform the full validation of a VES onto a specific object to be
-   * validated.
+   * Shortcut method to perform the full validation of a VES onto a specific object to be validated.
    *
-   * @param aValidityDeterminator
-   *        The validity determinator to be used. May not be <code>null</code>.
    * @param aVES
    *        The VES to be used. May not be <code>null</code>.
    * @param aSource
    *        The object to be validated. May not be <code>null</code>.
-   * @param aLocale
-   *        The locale to be used for error messages. May be <code>null</code>.
+   * @param aContext
+   *        The context of the validation run. May not be <code>null</code>.
    * @return The validation result list and never <code>null</code>.
+   * @since 13.0.0
    */
   @NonNull
-  public static <ST extends IValidationSource> ValidationResultList executeValidation (@NonNull final IValidityDeterminator <ST> aValidityDeterminator,
-                                                                                       @NonNull final IValidationExecutorSet <ST> aVES,
+  public static <ST extends IValidationSource> ValidationResultList executeValidation (@NonNull final IValidationExecutorSet <ST> aVES,
                                                                                        @NonNull final ST aSource,
-                                                                                       @Nullable final Locale aLocale)
+                                                                                       @NonNull final ValidationContext aContext)
   {
-    return new ValidationExecutionManager <> (aValidityDeterminator, aVES).executeValidation (aSource, aLocale);
+    return new ValidationExecutionManager <> (aVES).executeValidation (aSource, aContext);
   }
 
   /**
-   * This is a shortcut method to perform the full validation of a VES onto a specific object to be
-   * validated.
+   * Shortcut method to perform the full validation of a VES onto a specific object to be validated.
    *
-   * @param aValidityDeterminator
-   *        The validity determinator to be used. May not be <code>null</code>.
    * @param aVES
    *        The VES to be used. May not be <code>null</code>.
    * @param aSource
@@ -278,37 +204,35 @@ public class ValidationExecutionManager <SOURCETYPE extends IValidationSource> i
    * @param aValidationResults
    *        The result list to be filled. May not be <code>null</code>. Note: this list is NOT
    *        altered before start. For each contained executor a result is added to the result list.
-   * @param aLocale
-   *        The locale to be used for error messages. May be <code>null</code>.
+   * @param aContext
+   *        The context of the validation run. May not be <code>null</code>.
+   * @since 13.0.0
    */
-  public static <ST extends IValidationSource> void executeValidation (@NonNull final IValidityDeterminator <ST> aValidityDeterminator,
-                                                                       @NonNull final IValidationExecutorSet <ST> aVES,
+  public static <ST extends IValidationSource> void executeValidation (@NonNull final IValidationExecutorSet <ST> aVES,
                                                                        @NonNull final ST aSource,
                                                                        @NonNull final ValidationResultList aValidationResults,
-                                                                       @Nullable final Locale aLocale)
+                                                                       @NonNull final ValidationContext aContext)
   {
-    new ValidationExecutionManager <> (aValidityDeterminator, aVES).executeValidation (aSource,
-                                                                                       aValidationResults,
-                                                                                       aLocale);
+    new ValidationExecutionManager <> (aVES).executeValidation (aSource, aValidationResults, aContext);
   }
 
   /**
-   * This is a shortcut method to perform the fast validation of a VES onto a specific object to be
-   * validated.
+   * Shortcut method to perform the fast validation of a VES onto a specific object to be validated.
    *
-   * @param aValidityDeterminator
-   *        The validity determinator to be used. May not be <code>null</code>.
    * @param aVES
    *        The VES to be used. May not be <code>null</code>.
    * @param aSource
    *        The object to be validated. May not be <code>null</code>.
+   * @param aContext
+   *        The context of the validation run. May not be <code>null</code>.
    * @return The validity of the validated object and never <code>null</code>.
+   * @since 13.0.0
    */
   @NonNull
-  public static <ST extends IValidationSource> EValidity executeFastValidation (@NonNull final IValidityDeterminator <ST> aValidityDeterminator,
-                                                                                @NonNull final IValidationExecutorSet <ST> aVES,
-                                                                                @NonNull final ST aSource)
+  public static <ST extends IValidationSource> EValidity executeFastValidation (@NonNull final IValidationExecutorSet <ST> aVES,
+                                                                                @NonNull final ST aSource,
+                                                                                @NonNull final ValidationContext aContext)
   {
-    return new ValidationExecutionManager <> (aValidityDeterminator, aVES).executeFastValidation (aSource);
+    return new ValidationExecutionManager <> (aVES).executeFastValidation (aSource, aContext);
   }
 }

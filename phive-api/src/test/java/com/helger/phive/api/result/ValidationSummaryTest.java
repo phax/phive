@@ -48,7 +48,6 @@ public final class ValidationSummaryTest
   private static final IValidationType VT = new ValidationType ("mock",
                                                                 EValidationBaseType.PDF,
                                                                 "Mock VT",
-                                                                false,
                                                                 false);
 
   @NonNull
@@ -131,5 +130,16 @@ public final class ValidationSummaryTest
     assertEquals (0, aSummary.getWarningCount ());
     assertEquals (0, aSummary.getErrorCount ());
     assertTrue (aSummary.isValidationInterrupted ());
+  }
+
+  @Test
+  public void testWithNotApplicableLayer ()
+  {
+    // A layer that does not apply is not an interruption
+    final ValidationResultList aVRL = ValidationResultList.createNoSource ();
+    aVRL.add (ValidationResult.createNotApplicableResult (_createVA (), Duration.ZERO));
+
+    final ValidationSummary aSummary = ValidationSummary.create (aVRL);
+    assertFalse (aSummary.isValidationInterrupted ());
   }
 }

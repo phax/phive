@@ -81,6 +81,11 @@ public enum EValidationBaseType implements IHasID <String>, IHasName
     return this == EDIFACT;
   }
 
+  public boolean isPdf ()
+  {
+    return this == PDF;
+  }
+
   @Nullable
   public static EValidationBaseType getFromIDOrNull (@Nullable final String sID)
   {

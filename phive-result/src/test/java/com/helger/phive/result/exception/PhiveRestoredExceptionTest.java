@@ -24,7 +24,9 @@ import static org.junit.Assert.assertTrue;
 import org.junit.Test;
 
 import com.helger.json.IJsonObject;
-import com.helger.phive.result.json.PhiveJsonHelper;
+import com.helger.phive.result.PhiveResultCreator;
+import com.helger.phive.result.PhiveResultRestorer;
+import com.helger.phive.result.json.PhiveJsonCodec;
 import com.helger.unittest.support.TestHelper;
 
 /**
@@ -40,11 +42,11 @@ public final class PhiveRestoredExceptionTest
     final Exception ex = new IllegalArgumentException ("bla foo");
 
     // to Json
-    final IJsonObject aObj = PhiveJsonHelper.getJsonStackTrace (ex);
+    final IJsonObject aObj = PhiveJsonCodec.getAsJson (PhiveResultCreator.createException (ex));
     assertNotNull (aObj);
 
     // from Json
-    final PhiveRestoredException aRSS = PhiveRestoredException.createFromJson (aObj);
+    final PhiveRestoredException aRSS = PhiveResultRestorer.getAsException (PhiveJsonCodec.readException (aObj));
     assertNotNull (aRSS);
     assertEquals ("java.lang.IllegalArgumentException", aRSS.getClassName ());
     assertEquals ("bla foo", aRSS.getMessage ());
@@ -52,7 +54,7 @@ public final class PhiveRestoredExceptionTest
     // Name of this method must occur
     assertTrue (aRSS.getAllStackTraceLines ().containsAny (x -> x.contains ("testBasic")));
 
-    final IJsonObject aObj2 = aRSS.getAsJson ();
+    final IJsonObject aObj2 = PhiveJsonCodec.getAsJson (PhiveResultCreator.createException (aRSS));
     assertNotNull (aObj2);
 
     TestHelper.testDefaultImplementationWithEqualContentObject (aObj, aObj2);
@@ -64,11 +66,11 @@ public final class PhiveRestoredExceptionTest
     final Exception ex = new IllegalArgumentException ();
 
     // to Json
-    final IJsonObject aObj = PhiveJsonHelper.getJsonStackTrace (ex);
+    final IJsonObject aObj = PhiveJsonCodec.getAsJson (PhiveResultCreator.createException (ex));
     assertNotNull (aObj);
 
     // from Json
-    final PhiveRestoredException aRSS = PhiveRestoredException.createFromJson (aObj);
+    final PhiveRestoredException aRSS = PhiveResultRestorer.getAsException (PhiveJsonCodec.readException (aObj));
     assertNotNull (aRSS);
     assertEquals ("java.lang.IllegalArgumentException", aRSS.getClassName ());
     assertNull (aRSS.getMessage ());
@@ -76,7 +78,7 @@ public final class PhiveRestoredExceptionTest
     // Name of this method must occur
     assertTrue (aRSS.getAllStackTraceLines ().containsAny (x -> x.contains ("testNoMessage")));
 
-    final IJsonObject aObj2 = aRSS.getAsJson ();
+    final IJsonObject aObj2 = PhiveJsonCodec.getAsJson (PhiveResultCreator.createException (aRSS));
     assertNotNull (aObj2);
 
     TestHelper.testDefaultImplementationWithEqualContentObject (aObj, aObj2);

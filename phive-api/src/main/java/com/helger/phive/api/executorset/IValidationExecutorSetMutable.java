@@ -18,7 +18,9 @@ package com.helger.phive.api.executorset;
 
 import org.jspecify.annotations.NonNull;
 
+import com.helger.annotation.style.ReturnsMutableObject;
 import com.helger.base.state.EChange;
+import com.helger.collection.commons.ICommonsList;
 import com.helger.phive.api.executor.IValidationExecutor;
 import com.helger.phive.api.source.IValidationSource;
 
@@ -34,6 +36,14 @@ public interface IValidationExecutorSetMutable <SOURCETYPE extends IValidationSo
                                                IValidationExecutorSet <SOURCETYPE>
 {
   /**
+   * @return The mutable list with all validation executors. Never <code>null</code> but maybe
+   *         empty. Since 13.0.0 only part of the mutable interface.
+   */
+  @NonNull
+  @ReturnsMutableObject
+  ICommonsList <IValidationExecutor <SOURCETYPE>> executors ();
+
+  /**
    * Add a single executor.
    *
    * @param aExecutor
@@ -45,7 +55,8 @@ public interface IValidationExecutorSetMutable <SOURCETYPE extends IValidationSo
 
   /**
    * Set the cache status to all contained validation executors, that implement the
-   * <code>IValidationExecutorCacheSupport</code> interface.
+   * <code>IValidationExecutorCacheSupport</code> interface. As executors are immutable, they are
+   * replaced with variants with the respective cache status.
    *
    * @param bCache
    *        <code>true</code> to enable caching, <code>false</code> to disable it.

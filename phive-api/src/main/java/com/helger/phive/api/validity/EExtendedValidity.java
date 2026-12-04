@@ -26,7 +26,8 @@ import com.helger.base.lang.EnumHelper;
 /**
  * Extended validity to indicate whether a result is either
  * <ul>
- * <li>The rule set was not executed, it was ignored</li>
+ * <li>The rule set was not executed, because a previous layer failed</li>
+ * <li>The rule set was not executed, because it does not apply to the document</li>
  * <li>The rule set is 100% valid</li>
  * <li>The rule set is 100% invalid</li>
  * <li>It's not clear and it needs later evaluation</li>
@@ -37,8 +38,18 @@ import com.helger.base.lang.EnumHelper;
  */
 public enum EExtendedValidity implements IHasID <String>
 {
-  /** Validation layer was skipped/ignored */
+  /**
+   * Validation layer was skipped, because a previous validation layer failed and requested to stop
+   * the validation.
+   */
   SKIPPED ("skipped"),
+  /**
+   * Validation layer was not executed, because it does not apply to the document (e.g. a
+   * prerequisite or precondition was not fulfilled).
+   *
+   * @since 13.0.0
+   */
+  NOT_APPLICABLE ("not-applicable"),
   /** Document matches rules on this layer */
   VALID ("valid"),
   /** Document does not match rules on this layer */
@@ -67,6 +78,15 @@ public enum EExtendedValidity implements IHasID <String>
     return this == SKIPPED;
   }
 
+  /**
+   * @return <code>true</code> if this is {@link #NOT_APPLICABLE}.
+   * @since 13.0.0
+   */
+  public boolean isNotApplicable ()
+  {
+    return this == NOT_APPLICABLE;
+  }
+
   public boolean isValid ()
   {
     return this == VALID;
@@ -89,7 +109,7 @@ public enum EExtendedValidity implements IHasID <String>
 
   public boolean isUndefined ()
   {
-    return this == SKIPPED || this == UNCLEAR;
+    return this == SKIPPED || this == NOT_APPLICABLE || this == UNCLEAR;
   }
 
   @Nullable

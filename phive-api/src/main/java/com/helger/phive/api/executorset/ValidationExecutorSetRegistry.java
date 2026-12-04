@@ -45,10 +45,9 @@ import com.helger.collection.commons.ICommonsMap;
 import com.helger.collection.commons.ICommonsNavigableMap;
 import com.helger.datetime.helper.PDTFactory;
 import com.helger.diver.api.coord.DVRCoordinate;
-import com.helger.diver.api.version.DVRPseudoVersionRegistry;
 import com.helger.diver.api.version.DVRVersion;
 import com.helger.diver.api.version.IDVRPseudoVersion;
-import com.helger.phive.api.config.PhivePseudoVersionRegistrarSPIImpl;
+import com.helger.phive.api.diver.IPseudoVersionResolver;
 import com.helger.phive.api.executor.IValidationExecutor;
 import com.helger.phive.api.source.IValidationSource;
 
@@ -365,43 +364,14 @@ public class ValidationExecutorSetRegistry <SOURCETYPE extends IValidationSource
           LOGGER.debug ("Trying to resolve pseudo version latest of '" + aDVRCoordinate.getAsSingleID () + "'");
 
         final IDVRPseudoVersion aPseudoVersion = aDVRCoordinate.getVersionObj ().getPseudoVersion ();
-        if (aPseudoVersion.equals (DVRPseudoVersionRegistry.OLDEST))
-        {
-          // Now determine the one with the oldest version
-          ret = getOldestVersion (aDVRCoordinate.getGroupID (), aDVRCoordinate.getArtifactID (), null);
-        }
+        if (IPseudoVersionResolver.isSupportedPseudoVersion (aPseudoVersion))
+          ret = getOfPseudoVersion (aPseudoVersion,
+                                    aDVRCoordinate.getGroupID (),
+                                    aDVRCoordinate.getArtifactID (),
+                                    null,
+                                    aCheckDateTime);
         else
-          if (aPseudoVersion.equals (DVRPseudoVersionRegistry.LATEST))
-          {
-            // Now determine the one with the latest version
-            ret = getLatestVersion (aDVRCoordinate.getGroupID (), aDVRCoordinate.getArtifactID (), null);
-          }
-          else
-            if (aPseudoVersion.equals (DVRPseudoVersionRegistry.LATEST_RELEASE))
-            {
-              // Now determine the one with the latest version
-              ret = getLatestReleaseVersion (aDVRCoordinate.getGroupID (), aDVRCoordinate.getArtifactID (), null);
-            }
-            else
-              if (aPseudoVersion.equals (PhivePseudoVersionRegistrarSPIImpl.LATEST_ACTIVE))
-              {
-                // Now determine the one with the latest active version
-                ret = getLatestActiveVersion (aDVRCoordinate.getGroupID (),
-                                              aDVRCoordinate.getArtifactID (),
-                                              null,
-                                              aCheckDateTime);
-              }
-              else
-                if (aPseudoVersion.equals (PhivePseudoVersionRegistrarSPIImpl.LATEST_RELEASE_ACTIVE))
-                {
-                  // Now determine the one with the latest active version
-                  ret = getLatestReleaseActiveVersion (aDVRCoordinate.getGroupID (),
-                                                       aDVRCoordinate.getArtifactID (),
-                                                       null,
-                                                       aCheckDateTime);
-                }
-                else
-                  LOGGER.warn ("The pseudo version " + aPseudoVersion + " is currently not supported.");
+          LOGGER.warn ("The pseudo version " + aPseudoVersion + " is currently not supported.");
       }
       else
       {

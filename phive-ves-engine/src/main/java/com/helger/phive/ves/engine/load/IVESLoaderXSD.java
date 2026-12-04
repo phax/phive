@@ -45,15 +45,16 @@ public interface IVESLoaderXSD
    *        data of the requirements. May be <code>null</code>.
    * @param aErrorList
    *        The error list to be filled. May not be <code>null</code>.
-   * @param aAsyncLoader
+   * @param aResourceLoader
    *        The callback to be invoked, if loading this artefacts needs to trigger the loading of
    *        another artefact.
-   * @return The validation executor to be used. May not be <code>null</code>.
+   * @return The validation executor to be used. May be <code>null</code> if loading failed - in
+   *         this case at least one error must have been added to the error list.
    */
-  @NonNull
+  @Nullable
   IValidationExecutor <IValidationSourceXML> loadXSD (@NonNull IRepoStorageBase aRepo,
                                                       @NonNull VesXsdType aXSD,
                                                       LoadedVES.@Nullable RequiredVES aLoadingRequiredVES,
                                                       @NonNull ErrorList aErrorList,
-                                                      @NonNull IVESAsyncLoader aAsyncLoader);
+                                                      @NonNull IVESResourceLoader aResourceLoader);
 }

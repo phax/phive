@@ -25,11 +25,11 @@ import org.jspecify.annotations.Nullable;
 import com.helger.diagnostics.error.list.ErrorList;
 import com.helger.io.resource.IReadableResource;
 import com.helger.schematron.AbstractSchematronResource;
+import com.helger.schematron.EXsltVersion;
 import com.helger.schematron.api.xslt.processor.ISchematronXsltProcessor;
 import com.helger.schematron.errorhandler.WrappedCollectingPSErrorHandler;
 import com.helger.schematron.pure.SchematronResourcePureXPath;
 import com.helger.schematron.purexslt.SchematronResourcePureXslt;
-import com.helger.schematron.purexslt.xslt.EPureXsltVersion;
 import com.helger.schematron.sch.SchematronResourceSCH;
 import com.helger.schematron.schxslt.xslt1.SchematronResourceSchXslt_XSLT1;
 import com.helger.schematron.schxslt.xslt2.SchematronResourceSchXslt_XSLT2;
@@ -69,7 +69,7 @@ final class SchematronResourceCreators
     @NonNull
     static AbstractSchematronResource create (@NonNull final IReadableResource aResource,
                                               @NonNull final ErrorList aErrorList,
-                                              @NonNull final EPureXsltVersion eXsltVersion,
+                                              @NonNull final EXsltVersion eXsltVersion,
                                               @Nullable final String sPhase,
                                               @NonNull final ISchematronXsltProcessor aXsltProcessor,
                                               @Nullable final Clock aClock,
@@ -203,6 +203,7 @@ final class SchematronResourceCreators
     @NonNull
     static AbstractSchematronResource create (@NonNull final IReadableResource aResource,
                                               @NonNull final ErrorList aErrorList,
+                                              @Nullable final EXsltVersion eXsltVersion,
                                               @NonNull final Map <String, String> aParameters,
                                               @NonNull final ISchematronXsltProcessor aXsltProcessor,
                                               @Nullable final Clock aClock,
@@ -210,6 +211,7 @@ final class SchematronResourceCreators
     {
       return SchematronResourceXSLT.builder (aResource)
                                    .errorListener (new WrappedCollectingTransformErrorListener (aErrorList))
+                                   .xsltVersion (eXsltVersion)
                                    .parameters (aParameters)
                                    .xsltProcessor (aXsltProcessor)
                                    .clock (aClock)

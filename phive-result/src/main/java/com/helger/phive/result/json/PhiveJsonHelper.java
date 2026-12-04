@@ -16,65 +16,32 @@
  */
 package com.helger.phive.result.json;
 
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.time.Duration;
-import java.time.LocalDateTime;
-import java.time.OffsetDateTime;
 import java.util.Locale;
 import java.util.function.Function;
 
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import com.helger.annotation.Nonnegative;
 import com.helger.annotation.concurrent.Immutable;
-import com.helger.base.codec.base64.Base64;
-import com.helger.base.codec.base64.Base64OutputStream;
 import com.helger.base.enforce.ValueEnforcer;
-import com.helger.base.io.nonblocking.NonBlockingByteArrayOutputStream;
-import com.helger.base.location.ILocation;
-import com.helger.base.location.SimpleLocation;
-import com.helger.base.rt.StackTraceHelper;
-import com.helger.base.state.ETriState;
-import com.helger.base.string.StringHelper;
-import com.helger.datetime.web.PDTWebDateHelper;
 import com.helger.diagnostics.error.IError;
-import com.helger.diagnostics.error.SingleError;
-import com.helger.diagnostics.error.level.EErrorLevel;
-import com.helger.diagnostics.error.level.IErrorLevel;
-import com.helger.diagnostics.error.list.ErrorList;
-import com.helger.diagnostics.error.text.ConstantHasErrorText;
-import com.helger.diver.api.coord.DVRCoordinate;
-import com.helger.io.resource.IReadableResource;
-import com.helger.json.IJson;
-import com.helger.json.IJsonArray;
 import com.helger.json.IJsonObject;
-import com.helger.json.IJsonValue;
-import com.helger.json.JsonArray;
-import com.helger.json.JsonObject;
-import com.helger.phive.api.EValidationType;
 import com.helger.phive.api.IValidationType;
-import com.helger.phive.api.artefact.ValidationArtefact;
 import com.helger.phive.api.executorset.IValidationExecutorSet;
-import com.helger.phive.api.executorset.ValidationExecutorSetRegistry;
-import com.helger.phive.api.executorset.status.IValidationExecutorSetStatus;
-import com.helger.phive.api.result.ValidationResult;
+import com.helger.phive.api.executorset.IValidationExecutorSetRegistry;
 import com.helger.phive.api.result.ValidationResultList;
 import com.helger.phive.api.source.IValidationSource;
-import com.helger.phive.api.validity.EExtendedValidity;
 import com.helger.phive.result.IValidationSourceRestorer;
-import com.helger.phive.result.PhiveResultHelper;
-import com.helger.phive.result.exception.PhiveRestoredException;
-import com.helger.schematron.svrl.SVRLResourceError;
+import com.helger.phive.result.PhiveResultCreator;
+import com.helger.phive.result.PhiveResultRestorer;
+import com.helger.phive.result.model.PhiveResult;
 
 /**
- * A utility class to create a common JSON representation of a PHIVE result. Use
- * {@link #applyGlobalError(IJsonObject, String, long)} or
- * {@link #applyValidationResultList(IJsonObject, IValidationExecutorSet, ValidationResultList, Locale)}
- * to add the result to an arbitrary {@link IJsonObject}.
+ * A utility class to create a common JSON representation of a PHIVE result and to read it
+ * back. This is a facade on {@link PhiveResultCreator}, {@link PhiveJsonCodec} and
+ * {@link PhiveResultRestorer} - use them directly for more control (e.g. to contain the content
+ * of the validation source or the metadata of the source document).
  *
  * @author Philip Helger
  * @since 5.2.5
@@ -82,455 +49,65 @@ import com.helger.schematron.svrl.SVRLResourceError;
 @Immutable
 public final class PhiveJsonHelper
 {
-  private static final Logger LOGGER = LoggerFactory.getLogger (PhiveJsonHelper.class);
-
   private PhiveJsonHelper ()
   {}
 
   /**
-   * Get the JSON representation of a stack trace.<br>
-   *
-   * <pre>
-   * {
-   *   "class" : string,
-   *   "message" : string?,
-   *   "stackTrace" : string
-   * }
-   * </pre>
-   *
-   * @param t
-   *        The exception to convert to a JSON object. May be <code>null</code>.
-   * @return <code>null</code> if the parameter is <code>null</code>, the JSON object otherwise.
-   * @see PhiveRestoredException for a representation after reading
-   */
-  @Nullable
-  public static IJsonObject getJsonStackTrace (@Nullable final Throwable t)
-  {
-    if (t == null)
-      return null;
-    if (t instanceof final PhiveRestoredException aRestoredEx)
-      return aRestoredEx.getAsJson ();
-    return PhiveRestoredException.getAsJson (t.getClass ().getName (),
-                                             t.getMessage (),
-                                             StackTraceHelper.getStackAsString (t));
-  }
-
-  /**
-   * Get the JSON representation of a location.<br>
-   *
-   * <pre>
-   * {
-   *   "resource" : string?,
-   *   "line" : number?,
-   *   "col" : number?
-   * }
-   * </pre>
-   *
-   * @param aLocation
-   *        The location to convert to a JSON object. May be <code>null</code>.
-   * @return <code>null</code> if the parameter is <code>null</code>, the JSON object otherwise.
-   */
-  @Nullable
-  public static IJsonObject getJsonErrorLocation (@Nullable final ILocation aLocation)
-  {
-    if (aLocation == null || !aLocation.isAnyInformationPresent ())
-      return null;
-    final IJsonObject ret = new JsonObject ();
-    if (aLocation.hasResourceID ())
-      ret.add (CPhiveJson.JSON_RESOURCE_ID, aLocation.getResourceID ());
-    if (aLocation.hasLineNumber ())
-      ret.add (CPhiveJson.JSON_LINE_NUM, aLocation.getLineNumber ());
-    if (aLocation.hasColumnNumber ())
-      ret.add (CPhiveJson.JSON_COLUMN_NUM, aLocation.getColumnNumber ());
-    return ret;
-  }
-
-  @Nullable
-  public static ILocation getAsErrorLocation (@Nullable final IJsonObject aObj)
-  {
-    if (aObj == null)
-      return null;
-
-    final String sResourceID = aObj.getAsString (CPhiveJson.JSON_RESOURCE_ID);
-    final int nLineNumber = aObj.getAsInt (CPhiveJson.JSON_LINE_NUM, -1);
-    final int nColumnNumber = aObj.getAsInt (CPhiveJson.JSON_COLUMN_NUM, -1);
-    if (StringHelper.isEmpty (sResourceID) && nLineNumber < 0 && nColumnNumber < 0)
-      return null;
-
-    return new SimpleLocation (sResourceID, nLineNumber, nColumnNumber);
-  }
-
-  /**
-   * Get the JSON representation of an error.<br>
-   *
-   * <pre>
-   * {
-   *   "errorLevel" : string,
-   *   "errorID" : string?,
-   *   "errorFieldName" : string?,
-   *   "errorLocation" : object?,
-   *   "test" : string?,
-   *   "errorText" : string,
-   *   "exception : object?
-   * }
-   * </pre>
-   *
-   * @param aErrorLevel
-   *        The error level to use. May not be <code>null</code>.
-   * @param sErrorID
-   *        The ID of the error. May be <code>null</code>.
-   * @param sErrorFieldName
-   *        The field name of the error. May be <code>null</code>.
-   * @param aErrorLocation
-   *        The location of the error. May be <code>null</code>.
-   * @param sTest
-   *        The performed test (e.g. for Schematrons). May be <code>null</code>.
-   * @param sErrorText
-   *        The main error text. May not be <code>null</code>.
-   * @param t
-   *        The optional stack trace of the error. May be <code>null</code>.
-   * @return The JSON object with the error. Never <code>null</code>.
-   * @see #getJsonErrorLocation(ILocation)
-   * @see #getJsonStackTrace(Throwable)
-   * @see #getJsonError(IError, Locale)
-   */
-  @NonNull
-  public static IJsonObject getJsonError (@NonNull final IErrorLevel aErrorLevel,
-                                          @Nullable final String sErrorID,
-                                          @Nullable final String sErrorFieldName,
-                                          @Nullable final ILocation aErrorLocation,
-                                          @Nullable final String sTest,
-                                          @NonNull final String sErrorText,
-                                          @Nullable final Throwable t)
-  {
-    ValueEnforcer.notNull (aErrorLevel, "ErrorLevel");
-    ValueEnforcer.notNull (sErrorText, "ErrorText");
-
-    return new JsonErrorBuilder ().errorLevel (aErrorLevel)
-                                  .errorID (sErrorID)
-                                  .errorFieldName (sErrorFieldName)
-                                  .errorLocation (aErrorLocation)
-                                  .test (sTest)
-                                  .errorText (sErrorText)
-                                  .exception (t)
-                                  .build ();
-  }
-
-  /**
-   * Get the JSON representation of an error.<br>
-   *
-   * <pre>
-   * {
-   *   "errorLevel" : string,
-   *   "errorID" : string?,
-   *   "errorFieldName" : string?,
-   *   "errorLocation" : object?,
-   *   "test" : string?,
-   *   "errorText" : string,
-   *   "exception : object?
-   * }
-   * </pre>
+   * Get the JSON representation of a single error.
    *
    * @param aError
-   *        The structured error. May not be <code>null</code>.
+   *        The error to convert. May not be <code>null</code>.
    * @param aDisplayLocale
-   *        The display locale to resolve the error text. May not be <code>null</code>.
-   * @return The JSON object with the error. Never <code>null</code>.
-   * @see #getJsonStackTrace(Throwable)
-   * @see #getJsonError(IErrorLevel, String, String, ILocation, String, String, Throwable)
+   *        The locale to resolve the error text. May not be <code>null</code>.
+   * @return The JSON representation. Never <code>null</code>.
    */
   @NonNull
   public static IJsonObject getJsonError (@NonNull final IError aError, @NonNull final Locale aDisplayLocale)
   {
-    return jsonErrorBuilder (aError, aDisplayLocale).build ();
+    return PhiveJsonCodec.getAsJson (PhiveResultCreator.createItem (aError, aDisplayLocale));
   }
 
   /**
-   * Create an empty builder
-   *
-   * @return Never <code>null</code>.
-   * @since 7.2.3
-   */
-  @NonNull
-  public static JsonErrorBuilder jsonErrorBuilder ()
-  {
-    return new JsonErrorBuilder ();
-  }
-
-  /**
-   * Create a builder that is pre-filled with the error details.
-   *
-   * @param aError
-   *        The structured error. May not be <code>null</code>.
-   * @param aDisplayLocale
-   *        The display locale to resolve the error text. May not be <code>null</code>.
-   * @return Never <code>null</code>.
-   * @since 7.2.3
-   */
-  @NonNull
-  public static JsonErrorBuilder jsonErrorBuilder (@NonNull final IError aError, @NonNull final Locale aDisplayLocale)
-  {
-    ValueEnforcer.notNull (aError, "Error");
-    ValueEnforcer.notNull (aDisplayLocale, "DisplayLocale");
-
-    return new JsonErrorBuilder ().errorDateTime (aError.getErrorDateTime ())
-                                  .errorLevel (aError.getErrorLevel ())
-                                  .errorID (aError.getErrorID ())
-                                  .errorFieldName (aError.getErrorFieldName ())
-                                  .errorLocation (aError.hasErrorLocation () ? aError.getErrorLocation () : null)
-                                  .test (aError instanceof final SVRLResourceError s ? s.getTest () : null)
-                                  .errorText (aError.getErrorText (aDisplayLocale))
-                                  .exception (aError.getLinkedException ());
-  }
-
-  @NonNull
-  public static IError getAsIError (@NonNull final IJsonObject aObj)
-  {
-    final LocalDateTime aErrorDT = PDTWebDateHelper.getLocalDateTimeFromXSD (aObj.getAsString (CPhiveJson.JSON_ERROR_DATETIME));
-    final IErrorLevel aErrorLevel = PhiveResultHelper.getAsErrorLevel (aObj.getAsString (CPhiveJson.JSON_ERROR_LEVEL));
-    final String sErrorID = aObj.getAsString (CPhiveJson.JSON_ERROR_ID);
-    final String sErrorFieldName = aObj.getAsString (CPhiveJson.JSON_ERROR_FIELD_NAME);
-    // Try new structured version
-    ILocation aErrorLocation = getAsErrorLocation (aObj.getAsObject (CPhiveJson.JSON_ERROR_LOCATION_OBJ));
-    if (aErrorLocation == null)
-    {
-      final IJsonValue aErrorLocationValue = aObj.getAsValue (CPhiveJson.JSON_ERROR_LOCATION_STR);
-      if (aErrorLocationValue != null)
-      {
-        // It's a string - old version
-        aErrorLocation = new SimpleLocation (aErrorLocationValue.getAsString ());
-      }
-    }
-    final String sErrorText = aObj.getAsString (CPhiveJson.JSON_ERROR_TEXT);
-    final String sTest = aObj.getAsString (CPhiveJson.JSON_TEST);
-    final PhiveRestoredException aLinkedException = PhiveRestoredException.createFromJson (aObj.getAsObject (CPhiveJson.JSON_EXCEPTION));
-
-    if (sTest != null)
-      return new SVRLResourceError (aErrorDT,
-                                    aErrorLevel,
-                                    sErrorID,
-                                    sErrorFieldName,
-                                    aErrorLocation,
-                                    new ConstantHasErrorText (sErrorText),
-                                    aLinkedException,
-                                    sTest);
-
-    return new SingleError (aErrorDT,
-                            aErrorLevel,
-                            sErrorID,
-                            sErrorFieldName,
-                            aErrorLocation,
-                            new ConstantHasErrorText (sErrorText),
-                            aLinkedException);
-  }
-
-  /**
-   * Create the Validation Source details as an JSON Object.<br>
-   *
-   * <pre>
-   * {
-   *   "sourceTypeID" : string,
-   *   "systemID" : string?,
-   *   "partialSource" : boolean,
-   *   "payload" : base64?
-   * }
-   * </pre>
-   *
-   * @param aSource
-   *        The validation source to use. May not be <code>null</code>. empty.
-   * @param bWithPayload
-   *        <code>true</code> to include the payload, or <code>false</code> to omit it.
-   * @return The created JSON object.
-   * @since 10.1.0
-   */
-  @NonNull
-  public static IJsonObject getJsonValidationSource (@NonNull final IValidationSource aSource,
-                                                     final boolean bWithPayload)
-  {
-    ValueEnforcer.notNull (aSource, "Source");
-
-    final IJsonObject ret = new JsonObject ().add (CPhiveJson.JSON_SOURCE_TYPE_ID, aSource.getValidationSourceTypeID ())
-                                             .addIfNotNull (CPhiveJson.JSON_SYSTEM_ID, aSource.getSystemID ())
-                                             .add (CPhiveJson.JSON_PARTIAL_SOURCE, aSource.isPartialSource ());
-    if (bWithPayload)
-    {
-      try (final NonBlockingByteArrayOutputStream aBAOS = new NonBlockingByteArrayOutputStream ();
-           final Base64OutputStream aB64OS = new Base64OutputStream (aBAOS))
-      {
-        aSource.writeTo (aB64OS);
-        aB64OS.flushBase64 ();
-        ret.add (CPhiveJson.JSON_PAYLOAD_BASE64, aBAOS.getAsString (StandardCharsets.ISO_8859_1));
-      }
-      catch (final IOException ex)
-      {
-        LOGGER.error ("Failed to write Base64 encoded payload to JSON", ex);
-      }
-    }
-    return ret;
-  }
-
-  /**
-   * Create the VES status as a JSON Object.<br>
-   *
-   * <pre>
-   * {
-   *   "lastModification" : dateTime,
-   *   "type" : string,
-   *   "validFrom" : string?,
-   *   "validTo" : string?,
-   *   "deprecationReason" : string?,
-   *   "replacementVesid" : string?
-   * }
-   * </pre>
-   *
-   * @param aStatus
-   *        The VES status to use. May not be <code>null</code>.
-   * @return The created JSON object.
-   * @since 10.1.0
-   */
-  @NonNull
-  public static IJsonObject getJsonVESStatus (@NonNull final IValidationExecutorSetStatus aStatus)
-  {
-    ValueEnforcer.notNull (aStatus, "Status");
-
-    final IJsonObject aStatusJson = new JsonObject ().add (CPhiveJson.JSON_STATUS_LAST_MODIFICATION,
-                                                           PDTWebDateHelper.getAsStringXSD (aStatus.getStatusLastModification ()))
-                                                     .add (CPhiveJson.JSON_STATUS_TYPE, aStatus.getType ().getID ())
-                                                     .addIfNotNull (CPhiveJson.JSON_STATUS_VALID_FROM,
-                                                                    PDTWebDateHelper.getAsStringXSD (aStatus.getValidFrom ()))
-                                                     .addIfNotNull (CPhiveJson.JSON_STATUS_VALID_TO,
-                                                                    PDTWebDateHelper.getAsStringXSD (aStatus.getValidTo ()))
-                                                     .addIfNotEmpty (CPhiveJson.JSON_STATUS_DEPRECATION_REASON,
-                                                                     aStatus.getDeprecationReason ());
-    if (aStatus.hasReplacementVESID ())
-      aStatusJson.add (CPhiveJson.JSON_STATUS_REPLACEMENT_VESID, aStatus.getReplacementVESID ().getAsSingleID ());
-
-    return aStatusJson;
-  }
-
-  /**
-   * Create the VES details as a JSON Object.<br>
-   *
-   * <pre>
-   * {
-   *   "vesid" : string,
-   *   "name" : string,
-   *   "deprecated" : boolean,
-   *   "status" : {
-   *     "lastModification" : dateTime,
-   *     "type" : string,
-   *     "validFrom" : string?,
-   *     "validTo" : string?,
-   *     "deprecationReason" : string?,
-   *     "replacementVesid" : string?
-   *   }
-   * }
-   * </pre>
+   * Get the JSON representation of a VES.
    *
    * @param aVES
-   *        The VES to use. May not be <code>null</code>.
-   * @return The created JSON object.
+   *        The VES to convert. May not be <code>null</code>.
+   * @return The JSON representation. Never <code>null</code>.
    */
   @NonNull
   public static IJsonObject getJsonVES (@NonNull final IValidationExecutorSet <?> aVES)
   {
-    ValueEnforcer.notNull (aVES, "VES");
-
-    final IValidationExecutorSetStatus aStatus = aVES.getStatus ();
-    return new JsonObject ().add (CPhiveJson.JSON_VESID, aVES.getID ().getAsSingleID ())
-                            .add (CPhiveJson.JSON_NAME, aVES.getDisplayName ())
-                            .add (CPhiveJson.JSON_DEPRECATED, aStatus.isDeprecated ())
-                            .add (CPhiveJson.JSON_STATUS, getJsonVESStatus (aStatus));
+    return PhiveJsonCodec.getAsJson (PhiveResultCreator.createVES (aVES));
   }
 
   /**
-   * Add one global error to the response. Afterwards no validation results should be added. The
-   * layout of the response object is very similar to the one created by
-   * {@link #applyValidationResultList(IJsonObject, IValidationExecutorSet, ValidationResultList, Locale)}.
-   * <br>
-   *
-   * <pre>
-   * {
-   *   "success" : boolean,
-   *   "interrupted" : boolean,
-   *   "mostSevereErrorLevel" : string,
-   *   "results" : array {
-   *     "success" : string,  // as defined by {@link PhiveResultHelper#getTriStateValue(ETriState)}
-   *     "artifactType" : string,
-   *     "artifactPath" : string,
-   *     "items" : array {
-   *       error structure as in {@link #getJsonError(IError, Locale)}
-   *     }
-   *   },
-   *   "durationMS" : number
-   * }
-   * </pre>
+   * Add a global error to the response, that occurred before the validation itself.
    *
    * @param aResponse
-   *        The response JSON object to add to. May not be <code>null</code>.
+   *        The response JSON to add to. May not be <code>null</code>.
    * @param sErrorMsg
-   *        The error message to use. May not be <code>null</code>.
+   *        The error message. May not be <code>null</code>.
    * @param nDurationMilliseconds
-   *        The duration of the validation in milliseconds. Must be &ge; 0.
+   *        The duration until the error occurred. Must be &ge; 0.
    */
   public static void applyGlobalError (@NonNull final IJsonObject aResponse,
                                        @NonNull final String sErrorMsg,
                                        @Nonnegative final long nDurationMilliseconds)
   {
     ValueEnforcer.notNull (aResponse, "Response");
-    ValueEnforcer.notNull (sErrorMsg, "ErrorMsg");
-    ValueEnforcer.isGE0 (nDurationMilliseconds, "DurationMilliseconds");
-
-    final IJsonArray aResultArray = new JsonArray ();
-    aResultArray.add (new JsonObject ().add (CPhiveJson.JSON_SUCCESS, PhiveResultHelper.getTriStateValue (false))
-                                       // Added in 12.0.0
-                                       .add (CPhiveJson.JSON_VALIDITY, EExtendedValidity.INVALID.getID ())
-                                       .add (CPhiveJson.JSON_ARTIFACT_TYPE, CPhiveJson.ARTIFACT_TYPE_INPUT_PARAMETER)
-                                       .add (CPhiveJson.JSON_ARTIFACT_PATH, CPhiveJson.ARTIFACT_PATH_NONE)
-                                       .add (CPhiveJson.JSON_ITEMS,
-                                             new JsonArray (jsonErrorBuilder ().errorLevel (EErrorLevel.ERROR)
-                                                                               .errorText (sErrorMsg)
-                                                                               .build ()))
-                                       .add (CPhiveJson.JSON_DURATION_MS, nDurationMilliseconds));
-
-    aResponse.add (CPhiveJson.JSON_SUCCESS, false);
-    aResponse.add (CPhiveJson.JSON_INTERRUPTED, false);
-    aResponse.add (CPhiveJson.JSON_MOST_SEVERE_ERROR_LEVEL, PhiveResultHelper.getErrorLevelValue (EErrorLevel.ERROR));
-    aResponse.add (CPhiveJson.JSON_RESULTS, aResultArray);
-    aResponse.add (CPhiveJson.JSON_DURATION_MS, nDurationMilliseconds);
+    PhiveJsonCodec.applyTo (aResponse, PhiveResultCreator.createGlobalError (sErrorMsg, nDurationMilliseconds));
   }
 
   /**
-   * Apply the results of a full validation onto a JSON object.The layout of the response object is
-   * very similar to the one created by {@link #applyGlobalError(IJsonObject, String, long)}.<br>
-   *
-   * <pre>
-    * {
-    *   "ves" : object as defined by {@link #getJsonVES(IValidationExecutorSet)}
-    *   "success" : boolean,
-    *   "interrupted" : boolean,
-    *   "mostSevereErrorLevel" : string,
-    *   "results" : array {
-    *     "success" : string,  // as defined by {@link PhiveResultHelper#getTriStateValue(ETriState)}
-    *     "artifactType" : string,
-    *     "artifactPathType" : string?,
-    *     "artifactPath" : string,
-    *     "items" : array {
-    *       error structure as in {@link #getJsonError(IError, Locale)}
-    *     }
-    *   },
-    *   "durationMS" : number
-    * }
-   * </pre>
+   * Add the validation results to the response. The validation source is described without its
+   * content.
    *
    * @param aResponse
-   *        The response JSON object to add to. May not be <code>null</code>.
+   *        The response JSON to add to. May not be <code>null</code>.
    * @param aVES
-   *        The Validation executor set that was used to perform validation. May be
-   *        <code>null</code>.
+   *        The VES that was used to validate. May be <code>null</code>.
    * @param aValidationResultList
-   *        The validation result list containing the validation results per layer. May not be
-   *        <code>null</code>.
+   *        The validation results. May not be <code>null</code>.
    * @param aDisplayLocale
    *        The display locale to be used. May not be <code>null</code>.
    */
@@ -539,184 +116,76 @@ public final class PhiveJsonHelper
                                                 @NonNull final ValidationResultList aValidationResultList,
                                                 @NonNull final Locale aDisplayLocale)
   {
-    new JsonValidationResultListHelper ().ves (aVES).applyTo (aResponse, aValidationResultList, aDisplayLocale);
-  }
-
-  @Nullable
-  public static <T extends IValidationSource> IValidationExecutorSet <T> getAsVES (@NonNull final ValidationExecutorSetRegistry <T> aRegistry,
-                                                                                   @Nullable final IJsonObject aJson)
-  {
-    ValueEnforcer.notNull (aRegistry, "Registry");
-    if (aJson != null)
-    {
-      IJsonObject aObj = aJson.getAsObject (CPhiveJson.JSON_VES);
-      if (aObj == null)
-        aObj = aJson;
-
-      final String sVESID = aObj.getAsString (CPhiveJson.JSON_VESID);
-      if (StringHelper.isNotEmpty (sVESID))
-      {
-        final DVRCoordinate aVESID = DVRCoordinate.parseOrNull (sVESID);
-        if (aVESID != null)
-          return aRegistry.getOfID (aVESID);
-      }
-    }
-    return null;
-  }
-
-  @Nullable
-  public static ValidationResultList getAsValidationResultList (@Nullable final IJsonObject aJson)
-  {
-    // By default we're only resolving in the enum
-    return getAsValidationResultList (aJson,
-                                      EValidationType::getFromIDOrNull,
-                                      PhiveResultHelper::createValidationSource);
+    ValueEnforcer.notNull (aResponse, "Response");
+    PhiveJsonCodec.applyTo (aResponse, new PhiveResultCreator ().ves (aVES).create (aValidationResultList, aDisplayLocale));
   }
 
   /**
-   * Try to parse the default JSON structure and convert it back to a {@link ValidationResultList}.
+   * Read a single error.
+   *
+   * @param aObj
+   *        The JSON to read. May not be <code>null</code>.
+   * @return The error. Never <code>null</code>.
+   */
+  @NonNull
+  public static IError getAsIError (@NonNull final IJsonObject aObj)
+  {
+    return PhiveResultRestorer.getAsError (PhiveJsonCodec.readItem (aObj));
+  }
+
+  /**
+   * Get the VES of the result from the registry.
+   *
+   * @param <T>
+   *        The validation source type
+   * @param aRegistry
+   *        The registry to look up the VES. May not be <code>null</code>.
+   * @param aJson
+   *        The JSON of the complete result. May be <code>null</code>.
+   * @return <code>null</code> if the result contains no VES or if it is not registered.
+   */
+  @Nullable
+  public static <T extends IValidationSource> IValidationExecutorSet <T> getAsVES (@NonNull final IValidationExecutorSetRegistry <T> aRegistry,
+                                                                                   @Nullable final IJsonObject aJson)
+  {
+    return PhiveResultRestorer.getAsVES (aRegistry, PhiveJsonCodec.read (aJson));
+  }
+
+  /**
+   * Read the validation results, resolving only the validation types of
+   * {@link com.helger.phive.api.EValidationType}.
    *
    * @param aJson
-   *        The JSON to be read. May be <code>null</code>.
+   *        The JSON to read. May be <code>null</code>.
+   * @return <code>null</code> if the JSON is <code>null</code> or invalid.
+   */
+  @Nullable
+  public static ValidationResultList getAsValidationResultList (@Nullable final IJsonObject aJson)
+  {
+    final PhiveResult aResult = PhiveJsonCodec.read (aJson);
+    return aResult == null ? null : PhiveResultRestorer.getAsValidationResultList (aResult);
+  }
+
+  /**
+   * Read the validation results.
+   *
+   * @param aJson
+   *        The JSON to read. May be <code>null</code>.
    * @param aValidationTypeResolver
-   *        The validation type resolver to be used. May not be <code>null</code>.
+   *        The resolver from the validation type ID to the validation type. May not be
+   *        <code>null</code>.
    * @param aValidationSourceRestorer
-   *        The function to restore {@link IValidationSource} objects. May not be <code>null</code>.
-   * @return <code>null</code> in case reverse operation fails.
+   *        The restorer for the validation source. May not be <code>null</code>.
+   * @return <code>null</code> if the JSON is <code>null</code> or invalid.
    */
   @Nullable
   public static ValidationResultList getAsValidationResultList (@Nullable final IJsonObject aJson,
                                                                 @NonNull final Function <String, IValidationType> aValidationTypeResolver,
                                                                 @NonNull final IValidationSourceRestorer aValidationSourceRestorer)
   {
-    ValueEnforcer.notNull (aValidationTypeResolver, "ValidationTypeResolver");
-    ValueEnforcer.notNull (aValidationSourceRestorer, "ValidationSourceRestorer");
-
-    if (aJson == null)
-      return null;
-
-    final IValidationSource aValidationSource;
-    {
-      final IJsonObject aJsonVS = aJson.getAsObject (CPhiveJson.JSON_VALIDATION_SOURCE);
-      if (aJsonVS != null)
-      {
-        final String sBase64EncodedPayload = aJsonVS.getAsString (CPhiveJson.JSON_PAYLOAD_BASE64);
-        final byte [] aPayloadBytes = Base64.safeDecode (sBase64EncodedPayload);
-        if (aPayloadBytes == null)
-        {
-          if (StringHelper.isNotEmpty (sBase64EncodedPayload))
-          {
-            // Error in base64 decoding
-            LOGGER.warn ("Failed to Base64 decode the provided payload");
-          }
-          aValidationSource = null;
-        }
-        else
-        {
-          aValidationSource = aValidationSourceRestorer.restoreValidationSource (aJsonVS.getAsString (CPhiveJson.JSON_SOURCE_TYPE_ID),
-                                                                                 aJsonVS.getAsString (CPhiveJson.JSON_SYSTEM_ID),
-                                                                                 aJsonVS.getAsBoolean (CPhiveJson.JSON_PARTIAL_SOURCE,
-                                                                                                       false),
-                                                                                 aPayloadBytes);
-        }
-      }
-      else
-        aValidationSource = null;
-    }
-
-    final OffsetDateTime aValidationDT = PDTWebDateHelper.getOffsetDateTimeFromXSD (aJson.getAsString (CPhiveJson.JSON_VALIDATION_DATETIME));
-    final ValidationResultList ret = new ValidationResultList (aValidationSource, aValidationDT);
-
-    final long nOverallMillis = aJson.getAsLong (CPhiveJson.JSON_DURATION_MS, -1);
-    if (nOverallMillis >= 0)
-      ret.setValidationDuration (Duration.ofMillis (nOverallMillis));
-
-    final IJsonArray aResults = aJson.getAsArray (CPhiveJson.JSON_RESULTS);
-    if (aResults == null)
-      return null;
-
-    for (final IJson aResult : aResults)
-    {
-      final IJsonObject aResultObj = aResult.getAsObject ();
-      if (aResultObj != null)
-      {
-        // Fall back to previous status
-        final String sSuccess = aResultObj.getAsString (CPhiveJson.JSON_SUCCESS);
-        final ETriState eSuccess = PhiveResultHelper.getAsTriState (sSuccess);
-        if (eSuccess == null)
-        {
-          if (LOGGER.isDebugEnabled ())
-            LOGGER.debug ("Failed to resolve TriState '" + sSuccess + "'");
-          continue;
-        }
-
-        final String sValidity = aResultObj.getAsString (CPhiveJson.JSON_VALIDITY);
-        EExtendedValidity eValidity = EExtendedValidity.getFromIDOrNull (sValidity);
-        if (eValidity == null)
-        {
-          // Fallback for old data, where "validity" field is missing
-          eValidity = switch (eSuccess)
-          {
-            case TRUE -> EExtendedValidity.VALID;
-            case FALSE -> EExtendedValidity.INVALID;
-            case UNDEFINED -> EExtendedValidity.SKIPPED;
-          };
-        }
-
-        final String sValidationType = aResultObj.getAsString (CPhiveJson.JSON_ARTIFACT_TYPE);
-        final IValidationType aValidationType = aValidationTypeResolver.apply (sValidationType);
-        if (aValidationType == null)
-        {
-          if (LOGGER.isDebugEnabled ())
-            LOGGER.debug ("Failed to resolve ValidationType '" + sValidationType + "'");
-          continue;
-        }
-        final String sArtefactPathType = aResultObj.getAsString (CPhiveJson.JSON_ARTIFACT_PATH_TYPE);
-        final String sArtefactPath = aResultObj.getAsString (CPhiveJson.JSON_ARTIFACT_PATH);
-        final IReadableResource aRes = PhiveResultHelper.getAsValidationResource (sArtefactPathType, sArtefactPath);
-        if (aRes == null)
-        {
-          if (LOGGER.isDebugEnabled ())
-            LOGGER.debug ("Failed to resolve ValidationArtefact '" +
-                          sArtefactPathType +
-                          "' with path '" +
-                          sArtefactPath +
-                          "'");
-          continue;
-        }
-        final ValidationArtefact aVA = new ValidationArtefact (aValidationType, aRes);
-
-        if (eValidity.isSkipped ())
-        {
-          // Ignored level
-          ret.add (ValidationResult.createSkippedResult (aVA));
-        }
-        else
-        {
-          // We have results
-          final IJsonArray aItems = aResultObj.getAsArray (CPhiveJson.JSON_ITEMS);
-          final ErrorList aErrorList = new ErrorList ();
-          for (final IJson aItem : aItems)
-          {
-            final IJsonObject aItemObj = aItem.getAsObject ();
-            if (aItemObj != null)
-            {
-              // Convert JSON to IError
-              final IError aError = getAsIError (aItemObj);
-              aErrorList.add (aError);
-            }
-          }
-
-          final long nDurationMS = aResultObj.getAsLong (CPhiveJson.JSON_DURATION_MS);
-
-          final ValidationResult aVR = new ValidationResult (aVA,
-                                                             aErrorList,
-                                                             eValidity,
-                                                             Duration.ofMillis (nDurationMS));
-          ret.add (aVR);
-        }
-      }
-    }
-    return ret;
+    final PhiveResult aResult = PhiveJsonCodec.read (aJson);
+    return aResult == null ? null : PhiveResultRestorer.getAsValidationResultList (aResult,
+                                                                                    aValidationTypeResolver,
+                                                                                    aValidationSourceRestorer);
   }
 }

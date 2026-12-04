@@ -27,7 +27,7 @@ This project has the following sub-modules:
 * **`phive-xml-source`** (since v12.2.0) - contains the data structures that represent an XML document to be validated (`IValidationSourceXML` and friends). Split out of `phive-xml` so that a consumer who only needs to create or restore an XML validation source needs neither Saxon nor any Schematron engine.
 * **`phive-xml`** (previously `phive-engine`) - contains the support for validating XML source documents via XML Schema and Schematron
 * **`phive-ves-engine`** - the validation engine that takes the data structures from `phive-ves-model`, loads external resources via [ph-diver](https://github.com/phax/ph-diver) and validates business documents via `phive-xml`.
-* **`phive-result`** (previously `phive-json`) - library to support converting validation results to different output formats (e.g. JSON)
+* **`phive-result`** (previously `phive-json`) - library to convert validation results to JSON and XML and back (versioned format with JSON Schema and XML Schema since v13.0.0)
 * **`phive-result-html`** (since v12.0.0) - library to create standalone HTML validation result reports with translatable labels, custom CSS support, source data display, and an optional built-in stylesheet
 * **`phive-result-pdf`** (since v12.4.0) - library to create PDF validation result reports with the same layout and labels as the HTML reports, using [ph-pdf-layout](https://github.com/phax/ph-pdf-layout). Supports PDF/A (2b, 2u, 3b, 3u, 3a) and PDF/UA
 
@@ -134,7 +134,7 @@ Represents the complete outcome of a single validation run. It is a list of `Val
 | validationSource | `IValidationSource` (nullable) | The source document that was validated. Optional - since v10.1.0. |
 | validationDateTime | `OffsetDateTime` | When validation started. Defaults to "now" if not provided. Since v12.0.0. |
 | validationDuration | `Duration` (nullable) | Wall clock time spent in the overall validation. Since v12.0.0. |
-| overallValidity | `EExtendedValidity` | Aggregated validity of the whole run. Starts as `VALID` and flips to `INVALID` as soon as any added `ValidationResult` is `INVALID`. Since v12.0.0. |
+| overallValidity | `EExtendedValidity` | Aggregated validity of the whole run: `INVALID` if any result is invalid, `VALID` if at least one result is valid and all others are valid or not applicable, `UNCLEAR` otherwise (also for an empty list). Since v12.0.0; computed since v13.0.0. |
 
 Convenience methods:
 * `containsNoFailure ()` / `containsAtLeastOneFailure ()` - any error level above `SUCCESS` counts as failure
@@ -154,16 +154,17 @@ Captures the outcome of a single validation layer. Immutable.
 |--------|------|-------------|
 | validationArtefact | `IValidationArtefact` | Which artefact was applied (validation type + rule resource). |
 | errorList | `IErrorList` | All `IError` items produced by this layer. May be empty. |
-| validity | `EExtendedValidity` | The validity for this layer as decided by an `IValidityDeterminator`. Since v12.0.0 stored on the result itself. |
+| validity | `EExtendedValidity` | The validity for this layer as decided by the `IValidityDeterminator` of the `ValidationContext`. Since v12.0.0 stored on the result itself. |
 | durationMS | `long` (>= 0) | Time it took to execute this layer. Since v10.1.0. |
 
 Skipped layers are represented via the static factory `ValidationResult.createSkippedResult (IValidationArtefact)` which produces a result with `validity = SKIPPED`, an empty error list and `durationMS = 0`.
+Layers that do not apply to the document (prerequisite not fulfilled) are created via `ValidationResult.createNotApplicableResult (IValidationArtefact, Duration)` with `validity = NOT_APPLICABLE` (since v13.0.0).
 
 ### `IValidationArtefact` (`phive-api`, package `com.helger.phive.api.artefact`)
 
 | Method | Type | Description |
 |--------|------|-------------|
-| `getValidationType ()` | `IValidationType` | The kind of validation - one of `EValidationType` values such as `xml`, `xsd`, `partial-xsd`, `schematron-pure`, the various Schematron-XSLT flavours, etc. |
+| `getValidationType ()` | `IValidationType` | The kind of validation - one of `EValidationType` values such as `xml`, `xsd`, `schematron-pure-xpath2`, the various Schematron-XSLT flavours, etc. |
 | `getRuleResource ()` | `IReadableResource` | The rules resource (XSD file, Schematron file, ...). |
 | `getRuleResourcePath ()` | `String` | Path of the rule resource. Defaults to `getRuleResource ().getPath ()`. |
 
@@ -173,7 +174,8 @@ The validity of a layer or the overall run.
 
 | Constant | ID | Meaning |
 |----------|----|---------|
-| `SKIPPED` | `skipped` | Layer was not executed (e.g. previous layer aborted further execution). |
+| `SKIPPED` | `skipped` | Layer was not executed, because a previous layer failed and aborted further execution. |
+| `NOT_APPLICABLE` | `not-applicable` | Layer was not executed, because it does not apply to the document (prerequisite or precondition not fulfilled). Since v13.0.0. |
 | `VALID` | `valid` | Document complies with the rules of this layer. |
 | `INVALID` | `invalid` | Document does not comply with the rules of this layer. |
 | `UNCLEAR` | `unclear` | Cannot be decided - needs further evaluation. |
@@ -189,19 +191,29 @@ Helper for derived counters across an entire `ValidationResultList`. Created via
 | validationInterrupted | `boolean` | `true` if any layer was `SKIPPED`. |
 | mostSevereErrorLevel | `IErrorLevel` | The highest error level seen across all layers. |
 
-## JSON binding (`phive-result`)
+## JSON and XML binding (`phive-result`)
 
-The class `com.helger.phive.result.json.PhiveJsonHelper` writes a `ValidationResultList` to a `IJsonObject` and reads it back.
-For full customization use `JsonValidationResultListHelper` (return value of `new JsonValidationResultListHelper ()`), which is what `applyValidationResultList` uses internally.
-All field names are constants in `com.helger.phive.result.json.CPhiveJson`.
+Since v13.0.0 a `ValidationResultList` is first converted into the format independent record `PhiveResult` (package `com.helger.phive.result.model`), which is then written as JSON or XML.
+Both formats have the same structure, identified by the format version `2.0`:
+
+* `PhiveResultCreator` creates the `PhiveResult` from a `ValidationResultList` (options: the VES, whether to describe the validation source, whether to contain its Base64 encoded content, and the metadata of a `ValidationSourceDocument`)
+* `PhiveJsonCodec` (package `.json`) and `PhiveXMLCodec` (package `.xml`) write a `PhiveResult` and read it back
+* `PhiveResultRestorer` converts a `PhiveResult` back into a `ValidationResultList` (and looks up the VES in a registry)
+* `PhiveJsonHelper` and `PhiveXMLHelper` are facades for the common cases
+
+All field names are constants in `com.helger.phive.result.CPhiveResult`.
+The JSON format is described by the JSON Schema `schemas/phive-result-2.0.schema.json`, the XML format by the XML Schema `schemas/phive-result-2.0.xsd` (both contained in the `phive-result` JAR).
 
 ### Top level
 
 ```json
 {
-  "validationDateTime": "2026-04-10T14:15:23.456+02:00",
-  "validationSource": { ... },
-  "ves":              { ... },
+  "formatVersion":         "2.0",
+  "validationDateTime":    "2026-04-10T14:15:23.456+02:00",
+  "validationSource":      { ... },
+  "sourceDocument":        { ... },
+  "ves":                   { ... },
+  "validity":              "valid",
   "success":               true,
   "interrupted":           false,
   "mostSevereErrorLevel":  "SUCCESS",
@@ -212,10 +224,13 @@ All field names are constants in `com.helger.phive.result.json.CPhiveJson`.
 
 | Field | Type | Notes |
 |-------|------|-------|
-| `validationDateTime` | string (XSD date-time) | Since v12.0.0. From `ValidationResultList.getValidationDateTime ()`. |
-| `validationSource` | object | Optional. Only written if a source is present and the helper was configured to emit it. Since v10.1.0. |
-| `ves` | object | Optional. Only written if a `IValidationExecutorSet` was passed in. |
-| `success` | boolean | `true` if `overallValidity` is `VALID`. Note: the per-result entries use a tri-state string in the same field name. |
+| `formatVersion` | string | The version of the format, currently `2.0`. Since v13.0.0. |
+| `validationDateTime` | string (XSD date-time) | From `ValidationResultList.getValidationDateTime ()`. Not present for global errors. |
+| `validationSource` | object | Optional. The validation source, if present and not disabled via `PhiveResultCreator.includeValidationSource (false)`. |
+| `sourceDocument` | object | Optional. The metadata of the source document, if provided via `PhiveResultCreator.sourceDocument`. Since v13.0.0. |
+| `ves` | object | Optional. Only written if an `IValidationExecutorSet` was passed in. |
+| `validity` | string | The overall validity (`valid`, `invalid` or `unclear`). Since v13.0.0. |
+| `success` | boolean | `true` if the overall validity is `valid`. |
 | `interrupted` | boolean | `true` if any layer was skipped (mirrors `ValidationSummary.isValidationInterrupted ()`). |
 | `mostSevereErrorLevel` | string | One of `"SUCCESS"`, `"WARN"`, `"ERROR"` - see `PhiveResultHelper#getErrorLevelValue`. |
 | `results` | array | One entry per `ValidationResult`. See below. |
@@ -232,7 +247,20 @@ All field names are constants in `com.helger.phive.result.json.CPhiveJson`.
 }
 ```
 
-`payloadBase64` is only emitted when the helper is configured with `sourceToJsonDefault (true)` (the default). Pass `false` to omit the binary payload.
+`payloadBase64` is only written if requested via `PhiveResultCreator.includeValidationSourcePayload (true)`, because it is created in memory and may be large.
+It is needed to restore the validation source when reading the result.
+
+### `sourceDocument`
+
+```json
+{
+  "fileName":    "Invoice.xml",
+  "mimeType":    "application/xml",
+  "description": "...",
+  "size":        12345,
+  "sha256":      "..."
+}
+```
 
 ### `ves`
 
@@ -244,8 +272,8 @@ All field names are constants in `com.helger.phive.result.json.CPhiveJson`.
   "status": {
     "lastModification":  "2026-01-15T08:00:00Z",
     "type":              "valid",
-    "validFrom":         "2023-05-15",
-    "validTo":           "2026-12-31",
+    "validFrom":         "2023-05-15T00:00:00Z",
+    "validTo":           "2026-12-31T00:00:00Z",
     "deprecationReason": "...",
     "replacementVesid":  "..."
   }
@@ -258,7 +286,6 @@ One object per validation layer:
 
 ```json
 {
-  "success":          "TRUE",
   "validity":         "valid",
   "artifactType":     "xsd",
   "artifactPathType": "classpath",
@@ -270,12 +297,11 @@ One object per validation layer:
 
 | Field | Type | Notes |
 |-------|------|-------|
-| `success` | string | Tri-state: `"TRUE"`, `"FALSE"`, `"UNDEFINED"`. Kept for backwards compatibility - prefer `validity`. |
-| `validity` | string | One of the `EExtendedValidity` IDs (`valid`, `invalid`, `skipped`, `unclear`). Since v12.0.0. |
-| `artifactType` | string | The `IValidationType` ID, e.g. `xml`, `xsd`, `partial-xsd`, `schematron-pure`, `schematron-xslt2`, ... For the synthetic global error result it is `input-parameter`. |
-| `artifactPathType` | string | Optional. Resource kind: `classpath`, `file`, `url`, `in-memory`, `wrapped`, `unknown`, or `none` for global errors. |
-| `artifactPath` | string | Path of the rule resource. |
-| `items` | array | Errors produced by this layer. Empty for skipped layers. |
+| `validity` | string | One of the `EExtendedValidity` IDs (`skipped`, `not-applicable`, `valid`, `invalid`, `unclear`). |
+| `artifactType` | string | The `IValidationType` ID, e.g. `xml`, `xsd`, `schematron-pure-xpath2`, `schematron-xslt2`, ... For the synthetic global error result it is `input-parameter`. |
+| `artifactPathType` | string | Optional. Resource kind: `classpath`, `file`, `url`, `in-memory`, `wrapped` or `unknown` (constants `CPhiveResult.ARTIFACT_PATH_TYPE_...`). Not present for global errors. |
+| `artifactPath` | string | Path of the rule resource, or `none` for global errors. |
+| `items` | array | Errors produced by this layer. Empty for skipped and not applicable layers. |
 | `durationMS` | number | Per-layer execution time. |
 
 ### `items[]` (single error)
@@ -286,7 +312,7 @@ One object per validation layer:
   "errorLevel":     "ERROR",
   "errorID":        "BR-CO-15",
   "errorFieldName": "cbc:DocumentCurrencyCode",
-  "errorLocationObj": {
+  "errorLocation": {
     "resource": "Invoice.xml",
     "line":     42,
     "col":      17
@@ -304,11 +330,10 @@ One object per validation layer:
 | Field | Type | Notes |
 |-------|------|-------|
 | `errorDateTime` | string (XSD date-time) | Optional. |
-| `errorLevel` | string | One of `"SUCCESS"`, `"WARN"`, `"ERROR"`. |
+| `errorLevel` | string | One of `"SUCCESS"`, `"WARN"`, `"ERROR"`. The error levels of phive are mapped onto these three categories, because the severity levels of Schematron are not normative. |
 | `errorID` | string | Optional. Schematron rule ID, XSD error code, etc. |
 | `errorFieldName` | string | Optional. Affected field/element. |
-| `errorLocationObj` | object | Optional. Structured location with `resource`, `line`, `col`. |
-| `errorLocation` | string | Legacy form (still read for backwards compatibility - new payloads use `errorLocationObj`). |
+| `errorLocation` | object | Optional. Structured location with `resource`, `line`, `col` (was `errorLocationObj` before v13.0.0). |
 | `test` | string | Optional. The Schematron `test=` expression that failed - presence of this field promotes the deserialized error to an `SVRLResourceError`. |
 | `errorText` | string | The localized human-readable message. |
 | `exception` | object | Optional. See below. |
@@ -327,19 +352,22 @@ When read back, exceptions are restored as `PhiveRestoredException` - the origin
 
 ### Global errors
 
-`PhiveJsonHelper.applyGlobalError (response, errorMsg, durationMS)` is used when validation could not even start (e.g. unparseable input). It produces a single result entry with `artifactType = "input-parameter"`, `artifactPath = "none"` and a single error item, plus `success = false` and `mostSevereErrorLevel = "ERROR"`.
+`PhiveJsonHelper.applyGlobalError (response, errorMsg, durationMS)` (and the same in `PhiveXMLHelper`, based on `PhiveResultCreator.createGlobalError`) is used when validation could not even start (e.g. unparseable input).
+It produces a single result entry with `artifactType = "input-parameter"`, `artifactPath = "none"` and a single error item, plus `validity = "invalid"`, `success = false` and `mostSevereErrorLevel = "ERROR"`.
 
 ### Round-tripping
 
-`PhiveJsonHelper.getAsValidationResultList (IJsonObject)` reverses the serialization. Caveats:
-* The `ves` object is not part of `ValidationResultList`; use `getAsVES (registry, json)` to look it up against a registry.
-* Validation source bytes are restored only for the source types `IValidationSourceXML.VALIDATION_SOURCE_TYPE` and `IValidationSourceBinary.VALIDATION_SOURCE_TYPE`. For other source types, supply a custom `IValidationSourceRestorer`.
+`PhiveJsonHelper.getAsValidationResultList (IJsonObject)` and `PhiveXMLHelper.getAsValidationResultList (IMicroElement)` reverse the serialization. Caveats:
+* The `ves` object is not part of `ValidationResultList`; use `getAsVES (registry, ...)` to look it up against a registry.
+* The validation source is only restored if its content is contained (`payloadBase64`), and only for the source types `IValidationSourceXML.VALIDATION_SOURCE_TYPE` and `IValidationSourceBinary.VALIDATION_SOURCE_TYPE`. For other source types, supply a custom `IValidationSourceRestorer`.
 * Custom `IValidationType` IDs need a custom resolver - the default uses `EValidationType::getFromIDOrNull`.
-* If `validity` is missing (older payloads) it is inferred from `success` - `TRUE` -> `VALID`, `FALSE` -> `INVALID`, `UNDEFINED` -> `SKIPPED`.
+* The legacy fields of the results before v13.0.0 (the tri-state `success` of a layer and the string form of `errorLocation`) are no longer read.
 
-## XML binding (`phive-result`)
+### XML specifics
 
-The class `com.helger.phive.result.xml.PhiveXMLHelper` (since v10.0.3) provides the same conversion onto `IMicroElement`, with `XMLValidationResultListHelper` as the customizable counterpart. Element names are constants in `com.helger.phive.result.xml.CPhiveXML` and mirror the JSON field names. The structural difference is that `results[]` becomes one `<result>` element per layer and `items[]` becomes one `<item>` element per error - everything else maps 1:1.
+All XML elements are in the namespace `urn:com:helger:phive:result:v2.0` (`CPhiveResult.XML_NAMESPACE_URI`) and the root element is `validationResult` (`PhiveXMLHelper.getAsXML` or `PhiveXMLCodec.getAsXML`).
+The structural difference to JSON is that `results[]` becomes one `<result>` element per layer and `items[]` becomes one `<item>` element per error - everything else maps 1:1, in the same order.
+When reading, the child elements are searched in the namespace of the provided element, so results without a namespace can be read as well.
 
 # Maven usage
 
@@ -415,6 +443,164 @@ Using the Oracle runtime, this can be achieved by passing `-Xss1m` on the comman
 This only seems to be a problem when running 32bit Java.
 With 64bit Java, the default stack size of the Oracle JVM is already 1MB.
 
+# Migration from v12 to v13
+
+v13.0.0 is a major release with many API changes.
+This section lists what to change, in the order in which it is most likely to be hit.
+The complete list of changes is in the "News and noteworthy" section below.
+
+## Build and dependencies
+
+* Java 21 is required (was Java 17)
+* phive 13 uses ph-schematron 11, where the Schematron engine and the XSLT processor that runs it (Saxon or phoxtrot) are separate.
+  See the [ph-schematron migrations](https://github.com/phax/ph-schematron/wiki/Migrations) if ph-schematron is used directly.
+* `phive-xml` additionally depends on `ph-schematron-pure-xslt` and `ph-schematron-phoxtrot`.
+  Saxon stays the default XSLT processor.
+* All elements that were deprecated in v12 were removed.
+  Before updating, build against the latest v12 version and fix all deprecation warnings - the replacements are named in their Javadoc and in the list below.
+
+## Executing a validation
+
+The settings of a single validation run (locale, clock and validity determinator) are now combined in the immutable record `ValidationContext` (package `com.helger.phive.api.execute`).
+It replaces the `Locale` and `IValidityDeterminator` parameters everywhere.
+
+Before (v12):
+
+```java
+ValidationResultList aResults = ValidationExecutionManager.executeValidation (IValidityDeterminator.createDefault (),
+                                                                              aVES,
+                                                                              aSource,
+                                                                              Locale.US);
+```
+
+After (v13):
+
+```java
+ValidationResultList aResults = ValidationExecutionManager.executeValidation (aVES,
+                                                                              aSource,
+                                                                              ValidationContext.createDefault (Locale.US));
+```
+
+* `ValidationContext.createDefault ()` and `createDefault (Locale)` give the previous behaviour.
+  Use `withLocale`, `withClock` and `withValidityDeterminator` to change single settings.
+* `ValidationExecutionManager` is immutable: pass the executors to the constructor (`new ValidationExecutionManager <> (aVES)`).
+  The constructor with an `IValidityDeterminator`, `addExecutor`, `addExecutors` and `getValidityDeterminator ()` were removed.
+  An instance can be reused and shared between threads.
+* `IValidityDeterminator` is no longer generic (`IValidityDeterminator <ST>` becomes `IValidityDeterminator`) and is a functional interface.
+* Own executors: `IValidationExecutor.applyValidation (source, IValidityDeterminator, Locale)` became `applyValidation (source, ValidationContext)`.
+  Create the result with `AbstractValidationExecutor.createValidationResult (IErrorList, ValidationContext, Duration)`, which determines the validity via the context.
+* `LoadedVES.applyValidation` takes a `ValidationContext` instead of a `Locale`.
+* The clock of the context defines "now" for Schematron (`fn:current-date()` etc.), e.g. `Clock.fixed (...)` for reproducible results.
+
+## Validation results and validities
+
+* A layer whose prerequisite or precondition is not fulfilled now has the validity `NOT_APPLICABLE` (was `SKIPPED`).
+  `SKIPPED` is only used for layers that are not executed because a previous layer failed with "stop on error".
+  So `ValidationSummary.isValidationInterrupted ()` is no longer `true` for a not fulfilled precondition.
+* `ValidationResultList.getOverallValidity ()` is now `UNCLEAR` (was `VALID`) for an empty list and for a list in which no layer applies.
+  So `getOverallValidity ().isValid ()` and the `success` of the JSON and XML output are now `false` for such results.
+* `ValidationResult` and `ValidationSummary` are records; the existing getters are kept.
+  `ValidationResult.isSkipped ()` was removed - use `getValidity ().isSkipped ()`.
+
+## Creating validation executors
+
+All executors are immutable now, so the setters were replaced with `getWith...` methods that return a modified copy.
+
+| v12 | v13 |
+|---|---|
+| `aExecutor.getClone ()` | Not needed any more - share the instance |
+| `aExecutor.setStopValidationOnError (b)` | `aExecutor = aExecutor.getWithStopValidationOnError (b)` |
+| `aExecutor.setCacheArtefact (b)` | `aExecutor = aExecutor.getWithCacheArtefact (b)` |
+| `new ValidationExecutorSchematron (...)` and its setters (`setPhase`, `addParameter`, `setXsltProcessor`, `setTimeZone`, `addCustomErrorDetail`, ...) | `ValidationExecutorSchematronBuilder`, e.g. `ValidationExecutorSchematronBuilder.schXslt2 (aRes).phase ("p1").build ()`; copy with `new ValidationExecutorSchematronBuilder (aExecutor)` |
+| `ValidationExecutorSchematron.createXSLT (...)`, `createSchXslt2 (...)` etc. | `ValidationExecutorSchematronBuilder.xslt2 (...)`, `schXslt2 (...)` etc. |
+| `ValidationExecutorXSDPartial.create (aXSDRes, aPartialContext)` | `ValidationExecutorPartial.create (ValidationExecutorXSD.create (aXSDRes), aPartialContext)` |
+| `XSDPartialContext` / `XSDPartialContext.builder ()` (package `.xml.xsd`) | `PartialContext` / `PartialContext.builder ()` (package `com.helger.phive.xml.partial`) |
+| `ValidationExecutorPartial.getContext ()` | `getPartialContext ()` |
+| `getPrerequisiteXPath ()`, `getNamespaceContext ()`, `getPrerequisiteXPathString ()`, `getPrerequisiteNamespaceContext ()` | `getPrerequisite ()` (new class `XPathPrerequisite`) |
+| `IValidationExecutorSet.executors ()` | `getAllExecutors ()` (read-only); `executors ()` is only available on `IValidationExecutorSetMutable` |
+
+* `ValidationExecutorSchematronBuilder.build ()` throws an `IllegalArgumentException` for unsupported settings (was `IllegalStateException`), and the constructor rejects validation types it cannot execute.
+* An XPath prerequisite with an unmapped namespace prefix now fails when the executor is created, not at validation time.
+* Own executors: `AbstractValidationExecutor` lost its second type parameter (`AbstractValidationExecutor <ST, IMPLTYPE>` becomes `AbstractValidationExecutor <ST>`) and receives the "stop on error" flag in its constructor.
+
+## Validation types
+
+| v12 | v13 |
+|---|---|
+| `SCHEMATRON_SCH` | `SCHEMATRON_SCH_ISO_XSLT2` |
+| `SCHEMATRON_SCHXSLT` | `SCHEMATRON_SCHXSLT1_XSLT2` |
+| `SCHEMATRON_SCHXSLT2` | `SCHEMATRON_SCHXSLT2_XSLT3` |
+| `SCHEMATRON_XSLT` | `SCHEMATRON_XSLT2` |
+| `SCHEMATRON_PURE` | `SCHEMATRON_PURE_XPATH2` |
+| `SCHEMATRON_SCH_ISO_XSLT1` | `SCHEMATRON_SCH_ISO_XSLT2` (XSLT1 was never supported) |
+| `PARTIAL_XSD` | `XSD` wrapped in a `ValidationExecutorPartial` |
+
+* The prebuilt XSLT types `SCHEMATRON_XSLT1`, `SCHEMATRON_XSLT2` and `SCHEMATRON_XSLT3` now check the `version` the stylesheet declares: it must be the version of the type or a lower one.
+  A stylesheet that declares XSLT 3.0 must therefore use `SCHEMATRON_XSLT3`, and a stylesheet without a `version` is reported as an error.
+* The VES engine derives the type of a prebuilt XSLT (resource type `xslt`) from the declared version, so results may now show `schematron-xslt1` or `schematron-xslt3` instead of `schematron-xslt2`.
+  A VES whose stylesheet declares no or an unknown version no longer loads.
+
+## JSON and XML output (`phive-result`)
+
+The JSON and XML representation is the new versioned format `2.0`, described by `schemas/phive-result-2.0.schema.json` and `schemas/phive-result-2.0.xsd` in the JAR.
+`PhiveJsonHelper.applyValidationResultList`, `PhiveJsonHelper.getAsValidationResultList` and the respective `PhiveXMLHelper` methods are still available.
+
+* Code that reads the output must be adapted:
+    * New top level fields `formatVersion` and `validity`
+    * The per-result `success` was removed - use `validity`
+    * The structured error location is now called `errorLocation` (was `errorLocationObj`); the former string form `errorLocation` was removed
+    * All XML elements are in the namespace `urn:com:helger:phive:result:v2.0`, the root element is `validationResult`, and the list elements are `result` and `item`
+* The content of the validation source (`payloadBase64`) is no longer written by default.
+  If the validation source must be restored from the output, use `new PhiveResultCreator ().includeValidationSourcePayload (true)` and `PhiveJsonCodec` / `PhiveXMLCodec`.
+* `CPhiveJson` and `CPhiveXML` were replaced with `CPhiveResult`; `JsonValidationResultListHelper` and `XMLValidationResultListHelper` were replaced with `PhiveResultCreator`; `JsonErrorBuilder` and `XMLErrorBuilder` were removed.
+* The XML element name parameters of `PhiveXMLHelper` were removed.
+
+## HTML and PDF reports
+
+* `EPhiveHtmlLabel` was removed - use `EPhiveResultLabel` (`allLabels (Map)`, `label (EPhiveResultLabel, String)`).
+  The labels `LINE`, `COLUMN` and `FALSE` were removed; the new labels `NOT_APPLICABLE`, `UNCLEAR` and `LAYER_RESULT` were added - add them to custom translations.
+* Subclasses that change single sections must adapt to the new `create...` methods, which take the parts of the view model `PhiveReportModel` (see "News and noteworthy").
+* The "Test" column is now shown by default if a Schematron error has a test.
+  Use `errorTestExtractor (null)` to hide it.
+
+## VES loading (`phive-ves-engine`)
+
+Before (v12):
+
+```java
+LoadedVES aLoadedVES = new VESLoader (aRepo).setUseEagerRequirementLoading (true)
+                                            .setRequirementResolver (aResolver)
+                                            .loadVESFromRepo (aVESID, aLoadingErrors);
+```
+
+After (v13):
+
+```java
+LoadedVES aLoadedVES = new VESLoader (aRepo,
+                                      VESLoaderConfig.builder ().requirementResolver (aResolver).build ())
+                                                                .loadVESFromRepo (aVESID, aLoadingErrors);
+```
+
+* All setters of `VESLoader` were replaced with the immutable `VESLoaderConfig`.
+  `DEFAULT_USE_EAGER_REQUIREMENT_LOADING` and `DEFAULT_RESOLVE_PSEUDO_VERSIONS` moved there.
+* Requirements are now loaded eagerly by default (was lazy).
+* Loading problems are reported in the `ErrorList` only - check the error list and a `null` result instead of catching exceptions.
+* The static `VESLoader.loadVESAndApplyValidation (aRepo, aVESID, aSource, aErrors)` is now an instance method `loadVESAndApplyValidation (aVESID, aSource, aContext, aErrors)`.
+  It returns `null` if loading fails (was a `VESLoadingException`).
+* A VES is no longer loaded if one of its layers fails to load (previously the remaining layers were used).
+* `VESLoader.isValidMetadataKey`, `isValidMetadataValue` and the `METADATA_...` constants moved to `VESMetadataHelper`.
+* The static settings of `DefaultVESLoaderXSD` (`setMaxUnzippedSize`, `setMaxZipEntryCount`, `setLoadExternalDtds`) are now instance settings.
+* `IVESAsyncLoader` was renamed to `IVESResourceLoader`.
+
+## VES status
+
+* `IValidationExecutorSetStatus.isDeprecated ()` is a separate flag now.
+  In `ValidationExecutorSetStatusBuilder` replace `type (...)` with `deprecated (boolean)`; the status type is derived from the dates (`getTypePer (OffsetDateTime)`).
+
+## VES files
+
+* `ves-1.0.xsd` is final as version `1.0.0`. All VES files that are valid against v1.0.0-RC10 stay valid.
+
 # News and noteworthy
 
 v13.0.0 - work in progress
@@ -456,6 +642,102 @@ v13.0.0 - work in progress
     * The static factory methods `ValidationExecutorSchematron.createPure`, `createSCH`, `createSchXslt`, `createSchXslt1`, `createSchXslt2`, `createXSLT` and `createOIOUBL` and `ValidationExecutorSchematronBuilder.pure` - use the static methods of `ValidationExecutorSchematronBuilder` instead
     * All methods and constructors taking or returning an `XPathExpression` in `XSDPartialContext`, `XSDPartialContextBuilder`, `ValidationExecutorPartial`, `VesXmlBuilder` and `LoadedVES.PartialRequiredVES` - use the versions with an XPath String and a `NamespaceContext` instead.
       `XSDPartialContext.getXPath ()` now never returns `null`.
+* Requires ph-schematron 11.2.0 for the general XSLT version `EXsltVersion`
+* `IValidationType` and `EValidationType` have the new method `getXsltVersion ()` with the XSLT version of the executed stylesheet (`null` for types not based on XSLT and for `SCHEMATRON_OIOUBL`)
+* `ValidationExecutorSchematron` now supports the validation types `SCHEMATRON_XSLT1` and `SCHEMATRON_XSLT3` for prebuilt XSLTs (in addition to `SCHEMATRON_XSLT2`); new builder methods `ValidationExecutorSchematronBuilder.xslt1` and `xslt3`
+* The prebuilt XSLT validation types `SCHEMATRON_XSLT1`, `SCHEMATRON_XSLT2` and `SCHEMATRON_XSLT3` now check the XSLT version: the stylesheet must declare the version of the type or a lower one (XSLT 1.0 runs with the backwards compatible behaviour), and the XSLT processor must support it.
+  Otherwise the validation result contains an error. Stylesheets without a `version` are rejected as well. `SCHEMATRON_OIOUBL` is not checked
+* The VES engine determines the validation type of a prebuilt XSLT (resource type `xslt`) from the XSLT version declared by the stylesheet: `SCHEMATRON_XSLT1`, `SCHEMATRON_XSLT2` or `SCHEMATRON_XSLT3` (was always `SCHEMATRON_XSLT2`).
+  A stylesheet without a version, with an unknown version or with a version the selected XSLT processor cannot run is a loading error
+  The version is also read from an XSLT 3.0 package (`xsl:package`)
+* Removed `EValidationType.SCHEMATRON_SCH_ISO_XSLT1`, which was never supported - use `SCHEMATRON_SCH_ISO_XSLT2` instead
+* The constructor of `ValidationExecutorSchematron` now rejects validation types it cannot execute (new method `isValidationTypeSupported`); previously this failed only at validation time
+* Added the validity `EExtendedValidity.NOT_APPLICABLE` (ID `not-applicable`) for a validation layer that does not apply to the document, because its prerequisite or precondition is not fulfilled (XSD, Schematron and partial executors).
+  Previously such layers were reported as `SKIPPED`, which is now only used for layers that are not executed because a previous layer failed - so `ValidationSummary.isValidationInterrupted ()` is no longer `true` for a not fulfilled precondition.
+  New factory method `ValidationResult.createNotApplicableResult` and new labels `EPhiveResultLabel.NOT_APPLICABLE` and `UNCLEAR`
+* `ValidationResultList.getOverallValidity ()` is now determined from all results: `INVALID` if one result is invalid, `VALID` if at least one result is valid and all others are valid or not applicable, and `UNCLEAR` otherwise.
+  An empty result list, or one in which no layer applies, is now `UNCLEAR` (was `VALID`), so the `success` of the JSON and XML output and the overall result of the HTML and PDF report are no longer positive for it.
+  The HTML and PDF reports show unclear results neutrally (new CSS classes `CPhiveHtmlCss.CSS_SUMMARY_UNCLEAR`, `CSS_RESULT_NOT_APPLICABLE` and `CSS_RESULT_UNCLEAR`)
+* All validation executors are now immutable, so that they can be shared between validation executor sets and used from multiple threads at the same time.
+  Previously deriving a VES shared the executors, so e.g. `setValidationExecutorDoCache` on the derived VES also changed the base VES.
+    * Removed `IValidationExecutor.getClone ()` and `AbstractValidationExecutor.setStopValidationOnError`; added `IValidationExecutor.getWithStopValidationOnError (boolean)`.
+      `AbstractValidationExecutor` lost its second type parameter and has a constructor with the "stop on error" flag
+    * `IValidationExecutorCacheSupport` is now generic and extends `IValidationExecutor`; `setCacheArtefact` was replaced with `getWithCacheArtefact (boolean)`.
+      `IValidationExecutorSetMutable.setValidationExecutorDoCache` replaces the executors with variants
+    * `ValidationExecutorSchematron` is created with `ValidationExecutorSchematronBuilder` only.
+      Removed `setCacheArtefact`, `setValidateSVRL`, `setXsltProcessor`, `setTimeZone`, `setPhase`, `addParameter`, `addParameters`, `addCustomErrorDetail` and `addCustomErrorDetails` - use the builder (also as copy via `new ValidationExecutorSchematronBuilder (aExecutor)`) or the new `getWithCustomErrorDetails (Map)`.
+      Unsupported settings are rejected with an `IllegalArgumentException` when building (was `IllegalStateException`).
+      Executors with no XSLT processor and with the default XSLT processor (Saxon) are now equal
+* The prerequisite of `ValidationExecutorXSD`, `ValidationExecutorSchematron` and `ValidationExecutorPartial` is now the new immutable class `XPathPrerequisite` (package `com.helger.phive.xml.prerequisite`) with the same semantics for all of them: it is evaluated on the document that is validated, compiled when the executor is created (so an XPath with an unmapped prefix fails early), and evaluation errors are reported as error results.
+  `getPrerequisiteXPath ()`, `getNamespaceContext ()` (XSD and Schematron), `getPrerequisiteXPathString ()` and `getPrerequisiteNamespaceContext ()` (partial) were replaced with `getPrerequisite ()`.
+  A Schematron with a prerequisite on a source that is not XML now reports an error instead of throwing an exception
+* Removed `ValidationExecutorXSDPartial`, `ValidationExecutorXSDPartialBuilder`, `EValidationType.PARTIAL_XSD` and `IValidationType.isContextRequired ()` (also the respective constructor parameter of `ValidationType`) - use `ValidationExecutorPartial` with a `ValidationExecutorXSD` instead
+* `XSDPartialContext` was renamed to `PartialContext` and moved to the package `com.helger.phive.xml.partial`. It now copies the namespace context (an `IIterableNamespaceContext`), checks the node counts in the constructor and implements `equals` and `hashCode`.
+  `ValidationExecutorPartial.getContext ()` was renamed to `getPartialContext ()`, and its `equals` now considers the partial context and the prerequisite.
+  Errors when evaluating the XPath expressions of `ValidationExecutorPartial` are reported as error results instead of throwing an `IllegalStateException`.
+  New method `ValidationExecutorPartial.getWithWrappedExecutor`.
+  `VesXmlBuilder.addPartialVES` and `LoadedVES.PartialRequiredVES` use `XPathPrerequisite` (`getPrerequisite ()`)
+* Added the immutable record `ValidationContext` (package `com.helger.phive.api.execute`) with the settings of a single validation run: locale, clock and validity determinator.
+  `IValidationExecutor.applyValidation (source, IValidityDeterminator, Locale)` was replaced with `applyValidation (source, ValidationContext)`, and all `executeValidation` and `executeFastValidation` methods of `IValidationExecutionManager` and `ValidationExecutionManager` take a `ValidationContext` instead of a `Locale` (`ValidationContext.createDefault ()` and `createDefault (Locale)` for the previous behaviour).
+  The clock of the context defines the current date and time for Schematron (e.g. `Clock.fixed (...)` for a reproducible validation); if the Schematron executor has a time zone, the instant of the context clock is used in that time zone.
+  `LoadedVES.applyValidation` takes a `ValidationContext` instead of a `Locale`
+* The validity of a validation layer is determined once by the executor, using the validity determinator of the context (`AbstractValidationExecutor.createValidationResult (IErrorList, ValidationContext, Duration)`); `ValidationExecutionManager` now uses the validity of the result instead of determining it a second time
+* `IValidityDeterminator` is no longer generic and is a functional interface
+* `ValidationExecutionManager` is now immutable and can be reused, also from multiple threads: the executors are passed to the constructor, and the constructor with an `IValidityDeterminator`, `addExecutor`, `addExecutors`, `getExecutors ()` and `getValidityDeterminator ()` were removed.
+  The static `executeValidation` and `executeFastValidation` helpers no longer take an `IValidityDeterminator` as first parameter
+* The JSON and XML representation of validation results (`phive-result`) was reworked into the versioned format `2.0`:
+    * A `ValidationResultList` is converted into the new format independent record `PhiveResult` (package `com.helger.phive.result.model`) by the new `PhiveResultCreator`, which is written and read by the new `PhiveJsonCodec` and `PhiveXMLCodec`, and converted back by the new `PhiveResultRestorer`. JSON and XML therefore have the same content and order.
+    * New fields `formatVersion` (`2.0`) and `validity` (the overall validity) at the top level; all XML elements are in the namespace `urn:com:helger:phive:result:v2.0` and the root element is `validationResult`
+    * The format is described by the JSON Schema `schemas/phive-result-2.0.schema.json` and the XML Schema `schemas/phive-result-2.0.xsd`, both contained in the JAR
+    * The content of the validation source (`payloadBase64`) is no longer contained by default, because it is created in memory - use `PhiveResultCreator.includeValidationSourcePayload (true)` if the source needs to be restored
+    * The metadata of a `ValidationSourceDocument` (file name, MIME type, description, size and SHA-256 hash) can be contained as `sourceDocument` (`PhiveResultCreator.sourceDocument`)
+    * Removed the tri-state `success` of each result (use `validity`) and the legacy string form of the error location; the structured error location is now called `errorLocation` (was `errorLocationObj`)
+    * Removed `CPhiveJson`, `CPhiveXML` (use `CPhiveResult`), `JsonValidationResultListHelper`, `XMLValidationResultListHelper` (use `PhiveResultCreator`), `JsonErrorBuilder` and `XMLErrorBuilder`, as well as the JSON and XML methods of `PhiveRestoredException`.
+      `PhiveJsonHelper` and `PhiveXMLHelper` are now facades with fewer methods; the XML element name parameters were removed, and `PhiveXMLHelper.getAsXML` creates a complete result element.
+      Removed the tri-state helpers of `PhiveResultHelper`
+    * `PhiveJsonHelper.getAsVES` no longer falls back to the top level object, and reading XML and JSON without validation results now consistently returns `null`
+* The HTML and PDF reports share their settings and their content:
+    * New abstract base class `AbstractPhiveReportSettings` (package `com.helger.phive.api.result.report`) with the common settings (`ves`, `sourceData`, `validationSourceDocument`, `vendor`, `showFooter`, `errorTestExtractor`, `allLabels`, `label`) and getters for all of them; `PhiveHtmlHelper` and `PhivePdfHelper` extend it.
+      The constant `DEFAULT_SHOW_FOOTER` moved to the base class.
+    * New view model `PhiveReportModel` (with `PhiveReportSummary`, `PhiveReportLayer`, `PhiveReportRow` and `EPhiveReportSeverity`) with all texts already resolved, created once per report (`createReportModel`); both renderers only map it to their markup
+    * Both renderers have the same protected `create...` methods to change single sections, which now take the parts of the view model: `createTitle`, `createVESSection`, `createSourceDocumentSection`, `createSummarySection`, `createLayerSection`, `createErrorTable`, `createSourceDataSection` and `createFooter` (HTML) resp. `createPageFooter` (PDF).
+      In the PDF report `createTitle`, `createSourceDocumentSection`, `createSummarySection`, `createLayerSection`, `createErrorTable` and `createPageSet` changed their parameters, and `getSeverityText` and `getValidityLabel` were removed (use `PhiveReportModel.getValidityLabel` and `EPhiveReportSeverity`)
+    * The column "Test" is now shown by default, if at least one error of a layer has a test: the default error test extractor (`AbstractPhiveReportSettings.DEFAULT_ERROR_TEST_EXTRACTOR`) takes the test of Schematron errors, as in the JSON and XML output. Use `errorTestExtractor (null)` to hide it
+    * The result of a single layer is labelled with the new `EPhiveResultLabel.LAYER_RESULT` instead of `OVERALL_RESULT`, also for skipped layers
+* The VES loader was reworked:
+    * New immutable configuration `VESLoaderConfig` (with builder); the setters of `VESLoader` (`setLoaderXSD`, `setLoaderSchematron`, `setLoaderEdifact`, `setUseEagerRequirementLoading`, `setResolvePseudoVersions`, `setRequirementResolver`) and their getters were removed - use `new VESLoader (aRepo, aConfig)` and `getConfig ()`. The constants `DEFAULT_USE_EAGER_REQUIREMENT_LOADING` and `DEFAULT_RESOLVE_PSEUDO_VERSIONS` moved to `VESLoaderConfig`
+    * Requirements are now loaded eagerly by default (`VESLoaderConfig.DEFAULT_USE_EAGER_REQUIREMENT_LOADING = true`, was lazy), so that loading errors are reported when loading
+    * New option `VESLoaderConfig.pseudoVersionCheckDateTime` to resolve the "active" pseudo versions for a specific date and time (was always "now")
+    * `LoadedVES` can be used from multiple threads: lazy requirements are loaded only once, and `createVES ()` creates the executor set only once and reuses it
+    * Loading problems are now always reported in the error list instead of throwing an exception or only logging them: invalid coordinates of a VES, a requirement or a resource (was `IllegalStateException`), a duplicate namespace prefix (was only logged) and pseudo versions that cannot be resolved (was only logged).
+      `VESLoaderPseudoVersionResolver.resolvePseudoVersion` returns `null` for unsupported pseudo versions (was `IllegalStateException`)
+    * The static `VESLoader.loadVESAndApplyValidation (repo, VESID, source, errors)` is now the instance method `loadVESAndApplyValidation (VESID, source, ValidationContext, errors)`, which uses the configuration of the loader and returns `null` if loading fails (was `VESLoadingException`)
+    * The ZIP limits and the external DTD handling of `DefaultVESLoaderXSD` (`setMaxUnzippedSize`, `setMaxZipEntryCount`, `setLoadExternalDtds`) are now settings of the instance (were static)
+    * `IVESAsyncLoader` was renamed to `IVESResourceLoader`, as loading is synchronous
+    * `IVESLoaderXSD.loadXSD` may return `null` if loading failed (as the default implementation always did)
+    * `VESLoader.isValidMetadataKey`, `isValidMetadataValue` and the `METADATA_...` constants moved to the new class `VESMetadataHelper`
+* New method `IPseudoVersionResolver.getOfPseudoVersion` that maps a pseudo version onto the respective method; used by `ValidationExecutorSetRegistry` and the VES loader
+* `IValidationExecutorSet.executors ()` (the mutable list) moved to `IValidationExecutorSetMutable`; use `getAllExecutors ()` on the read-only interface
+* `ValidationResult` and `ValidationSummary` are now records (with `equals` and `hashCode`); the existing getters are kept
+* `ValidationSourceXML.getNode ()` parses a lazily provided node only once, also if called from multiple threads
+* `ValidationSourceXMLReadableResource.writeTo` writes the original bytes of the resource, if it can be read multiple times (was the serialised DOM), and has a new constructor with an explicit system ID.
+  Restoring an XML validation source from JSON or XML keeps the original bytes as well
+* `EPhiveResultLabel`: fixed the German labels of `ARTIFACT_TYPE` ("Artefakttyp"), `ARTIFACT_PATH` ("Artefaktpfad") and `FOOTER_SUFFIX` ("Open-Source-Bibliothek"), and removed the unused labels `LINE`, `COLUMN` and `FALSE`
+* The VES XML Schema `ves-1.0.xsd` is final as version `1.0.0`; from now on only backwards compatible additions are made.
+  The `edifact` element now allows elements of other namespaces at the end (`xs:any`), and the documentation of the `ves` element was fixed
+* A VES is no longer loaded if one of its validation layers fails to load (e.g. one of several Schematrons); previously the VES was loaded with the remaining layers only
+* The VES engine no longer reports a circular dependency if the same VES is required multiple times without a cycle (e.g. via `requires` and `partialRequires`), or if a lazily loaded requirement is loaded again.
+  `VESLoader.VESLoaderStatus` now contains the chain of VES that are currently being loaded (`pushVESID`/`popVESID` instead of `addVESID`); `getDepedencyChain` was renamed to `getDependencyChain`
+* `IValidationExecutorSetStatus.isDeprecated ()` is now a separate flag and no longer derived from the status type, so that a deprecated VES that is expired or not yet active is still reported as deprecated (e.g. in the VES top ToC).
+  The status type is determined per date and time (`getTypePer (OffsetDateTime)`; `getType ()` uses the current date and time).
+  The builder method `ValidationExecutorSetStatusBuilder.type` was replaced with `deprecated (boolean)`, and `DEFAULT_TYPE` with `DEFAULT_DEPRECATED`
+* The pseudo versions `latest-active` and `latest-release-active` no longer consider a VES active, if its status cannot be read
+* The copy constructor of `ValidationExecutorSchematronBuilder` now copies the custom error details and the "validate SVRL" flag.
+  Added `ValidationExecutorSchematronBuilder.validateSVRL` and `ValidationExecutorSchematron.getAllCustomErrorDetails`
+* `VesXmlBuilder.basedOn` with custom error levels now also applies them to Schematrons wrapped in a `ValidationExecutorPartial`
+* Reading a validation result list from JSON no longer fails with a `NullPointerException` if a result has no `items`
+* The HTML report now writes a valid `<meta name="generator" content="...">` element
+* `RepoVESTopTocServiceCSV` can be created with a custom character set; the default stays ISO-8859-1 (`DEFAULT_CHARSET`)
 
 v12.5.0 - 2026-12-01
 * Extended `ves-1.0.xsd` (v1.0.0-RC8) with the optional `namespaces` element in `xsd`, used by the XPath expression of the `precondition`

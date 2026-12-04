@@ -45,18 +45,43 @@ public interface IValidationExecutorSetStatus
   OffsetDateTime getStatusLastModification ();
 
   /**
-   * @return The effective status type. May not be <code>null</code>.
+   * Determine the effective status type at the provided date and time. A status that is not yet
+   * valid or no longer valid is {@link EValidationExecutorStatusType#NOT_YET_ACTIVE} resp.
+   * {@link EValidationExecutorStatusType#EXPIRED}, independent of the deprecation flag.
+   *
+   * @param aDT
+   *        The date and time to check. May not be <code>null</code>.
+   * @return The effective status type at the provided date and time. Never <code>null</code>.
+   * @since 13.0.0
    */
   @NonNull
-  EValidationExecutorStatusType getType ();
+  default EValidationExecutorStatusType getTypePer (@NonNull final OffsetDateTime aDT)
+  {
+    if (hasValidFrom () && aDT.isBefore (getValidFrom ()))
+      return EValidationExecutorStatusType.NOT_YET_ACTIVE;
+    if (hasValidTo () && aDT.isAfter (getValidTo ()))
+      return EValidationExecutorStatusType.EXPIRED;
+    if (isDeprecated ())
+      return EValidationExecutorStatusType.DEPRECATED;
+    return EValidationExecutorStatusType.VALID;
+  }
 
   /**
-   * @return <code>true</code> if the status type is deprecated, <code>false</code> if not.
+   * @return The effective status type at the current date and time. Never <code>null</code>.
+   * @see #getTypePer(OffsetDateTime)
    */
-  default boolean isDeprecated ()
+  @NonNull
+  default EValidationExecutorStatusType getType ()
   {
-    return getType ().isDeprecated ();
+    return getTypePer (PDTFactory.getCurrentOffsetDateTime ());
   }
+
+  /**
+   * @return <code>true</code> if the VES is marked as deprecated, <code>false</code> if not. This is
+   *         independent of the validity period. Since 13.0.0 this is a separate flag, and no longer
+   *         derived from the status type.
+   */
+  boolean isDeprecated ();
 
   default boolean hasValidFrom ()
   {

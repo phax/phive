@@ -22,12 +22,16 @@
            targetNamespace="urn:com:helger:phive:ves:v1.0"
            elementFormDefault="qualified"
            attributeFormDefault="unqualified"
-           version="1.0">
+           version="1.0.0">
   <xs:annotation>
     <xs:documentation>
 This XML Schema is used to describe "Validation Execution Sets" as used by the phive validation library.
 
 Version history:
+  * 2026-12-03 - v1.0.0
+    * Final version - only backwards compatible additions are allowed from now on
+    * Added an optional wildcard for elements of other namespaces as the last child of the "VesEdifactType" type
+    * Fixed the documentation of the "ves" element (only documentation changes)
   * 2026-12-03 - v1.0.0-RC10
     * Added the optional "timeZone" element to the "VesSchematronType" type, to define the time zone of the current date and time
   * 2026-12-01 - v1.0.0-RC9
@@ -635,6 +639,11 @@ Version history:
           </xs:documentation>
         </xs:annotation>
       </xs:element>
+      <xs:any namespace="##other" processContents="lax" minOccurs="0" maxOccurs="unbounded">
+        <xs:annotation>
+          <xs:documentation>Elements of other namespaces, to be interpreted by the EDIFACT loader (since v1.0.0)</xs:documentation>
+        </xs:annotation>
+      </xs:any>
     </xs:sequence>
   </xs:complexType>
   
@@ -772,7 +781,7 @@ Version history:
     <xs:annotation>
       <xs:documentation>
         The root element of the Validation Execution Set (VES) definition.
-        A VES is always immutable. The immutable part of a VES is contained in the "ves-status-x.y" XSD.
+        A VES is always immutable. The mutable part of a VES is its status, which is described by the "status" element of this XSD.
       </xs:documentation>
     </xs:annotation>
   </xs:element>

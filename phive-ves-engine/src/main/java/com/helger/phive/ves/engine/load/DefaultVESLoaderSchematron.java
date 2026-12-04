@@ -42,6 +42,7 @@ import com.helger.diver.repo.IRepoStorageReadItem;
 import com.helger.diver.repo.RepoStorageKey;
 import com.helger.diver.repo.RepoStorageReadableResource;
 import com.helger.io.resource.IReadableResource;
+import com.helger.phive.api.EValidationType;
 import com.helger.phive.api.IValidationType;
 import com.helger.phive.api.executor.IValidationExecutor;
 import com.helger.phive.ves.v10.VesCustomErrorType;
@@ -51,13 +52,16 @@ import com.helger.phive.ves.v10.VesOutputType;
 import com.helger.phive.ves.v10.VesSchematronType;
 import com.helger.phive.ves.v10.VesXmlPartialType;
 import com.helger.phive.ves.v10.VesXmlPreconditionType;
+import com.helger.phive.xml.partial.PartialContext;
 import com.helger.phive.xml.partial.ValidationExecutorPartial;
+import com.helger.phive.xml.prerequisite.XPathPrerequisite;
 import com.helger.phive.xml.schematron.CustomErrorDetails;
 import com.helger.phive.xml.schematron.ValidationExecutorSchematron;
 import com.helger.phive.xml.schematron.ValidationExecutorSchematronBuilder;
 import com.helger.phive.xml.source.IValidationSourceXML;
-import com.helger.phive.xml.xsd.XSDPartialContext;
 import com.helger.schematron.ESchematronEngine;
+import com.helger.schematron.EXsltVersion;
+import com.helger.schematron.api.xslt.XsltStylesheetVersionHelper;
 import com.helger.schematron.api.xslt.processor.ISchematronXsltProcessor;
 import com.helger.schematron.api.xslt.processor.SchematronXsltProcessorRegistry;
 import com.helger.xml.namespace.MapBasedNamespaceContext;
@@ -123,7 +127,7 @@ public class DefaultVESLoaderSchematron implements IVESLoaderSchematron
    * @return <code>true</code> if the XSLT processor is supported, <code>false</code> if an error
    *         was added.
    */
-  private static boolean _applyXsltProcessor (@NonNull final ValidationExecutorSchematron aExecutor,
+  private static boolean _applyXsltProcessor (@NonNull final ValidationExecutorSchematronBuilder aBuilder,
                                               @Nullable final String sXsltProcessor,
                                               final boolean bXsltProcessorSelectable,
                                               @NonNull final String sContext,
@@ -143,7 +147,7 @@ public class DefaultVESLoaderSchematron implements IVESLoaderSchematron
       final ISchematronXsltProcessor aXsltProcessor = SchematronXsltProcessorRegistry.getProcessorOfID (sXsltProcessor);
       if (aXsltProcessor != null)
       {
-        aExecutor.setXsltProcessor (aXsltProcessor);
+        aBuilder.xsltProcessor (aXsltProcessor);
         sError = null;
       }
       else
@@ -163,6 +167,71 @@ public class DefaultVESLoaderSchematron implements IVESLoaderSchematron
   }
 
   /**
+   * Determine the validation type of a prebuilt XSLT from the XSLT version that the stylesheet
+   * declares.
+   *
+   * @param aXSLTRes
+   *        The prebuilt XSLT. May not be <code>null</code>.
+   * @param sXsltProcessor
+   *        The requested XSLT processor ID. May be <code>null</code> for the default.
+   * @param sContext
+   *        The resource type description used in error messages. May not be <code>null</code>.
+   * @param aErrorList
+   *        The error list to be filled. May not be <code>null</code>.
+   * @return The validation type or <code>null</code> if an error was added.
+   */
+  @Nullable
+  private static EValidationType _getPrebuiltXsltValidationType (@NonNull final IReadableResource aXSLTRes,
+                                                                 @Nullable final String sXsltProcessor,
+                                                                 @NonNull final String sContext,
+                                                                 @NonNull final ErrorList aErrorList)
+  {
+    final String sDeclaredVersion = XsltStylesheetVersionHelper.getDeclaredVersion (aXSLTRes);
+    final EXsltVersion eXsltVersion = EXsltVersion.getFromDeclaredVersionOrNull (sDeclaredVersion);
+    if (eXsltVersion == null)
+    {
+      aErrorList.add (SingleError.builderError ()
+                                 .errorFieldName (aXSLTRes.getPath ())
+                                 .errorText (sDeclaredVersion == null ? "The XSLT of " +
+                                                                        sContext +
+                                                                        " declares no XSLT version or cannot be read"
+                                                                      : "The XSLT of " +
+                                                                        sContext +
+                                                                        " declares the unsupported XSLT version '" +
+                                                                        sDeclaredVersion +
+                                                                        "'")
+                                 .build ());
+      return null;
+    }
+
+    // The XSLT processor must be able to run it (an unknown processor is reported elsewhere)
+    final ISchematronXsltProcessor aXsltProcessor = SchematronXsltProcessorRegistry.getProcessorOfID (sXsltProcessor != null ? sXsltProcessor
+                                                                                                                             : DEFAULT_XSLT_PROCESSOR);
+    if (aXsltProcessor != null && !aXsltProcessor.isXsltVersionSupported (eXsltVersion))
+    {
+      aErrorList.add (SingleError.builderError ()
+                                 .errorFieldName (aXSLTRes.getPath ())
+                                 .errorText ("The XSLT of " +
+                                             sContext +
+                                             " declares XSLT " +
+                                             eXsltVersion.getID () +
+                                             ", but the XSLT processor '" +
+                                             aXsltProcessor.getID () +
+                                             "' supports at most XSLT " +
+                                             aXsltProcessor.getMaxSupportedXsltVersion ().getID ())
+                                 .build ());
+      return null;
+    }
+
+    return switch (eXsltVersion)
+    {
+      case XSLT_1_0 -> EValidationType.SCHEMATRON_XSLT1;
+      case XSLT_2_0 -> EValidationType.SCHEMATRON_XSLT2;
+      case XSLT_3_0 -> EValidationType.SCHEMATRON_XSLT3;
+    };
+  }
+
+  /**
    * Apply the time zone requested by a Schematron onto the executor. If none is requested, the
    * default time zone of the system is used.
    *
@@ -178,7 +247,8 @@ public class DefaultVESLoaderSchematron implements IVESLoaderSchematron
    * @return <code>true</code> if the time zone is supported, <code>false</code> if an error was
    *         added.
    */
-  private static boolean _applyTimeZone (@NonNull final ValidationExecutorSchematron aExecutor,
+  private static boolean _applyTimeZone (@NonNull final ValidationExecutorSchematronBuilder aBuilder,
+                                         @NonNull final IValidationType aVT,
                                          @Nullable final String sTimeZone,
                                          @NonNull final String sContext,
                                          @NonNull final ErrorList aErrorList)
@@ -190,7 +260,7 @@ public class DefaultVESLoaderSchematron implements IVESLoaderSchematron
     }
 
     final String sError;
-    if (!ValidationExecutorSchematron.isTimeZoneSupported (aExecutor.getValidationArtefact ().getValidationType ()))
+    if (!ValidationExecutorSchematron.isTimeZoneSupported (aVT))
       sError = "The time zone '" + sTimeZone + "' cannot be used for " + sContext;
     else
     {
@@ -205,7 +275,7 @@ public class DefaultVESLoaderSchematron implements IVESLoaderSchematron
       }
       if (aTimeZone != null)
       {
-        aExecutor.setTimeZone (aTimeZone);
+        aBuilder.timeZone (aTimeZone);
         sError = null;
       }
       else
@@ -236,12 +306,12 @@ public class DefaultVESLoaderSchematron implements IVESLoaderSchematron
    * @return <code>true</code> if all options were applied, <code>false</code> if at least one error
    *         occurred.
    */
-  private static boolean _applyInputOptions (@NonNull final ValidationExecutorSchematron aExecutor,
+  private static boolean _applyInputOptions (@NonNull final ValidationExecutorSchematronBuilder aBuilder,
+                                             @NonNull final IValidationType aVT,
                                              @NonNull final VesInputType aInput,
                                              @NonNull final String sContext,
                                              @NonNull final ErrorList aErrorList)
   {
-    final IValidationType aVT = aExecutor.getValidationArtefact ().getValidationType ();
     final ICommonsSet <String> aUsedNames = new CommonsHashSet <> ();
     boolean bSuccess = true;
     for (final VesOptionType aOption : aInput.getOption ())
@@ -259,7 +329,7 @@ public class DefaultVESLoaderSchematron implements IVESLoaderSchematron
           {
             if (ValidationExecutorSchematron.isPhaseSupported (aVT))
             {
-              aExecutor.setPhase (sValue);
+              aBuilder.phase (sValue);
               sError = null;
             }
             else
@@ -273,7 +343,7 @@ public class DefaultVESLoaderSchematron implements IVESLoaderSchematron
             else
               if (ValidationExecutorSchematron.isParameterSupported (aVT))
               {
-                aExecutor.addParameter (sName, sValue);
+                aBuilder.parameter (sName, sValue);
                 sError = null;
               }
               else
@@ -318,23 +388,20 @@ public class DefaultVESLoaderSchematron implements IVESLoaderSchematron
                                                                    @NonNull final MapBasedNamespaceContext aNSCtx,
                                                                    @NonNull final ErrorList aErrorList)
   {
-    final XSDPartialContext aPartialContext = VESLoader.internalCreatePartialContext (aPartial, aNSCtx, aErrorList);
+    final PartialContext aPartialContext = VESLoaderHelper.internalCreatePartialContext (aPartial, aNSCtx, aErrorList);
     if (aPartialContext == null)
       return null;
 
     // The precondition is evaluated on the complete document
-    String sPrerequisiteXPath = null;
+    XPathPrerequisite aPrerequisite = null;
     if (aPrecondition != null)
     {
-      // Compile once, to detect errors when loading
-      if (VESLoader.internalCreatePreconditionXPath (aPrecondition,
-                                                     VESLoader.internalCreateXPath (aNSCtx),
-                                                     aErrorList) == null)
+      aPrerequisite = VESLoaderHelper.internalCreatePrerequisite (aPrecondition, aNSCtx, aErrorList);
+      if (aPrerequisite == null)
         return null;
-      sPrerequisiteXPath = VESLoader.internalGetPreconditionXPath (aPrecondition, aErrorList);
     }
 
-    return new ValidationExecutorPartial (aExecutorSCH, aPartialContext, sPrerequisiteXPath, aNSCtx);
+    return new ValidationExecutorPartial (aExecutorSCH, aPartialContext, aPrerequisite);
   }
 
   @NonNull
@@ -342,18 +409,20 @@ public class DefaultVESLoaderSchematron implements IVESLoaderSchematron
                                                                                     @NonNull final List <VesSchematronType> aSCHList,
                                                                                     final LoadedVES.@Nullable RequiredVES aLoadingRequiredVES,
                                                                                     @NonNull final ErrorList aErrorList,
-                                                                                    @NonNull final IVESAsyncLoader aAsyncLoader)
+                                                                                    @NonNull final IVESResourceLoader aResourceLoader)
   {
     ValueEnforcer.notNull (aRepo, "Repo");
     ValueEnforcer.notEmptyNoNullValue (aSCHList, "SCHList");
     ValueEnforcer.notNull (aErrorList, "ErrorList");
-    ValueEnforcer.notNull (aAsyncLoader, "AsyncLoader");
+    ValueEnforcer.notNull (aResourceLoader, "AsyncLoader");
 
     final ICommonsList <IValidationExecutor <IValidationSourceXML>> ret = new CommonsArrayList <> ();
 
     for (final VesSchematronType aSCH : aSCHList)
     {
-      final RepoStorageKey aSCHKey = VESLoader.createRepoStorageKey (aSCH.getResource ());
+      final RepoStorageKey aSCHKey = VESLoaderHelper.createRepoStorageKey (aSCH.getResource (), aErrorList);
+      if (aSCHKey == null)
+        continue;
 
       // Read referenced Item
       final IRepoStorageReadItem aSCHItem = aRepo.read (aSCHKey);
@@ -371,9 +440,13 @@ public class DefaultVESLoaderSchematron implements IVESLoaderSchematron
 
       // Resolve Namespace Context
       final MapBasedNamespaceContext aNSCtx = new MapBasedNamespaceContext ();
-      VESLoader.internalWrapNamespaceList (aSCH.getNamespaces (), aNSCtx);
+      if (!VESLoaderHelper.internalWrapNamespaceList (aSCH.getNamespaces (), aNSCtx, aErrorList))
+        continue;
 
-      ValidationExecutorSchematron aExecutorSCH;
+      // All settings are collected in the builder, the executor is immutable
+      final ValidationExecutorSchematronBuilder aBuilder = new ValidationExecutorSchematronBuilder ().resource (aRepoRes)
+                                                                                                    .namespaceContext (aNSCtx);
+      final EValidationType eVT;
       final String sResourceType = aSCH.getResource ().getType ();
       switch (sResourceType)
       {
@@ -410,25 +483,17 @@ public class DefaultVESLoaderSchematron implements IVESLoaderSchematron
             continue;
           }
 
-          aExecutorSCH = switch (eEngine)
+          eVT = switch (eEngine)
           {
-            case PURE_XPATH -> ValidationExecutorSchematronBuilder.pureXPath2 (aRepoRes)
-                                                                  .namespaceContext (aNSCtx)
-                                                                  .build ();
-            case PURE_XSLT -> ValidationExecutorSchematronBuilder.pureXslt3 (aRepoRes)
-                                                                 .namespaceContext (aNSCtx)
-                                                                 .build ();
-            case ISO_SCHEMATRON -> ValidationExecutorSchematronBuilder.schIso (aRepoRes)
-                                                                      .namespaceContext (aNSCtx)
-                                                                      .build ();
-            case SCHXSLT1_XSLT1 -> ValidationExecutorSchematronBuilder.schXslt1Xslt1 (aRepoRes)
-                                                                      .namespaceContext (aNSCtx)
-                                                                      .build ();
-            case SCHXSLT1 -> ValidationExecutorSchematronBuilder.schXslt1 (aRepoRes).namespaceContext (aNSCtx).build ();
-            case SCHXSLT2 -> ValidationExecutorSchematronBuilder.schXslt2 (aRepoRes).namespaceContext (aNSCtx).build ();
+            case PURE_XPATH -> EValidationType.SCHEMATRON_PURE_XPATH2;
+            case PURE_XSLT -> EValidationType.SCHEMATRON_PURE_XSLT3;
+            case ISO_SCHEMATRON -> EValidationType.SCHEMATRON_SCH_ISO_XSLT2;
+            case SCHXSLT1_XSLT1 -> EValidationType.SCHEMATRON_SCHXSLT1_XSLT1;
+            case SCHXSLT1 -> EValidationType.SCHEMATRON_SCHXSLT1_XSLT2;
+            case SCHXSLT2 -> EValidationType.SCHEMATRON_SCHXSLT2_XSLT3;
             default -> null;
           };
-          if (aExecutorSCH == null)
+          if (eVT == null)
           {
             // Known to ph-schematron but not supported here ("xslt")
             aErrorList.add (SingleError.builderError ()
@@ -449,7 +514,8 @@ public class DefaultVESLoaderSchematron implements IVESLoaderSchematron
             continue;
           }
 
-          if (!_applyXsltProcessor (aExecutorSCH,
+          aBuilder.validationType (eVT);
+          if (!_applyXsltProcessor (aBuilder,
                                     aSCH.getXsltProcessor (),
                                     eEngine.isXsltProcessorSelectable (),
                                     "Schematron engine '" + sEngine + "'",
@@ -469,10 +535,16 @@ public class DefaultVESLoaderSchematron implements IVESLoaderSchematron
                                        .build ());
           }
 
-          // Simple
-          aExecutorSCH = ValidationExecutorSchematronBuilder.xslt2 (aRepoRes).namespaceContext (aNSCtx).build ();
+          // The validation type follows the XSLT version declared by the stylesheet
+          eVT = _getPrebuiltXsltValidationType (aRepoRes,
+                                                aSCH.getXsltProcessor (),
+                                                "Schematron resource type '" + sResourceType + "'",
+                                                aErrorList);
+          if (eVT == null)
+            continue;
+          aBuilder.validationType (eVT);
 
-          if (!_applyXsltProcessor (aExecutorSCH,
+          if (!_applyXsltProcessor (aBuilder,
                                     aSCH.getXsltProcessor (),
                                     true,
                                     "Schematron resource type '" + sResourceType + "'",
@@ -497,25 +569,26 @@ public class DefaultVESLoaderSchematron implements IVESLoaderSchematron
                                                                          "'";
 
       // Optional time zone of the current date and time
-      if (!_applyTimeZone (aExecutorSCH, aSCH.getTimeZone (), sContext, aErrorList))
+      if (!_applyTimeZone (aBuilder, eVT, aSCH.getTimeZone (), sContext, aErrorList))
         continue;
 
       // Optional input options (phase and XSLT parameters)
       final VesInputType aInput = aSCH.getInput ();
       if (aInput != null)
       {
-        if (!_applyInputOptions (aExecutorSCH, aInput, sContext, aErrorList))
+        if (!_applyInputOptions (aBuilder, eVT, aInput, sContext, aErrorList))
           continue;
       }
 
       // A precondition without partial is evaluated by the Schematron executor itself
       if (aSCH.getPrecondition () != null && aSCH.getPartial () == null)
       {
-        final String sPrerequisiteXPath = VESLoader.internalGetPreconditionXPath (aSCH.getPrecondition (), aErrorList);
-        if (sPrerequisiteXPath == null)
+        final XPathPrerequisite aPrerequisite = VESLoaderHelper.internalCreatePrerequisite (aSCH.getPrecondition (),
+                                                                                     aNSCtx,
+                                                                                     aErrorList);
+        if (aPrerequisite == null)
           continue;
-        aExecutorSCH = new ValidationExecutorSchematronBuilder (aExecutorSCH).prerequisiteXPath (sPrerequisiteXPath)
-                                                                              .build ();
+        aBuilder.prerequisiteXPath (aPrerequisite.getXPath ());
       }
 
       final ICommonsMap <String, CustomErrorDetails> aCustomErrorDetails = new CommonsHashMap <> ();
@@ -530,8 +603,8 @@ public class DefaultVESLoaderSchematron implements IVESLoaderSchematron
           for (final VesCustomErrorType aCustomError : aOutput.getCustomError ())
           {
             final String sKey = aCustomError.getId ();
-            final EErrorLevel eErrorLevel = VESLoader.internalWrapErrorLevel (aCustomError.getLevel ());
-            if (StringHelper.isNotEmpty (sKey) && eErrorLevel != null)
+            final EErrorLevel eErrorLevel = VESLoaderHelper.internalWrapErrorLevel (aCustomError.getLevel ());
+            if (StringHelper.isNotEmpty (sKey))
               aCustomErrorDetails.put (sKey,
                                        new CustomErrorDetails (eErrorLevel,
                                                                aCustomError.getErrorTextPrefix (),
@@ -547,13 +620,27 @@ public class DefaultVESLoaderSchematron implements IVESLoaderSchematron
         aCustomErrorDetails.putAll (aLoadingRequiredVES.getOutput ().customErrorDetails ());
       }
 
-      if (aCustomErrorDetails.isNotEmpty ())
-        aExecutorSCH.addCustomErrorDetails (aCustomErrorDetails);
+      aBuilder.customErrorDetails (aCustomErrorDetails);
 
       // Optionally override the validation type specific "stop on error" default
       final Boolean aStopOnError = aSCH.isStopOnError ();
       if (aStopOnError != null)
-        aExecutorSCH.setStopValidationOnError (aStopOnError.booleanValue ());
+        aBuilder.stopValidationOnError (aStopOnError.booleanValue ());
+
+      final ValidationExecutorSchematron aExecutorSCH;
+      try
+      {
+        aExecutorSCH = aBuilder.build ();
+      }
+      catch (final IllegalArgumentException | IllegalStateException ex)
+      {
+        // Should not happen, as all settings were checked before
+        aErrorList.add (SingleError.builderError ()
+                                   .errorText ("Failed to create the Schematron executor: " + ex.getMessage ())
+                                   .linkedException (ex)
+                                   .build ());
+        continue;
+      }
 
       // Optionally apply the Schematron only on parts of the document
       final VesXmlPartialType aPartial = aSCH.getPartial ();

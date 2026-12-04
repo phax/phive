@@ -266,7 +266,7 @@ public final class PhivePdfHelperTest
     assertTrue (sText, sText.contains ("<id>123</id>"));
     assertTrue (sText, sText.contains ("Grüße &amp; Ünïcödé"));
     assertTrue (sText, sText.contains ("Seite 1 von "));
-    assertTrue (sText, sText.contains ("Opensource Bibliothek"));
+    assertTrue (sText, sText.contains ("Open-Source-Bibliothek"));
   }
 
   @Test

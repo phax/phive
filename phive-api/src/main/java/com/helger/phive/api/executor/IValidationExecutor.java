@@ -16,29 +16,26 @@
  */
 package com.helger.phive.api.executor;
 
-import java.util.Locale;
-
 import org.jspecify.annotations.NonNull;
-import org.jspecify.annotations.Nullable;
 
 import com.helger.annotation.style.MustImplementEqualsAndHashcode;
-import com.helger.base.clone.ICloneable;
 import com.helger.phive.api.artefact.IValidationArtefact;
+import com.helger.phive.api.execute.ValidationContext;
 import com.helger.phive.api.result.ValidationResult;
 import com.helger.phive.api.source.IValidationSource;
-import com.helger.phive.api.validity.IValidityDeterminator;
 
 /**
  * Base interface for performing validation of a single document based on the rules of a single
- * validation artefact.
+ * validation artefact. Since 13.0.0 all implementations must be immutable, so that an executor can
+ * be shared between validation executor sets and used from multiple threads at the same time.
+ * Variants of an executor are created with the <code>getWith...</code> methods.
  *
  * @author Philip Helger
  * @param <SOURCETYPE>
  *        The validation source type to be used.
  */
 @MustImplementEqualsAndHashcode
-public interface IValidationExecutor <SOURCETYPE extends IValidationSource> extends
-                                     ICloneable <IValidationExecutor <SOURCETYPE>>
+public interface IValidationExecutor <SOURCETYPE extends IValidationSource>
 {
   /**
    * @return The validation artefact used to validate the document. Never <code>null</code>.
@@ -53,19 +50,30 @@ public interface IValidationExecutor <SOURCETYPE extends IValidationSource> exte
   boolean isStopValidationOnError ();
 
   /**
-   * Perform validation of the provided source.
+   * Get a variant of this executor with a different "stop validation on error" flag.
+   *
+   * @param bStopValidationOnError
+   *        <code>true</code> to stop the validation if this executor finds an error,
+   *        <code>false</code> to continue.
+   * @return This object if the flag is unchanged, a new executor otherwise. Never
+   *         <code>null</code>.
+   * @since 13.0.0
+   */
+  @NonNull
+  IValidationExecutor <SOURCETYPE> getWithStopValidationOnError (boolean bStopValidationOnError);
+
+  /**
+   * Perform validation of the provided source. The validity of the result is determined with the
+   * validity determinator of the context, unless the validation layer does not apply to the source
+   * ({@link com.helger.phive.api.validity.EExtendedValidity#NOT_APPLICABLE}).
    *
    * @param aSource
    *        Source to be validated. May not be <code>null</code>.
-   * @param aValidityDeterminator
-   *        The validity determinator to be used. May not be <code>null</code>. Since 12.0.0
-   * @param aLocale
-   *        The locale to use for error messages if applicable. May be <code>null</code> in which
-   *        case the system default locale is used.
+   * @param aContext
+   *        The context of the validation run (locale, clock, validity determinator). May not be
+   *        <code>null</code>. Since 13.0.0
    * @return Never <code>null</code>.
    */
   @NonNull
-  ValidationResult applyValidation (@NonNull SOURCETYPE aSource,
-                                    @NonNull IValidityDeterminator <SOURCETYPE> aValidityDeterminator,
-                                    @Nullable Locale aLocale);
+  ValidationResult applyValidation (@NonNull SOURCETYPE aSource, @NonNull ValidationContext aContext);
 }

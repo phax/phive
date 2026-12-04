@@ -26,6 +26,7 @@ import static org.junit.Assert.assertTrue;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 
+import org.jspecify.annotations.NonNull;
 import org.junit.Test;
 
 import com.helger.diagnostics.error.IError;
@@ -51,7 +52,6 @@ public final class ValidationResultListTest
   private static final IValidationType VT = new ValidationType ("mock",
                                                                 EValidationBaseType.PDF,
                                                                 "Mock VT",
-                                                                false,
                                                                 false);
 
   @Test
@@ -150,5 +150,45 @@ public final class ValidationResultListTest
     assertEquals (0, aEL.getCount (IError::isSuccess));
     assertEquals (1, aEL.getCount (IError::isFailure));
     assertEquals (0, aEL.getCount (IError::isError));
+  }
+
+  @NonNull
+  private static ValidationResult _create (@NonNull final EExtendedValidity eValidity)
+  {
+    return new ValidationResult (new ValidationArtefact (VT, ReadableResourceString.utf8 ("validation")),
+                                 new ErrorList (),
+                                 eValidity,
+                                 Duration.ZERO);
+  }
+
+  @NonNull
+  private static EExtendedValidity _getOverall (@NonNull final EExtendedValidity... aValidities)
+  {
+    final ValidationResultList aVRL = ValidationResultList.createNoSource ();
+    for (final EExtendedValidity e : aValidities)
+      aVRL.add (_create (e));
+    return aVRL.getOverallValidity ();
+  }
+
+  @Test
+  public void testOverallValidity ()
+  {
+    // Nothing executed
+    assertSame (EExtendedValidity.UNCLEAR, _getOverall ());
+    assertSame (EExtendedValidity.UNCLEAR, _getOverall (EExtendedValidity.NOT_APPLICABLE));
+    assertSame (EExtendedValidity.UNCLEAR, _getOverall (EExtendedValidity.UNCLEAR));
+
+    assertSame (EExtendedValidity.VALID, _getOverall (EExtendedValidity.VALID));
+    assertSame (EExtendedValidity.VALID, _getOverall (EExtendedValidity.VALID, EExtendedValidity.NOT_APPLICABLE));
+    assertSame (EExtendedValidity.UNCLEAR, _getOverall (EExtendedValidity.VALID, EExtendedValidity.UNCLEAR));
+
+    // Invalid always wins
+    assertSame (EExtendedValidity.INVALID, _getOverall (EExtendedValidity.INVALID));
+    assertSame (EExtendedValidity.INVALID, _getOverall (EExtendedValidity.INVALID, EExtendedValidity.SKIPPED));
+    assertSame (EExtendedValidity.INVALID, _getOverall (EExtendedValidity.VALID, EExtendedValidity.INVALID));
+    assertSame (EExtendedValidity.INVALID, _getOverall (EExtendedValidity.UNCLEAR, EExtendedValidity.INVALID));
+
+    // Skipped without an invalid result is not valid
+    assertSame (EExtendedValidity.UNCLEAR, _getOverall (EExtendedValidity.VALID, EExtendedValidity.SKIPPED));
   }
 }

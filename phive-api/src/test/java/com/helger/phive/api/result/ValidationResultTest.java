@@ -48,7 +48,6 @@ public final class ValidationResultTest
   private static final IValidationType VT = new ValidationType ("mock",
                                                                 EValidationBaseType.PDF,
                                                                 "Mock VT",
-                                                                false,
                                                                 false);
 
   @NonNull

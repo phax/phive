@@ -18,30 +18,36 @@ package com.helger.phive.xml.partial;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import org.jspecify.annotations.NonNull;
 import org.junit.Test;
 
+import com.helger.collection.commons.CommonsHashMap;
+import com.helger.collection.commons.ICommonsMap;
+import com.helger.diagnostics.error.level.EErrorLevel;
 import com.helger.diagnostics.error.list.ErrorList;
 import com.helger.diver.api.coord.DVRCoordinate;
 import com.helger.io.resource.ClassPathResource;
+import com.helger.phive.api.execute.ValidationContext;
 import com.helger.phive.api.execute.ValidationExecutionManager;
 import com.helger.phive.api.executorset.IValidationExecutorSet;
 import com.helger.phive.api.executorset.ValidationExecutorSet;
 import com.helger.phive.api.executorset.status.ValidationExecutorSetStatus;
 import com.helger.phive.api.result.ValidationResult;
 import com.helger.phive.api.result.ValidationResultList;
-import com.helger.phive.api.validity.IValidityDeterminator;
 import com.helger.phive.xml.executorset.VesXmlBuilder;
+import com.helger.phive.xml.partial.PartialContext.PartialContextBuilder;
+import com.helger.phive.xml.prerequisite.XPathPrerequisite;
+import com.helger.phive.xml.schematron.CustomErrorDetails;
 import com.helger.phive.xml.schematron.ValidationExecutorSchematron;
 import com.helger.phive.xml.schematron.ValidationExecutorSchematronBuilder;
 import com.helger.phive.xml.source.IValidationSourceXML;
 import com.helger.phive.xml.source.ValidationSourceXML;
-import com.helger.phive.xml.xsd.XSDPartialContext;
-import com.helger.phive.xml.xsd.XSDPartialContext.XSDPartialContextBuilder;
 import com.helger.xml.namespace.MapBasedNamespaceContext;
 import com.helger.xml.serialize.read.DOMReader;
 
@@ -67,9 +73,9 @@ public final class ValidationExecutorPartialTest
                                                                                                     "urn:test:invoice");
 
   @NonNull
-  private static XSDPartialContextBuilder _ctx ()
+  private static PartialContextBuilder _ctx ()
   {
-    return XSDPartialContext.builder ().xpath ("/env:Envelope/inv:Invoice", NSCTX);
+    return PartialContext.builder ().xpath ("/env:Envelope/inv:Invoice", NSCTX);
   }
 
   @NonNull
@@ -84,7 +90,7 @@ public final class ValidationExecutorPartialTest
   private static ValidationResult _validate (@NonNull final ValidationExecutorPartial aVE, @NonNull final String sXML)
   {
     final IValidationSourceXML aSource = ValidationSourceXML.create (null, DOMReader.readXMLDOM (sXML));
-    return aVE.applyValidation (aSource, IValidityDeterminator.createDefault (), null);
+    return aVE.applyValidation (aSource, ValidationContext.createDefault ());
   }
 
   @Test
@@ -113,8 +119,7 @@ public final class ValidationExecutorPartialTest
   @Test
   public void testMultipleParts ()
   {
-    final ValidationExecutorPartial aVE = ValidationExecutorPartial.create (_createSchematron (),
-                                                                            _ctx ().build ());
+    final ValidationExecutorPartial aVE = ValidationExecutorPartial.create (_createSchematron (), _ctx ().build ());
     // Each part is validated on its own
     ValidationResult aResult = _validate (aVE, ENV_START + VALID_INVOICE + VALID_INVOICE + ENV_END);
     assertTrue (aResult.getErrorList ().toString (), aResult.getErrorList ().isEmpty ());
@@ -132,45 +137,53 @@ public final class ValidationExecutorPartialTest
   {
     final ValidationExecutorPartial aVE = new ValidationExecutorPartial (_createSchematron (),
                                                                          _ctx ().exactNodeCount (1).build (),
-                                                                         PREREQUISITE,
-                                                                         NSCTX);
-    assertEquals (PREREQUISITE, aVE.getPrerequisiteXPathString ());
-    assertSame (NSCTX, aVE.getPrerequisiteNamespaceContext ());
+                                                                         new XPathPrerequisite (PREREQUISITE, NSCTX));
+    assertEquals (PREREQUISITE, aVE.getPrerequisite ().getXPath ());
+    // A copy is stored
+    assertEquals (NSCTX, aVE.getPrerequisite ().getNamespaceContext ());
+    assertNotSame (NSCTX, aVE.getPrerequisite ().getNamespaceContext ());
 
     ValidationResult aResult = _validate (aVE, ENV_START + INVALID_INVOICE + ENV_END);
     assertFalse (aResult.getValidity ().isSkipped ());
     assertEquals (1, aResult.getErrorList ().size ());
 
-    // Prerequisite not fulfilled - skipped, even though the mandatory part is missing
+    // Prerequisite not fulfilled - not applicable, even though the mandatory part is missing
     aResult = _validate (aVE, ORDER_ENVELOPE);
-    assertTrue (aResult.getValidity ().isSkipped ());
+    assertTrue (aResult.getValidity ().isNotApplicable ());
     assertTrue (aResult.getErrorList ().isEmpty ());
   }
 
   @Test (expected = IllegalArgumentException.class)
   public void testInvalidPrerequisite ()
   {
-    new ValidationExecutorPartial (_createSchematron (), _ctx ().build (), "/env:Envelope/[", NSCTX);
+    new ValidationExecutorPartial (_createSchematron (),
+                                   _ctx ().build (),
+                                   new XPathPrerequisite ("/env:Envelope/[", NSCTX));
   }
 
   @Test
-  public void testClone ()
+  public void testEqualsAndVariants ()
   {
     final ValidationExecutorPartial aVE = ValidationExecutorPartial.create (_createSchematron (),
                                                                             _ctx ().exactNodeCount (1).build ());
-    final ValidationExecutorPartial aClone = aVE.getClone ();
-    assertEquals (aVE, aClone);
-    assertEquals (aVE.hashCode (), aClone.hashCode ());
-    assertTrue (aClone.getContext () == aVE.getContext ());
+    final ValidationExecutorPartial aVE2 = ValidationExecutorPartial.create (_createSchematron (),
+                                                                             _ctx ().exactNodeCount (1).build ());
+    assertEquals (aVE, aVE2);
+    assertEquals (aVE.hashCode (), aVE2.hashCode ());
 
-    // With prerequisite
-    final ValidationExecutorPartial aVE2 = new ValidationExecutorPartial (_createSchematron (),
-                                                                          _ctx ().build (),
-                                                                          PREREQUISITE,
-                                                                          NSCTX);
-    final ValidationExecutorPartial aClone2 = aVE2.getClone ();
-    assertEquals (PREREQUISITE, aClone2.getPrerequisiteXPathString ());
-    assertSame (NSCTX, aClone2.getPrerequisiteNamespaceContext ());
+    // The partial context and the prerequisite are part of equals
+    assertNotEquals (aVE, ValidationExecutorPartial.create (_createSchematron (), _ctx ().build ()));
+    assertNotEquals (aVE,
+                     new ValidationExecutorPartial (_createSchematron (),
+                                                    _ctx ().exactNodeCount (1).build (),
+                                                    new XPathPrerequisite (PREREQUISITE, NSCTX)));
+
+    // Immutable variants
+    assertSame (aVE, aVE.getWithStopValidationOnError (aVE.isStopValidationOnError ()));
+    final ValidationExecutorPartial aVE3 = aVE.getWithStopValidationOnError (!aVE.isStopValidationOnError ());
+    assertNotSame (aVE, aVE3);
+    assertTrue (aVE.isStopValidationOnError () != aVE3.isStopValidationOnError ());
+    assertSame (aVE.getPartialContext (), aVE3.getPartialContext ());
   }
 
   @Test
@@ -189,28 +202,77 @@ public final class ValidationExecutorPartialTest
                                                                             .displayName ("Enveloped Invoice")
                                                                             .notDeprecated ()
                                                                             .addPartialVES (aBaseVES,
-                                                                                            _ctx ().exactNodeCount (1).build (),
-                                                                                            null,
+                                                                                            _ctx ().exactNodeCount (1)
+                                                                                                   .build (),
                                                                                             null)
                                                                             .createVES ();
     assertNotNull (aVES);
-    assertEquals (1, aVES.executors ().size ());
+    assertEquals (1, aVES.getAllExecutors ().size ());
 
-    ValidationResultList aResults = ValidationExecutionManager.executeValidation (IValidityDeterminator.createDefault (),
-                                                                                  aVES,
+    ValidationResultList aResults = ValidationExecutionManager.executeValidation (aVES,
                                                                                   ValidationSourceXML.create (null,
                                                                                                               DOMReader.readXMLDOM (ENV_START +
                                                                                                                                     VALID_INVOICE +
                                                                                                                                     ENV_END)));
     assertTrue (aResults.getAllErrors ().toString (), aResults.containsNoError ());
 
-    aResults = ValidationExecutionManager.executeValidation (IValidityDeterminator.createDefault (),
-                                                             aVES,
+    aResults = ValidationExecutionManager.executeValidation (aVES,
                                                              ValidationSourceXML.create (null,
                                                                                          DOMReader.readXMLDOM (ENV_START +
                                                                                                                INVALID_INVOICE +
                                                                                                                ENV_END)));
     final ErrorList aErrors = aResults.getAllErrors ();
     assertEquals (aErrors.toString (), 1, aErrors.size ());
+  }
+
+  @Test
+  public void testVesXmlBuilderCustomErrorLevelsOnPartial () throws Exception
+  {
+    // A base VES that contains a Schematron wrapped in a partial executor
+    final IValidationExecutorSet <IValidationSourceXML> aInnerVES = ValidationExecutorSet.create (DVRCoordinate.create ("com.helger.test",
+                                                                                                                        "invoice",
+                                                                                                                        "1.0.0"),
+                                                                                                  "Invoice",
+                                                                                                  ValidationExecutorSetStatus.createValidNow (),
+                                                                                                  _createSchematron ());
+    final IValidationExecutorSet <IValidationSourceXML> aBaseVES = VesXmlBuilder.builder ()
+                                                                                .vesID (DVRCoordinate.create ("com.helger.test",
+                                                                                                              "envelope-invoice",
+                                                                                                              "1.0.0"))
+                                                                                .displayName ("Enveloped Invoice")
+                                                                                .notDeprecated ()
+                                                                                .addPartialVES (aInnerVES,
+                                                                                                _ctx ().exactNodeCount (1)
+                                                                                                       .build (),
+                                                                                                null)
+                                                                                .createVES ();
+
+    // Derive it and downgrade the error to a warning
+    final ICommonsMap <String, CustomErrorDetails> aCustomErrorLevels = new CommonsHashMap <> ();
+    aCustomErrorLevels.put ("INV-02", CustomErrorDetails.of (EErrorLevel.WARN));
+    final IValidationExecutorSet <IValidationSourceXML> aVES = VesXmlBuilder.builder ()
+                                                                            .vesID (DVRCoordinate.create ("com.helger.test",
+                                                                                                          "envelope-invoice-derived",
+                                                                                                          "1.0.0"))
+                                                                            .displayName ("Enveloped Invoice derived")
+                                                                            .notDeprecated ()
+                                                                            .basedOn (aBaseVES, aCustomErrorLevels)
+                                                                            .createVES ();
+    final ValidationResultList aResults = ValidationExecutionManager.executeValidation (aVES,
+                                                                                        ValidationSourceXML.create (null,
+                                                                                                                    DOMReader.readXMLDOM (ENV_START +
+                                                                                                                                          INVALID_INVOICE +
+                                                                                                                                          ENV_END)));
+    // Previously the custom error levels were not applied to wrapped Schematrons
+    assertTrue (aResults.getAllErrors ().toString (), aResults.containsNoError ());
+    assertEquals (1, aResults.getAllCount (x -> x.getErrorLevel ().equals (EErrorLevel.WARN)));
+
+    // The base VES is unchanged
+    final ValidationResultList aBaseResults = ValidationExecutionManager.executeValidation (aBaseVES,
+                                                                                            ValidationSourceXML.create (null,
+                                                                                                                        DOMReader.readXMLDOM (ENV_START +
+                                                                                                                                              INVALID_INVOICE +
+                                                                                                                                              ENV_END)));
+    assertEquals (1, aBaseResults.getAllErrors ().size ());
   }
 }

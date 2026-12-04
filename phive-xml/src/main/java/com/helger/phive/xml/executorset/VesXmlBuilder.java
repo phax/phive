@@ -20,8 +20,6 @@ import java.time.OffsetDateTime;
 import java.util.Collection;
 import java.util.List;
 
-import javax.xml.namespace.NamespaceContext;
-
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
@@ -42,15 +40,15 @@ import com.helger.phive.api.executorset.IValidationExecutorSet;
 import com.helger.phive.api.executorset.IValidationExecutorSetRegistry;
 import com.helger.phive.api.executorset.ValidationExecutorSet;
 import com.helger.phive.api.executorset.ValidationExecutorSetAliasReadOnly;
-import com.helger.phive.api.executorset.status.EValidationExecutorStatusType;
 import com.helger.phive.api.executorset.status.IValidationExecutorSetStatus;
 import com.helger.phive.api.executorset.status.ValidationExecutorSetStatus;
+import com.helger.phive.xml.partial.PartialContext;
 import com.helger.phive.xml.partial.ValidationExecutorPartial;
+import com.helger.phive.xml.prerequisite.XPathPrerequisite;
 import com.helger.phive.xml.schematron.CustomErrorDetails;
 import com.helger.phive.xml.schematron.ValidationExecutorSchematron;
 import com.helger.phive.xml.source.IValidationSourceXML;
 import com.helger.phive.xml.xsd.ValidationExecutorXSD;
-import com.helger.phive.xml.xsd.XSDPartialContext;
 import com.helger.xml.schema.XMLSchemaCache;
 
 /**
@@ -376,30 +374,21 @@ public class VesXmlBuilder
    * @param aPartialContext
    *        The partial context that defines the rules for finding the parts to validate. May not be
    *        <code>null</code>.
-   * @param sPrerequisiteXPath
-   *        The optional prerequisite XPath expression that must evaluate to <code>true</code> on
-   *        the complete source document for the executors to be applied. May be <code>null</code>.
-   * @param aPrerequisiteNamespaceContext
-   *        The namespace context used to resolve the prefixes of the prerequisite XPath expression.
-   *        May be <code>null</code>.
+   * @param aPrerequisite
+   *        The optional prerequisite that must be fulfilled by the complete source document for the
+   *        executors to be applied. May be <code>null</code>.
    * @return this for chaining
-   * @throws IllegalArgumentException
-   *         if the prerequisite XPath expression cannot be compiled
    * @since 12.5.0
    */
   @NonNull
   public VesXmlBuilder addPartialVES (@NonNull final IValidationExecutorSet <IValidationSourceXML> aVES,
-                                      @NonNull final XSDPartialContext aPartialContext,
-                                      @Nullable final String sPrerequisiteXPath,
-                                      @Nullable final NamespaceContext aPrerequisiteNamespaceContext)
+                                      @NonNull final PartialContext aPartialContext,
+                                      @Nullable final XPathPrerequisite aPrerequisite)
   {
     ValueEnforcer.notNull (aVES, "VES");
     ValueEnforcer.notNull (aPartialContext, "PartialContext");
     for (final IValidationExecutor <IValidationSourceXML> aVE : aVES)
-      m_aExecutors.add (new ValidationExecutorPartial (aVE,
-                                                       aPartialContext,
-                                                       sPrerequisiteXPath,
-                                                       aPrerequisiteNamespaceContext));
+      m_aExecutors.add (new ValidationExecutorPartial (aVE, aPartialContext, aPrerequisite));
     return this;
   }
 
@@ -428,6 +417,30 @@ public class VesXmlBuilder
   }
 
   /**
+   * Apply the custom error levels on the provided executor. For Schematron executors a variant with
+   * the custom error levels is created, for partial executors a variant with the custom error
+   * levels applied on the wrapped executor, all other executors are returned unchanged.
+   *
+   * @param aVE
+   *        The executor to apply the custom error levels on. May not be <code>null</code>.
+   * @param aCustomErrorLevels
+   *        The custom error levels to apply. May not be <code>null</code>.
+   * @return The executor to use. Never <code>null</code>.
+   */
+  @NonNull
+  private static IValidationExecutor <IValidationSourceXML> _applyCustomErrorLevelsRecursive (@NonNull final IValidationExecutor <IValidationSourceXML> aVE,
+                                                                                               @NonNull final ICommonsMap <String, CustomErrorDetails> aCustomErrorLevels)
+  {
+    return switch (aVE)
+    {
+      case final ValidationExecutorSchematron aSch -> aSch.getWithCustomErrorDetails (aCustomErrorLevels);
+      case final ValidationExecutorPartial aPartial -> aPartial.getWithWrappedExecutor (_applyCustomErrorLevelsRecursive (aPartial.getWrappedExecutor (),
+                                                                                                                     aCustomErrorLevels));
+      default -> aVE;
+    };
+  }
+
+  /**
    * Build the {@link ValidationExecutorSet} from the configured properties without registering it.
    * Requires that {@link #vesID(DVRCoordinate)}, a display name (via {@link #displayName(String)}
    * or {@link #displayNamePrefix(String)}), and a status have been set.
@@ -447,8 +460,7 @@ public class VesXmlBuilder
     // Build the status
     final IValidationExecutorSetStatus aStatus = ValidationExecutorSetStatus.builder ()
                                                                             .statusLastModificationNow ()
-                                                                            .type (m_bIsDeprecated ? EValidationExecutorStatusType.DEPRECATED
-                                                                                                   : EValidationExecutorStatusType.VALID)
+                                                                            .deprecated (m_bIsDeprecated)
                                                                             .validFrom (m_aValidFrom)
                                                                             .validTo (m_aValidTo)
                                                                             .build ();
@@ -459,15 +471,10 @@ public class VesXmlBuilder
       // If derived, copy all executors from the base VES first
       for (final IValidationExecutor <IValidationSourceXML> aVE : m_aBaseVES)
       {
-        if (aVE instanceof final ValidationExecutorSchematron aSch)
+        if (m_aCustomErrorLevels != null && m_aCustomErrorLevels.isNotEmpty ())
         {
-          if (m_aCustomErrorLevels != null && m_aCustomErrorLevels.isNotEmpty ())
-          {
-            // Explicitly apply the custom error levels
-            aVES.addExecutor (aSch.getClone ().addCustomErrorDetails (m_aCustomErrorLevels));
-          }
-          else
-            aVES.addExecutor (aSch);
+          // Explicitly apply the custom error levels
+          aVES.addExecutor (_applyCustomErrorLevelsRecursive (aVE, m_aCustomErrorLevels));
         }
         else
           aVES.addExecutor (aVE);

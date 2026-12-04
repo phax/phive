@@ -32,8 +32,8 @@ import org.junit.Test;
 import com.helger.io.resource.IReadableResource;
 import com.helger.io.resource.inmemory.ReadableResourceString;
 import com.helger.phive.api.EValidationType;
+import com.helger.phive.api.execute.ValidationContext;
 import com.helger.phive.api.result.ValidationResult;
-import com.helger.phive.api.validity.IValidityDeterminator;
 import com.helger.phive.xml.source.IValidationSourceXML;
 import com.helger.phive.xml.source.ValidationSourceXML;
 import com.helger.xml.serialize.read.DOMReader;
@@ -76,7 +76,7 @@ public final class ValidationExecutorSchematronParameterTest
   private static ValidationResult _validate (@NonNull final ValidationExecutorSchematron aExecutor)
   {
     final IValidationSourceXML aSource = ValidationSourceXML.create ("test", DOMReader.readXMLDOM ("<root />"));
-    return aExecutor.applyValidation (aSource, IValidityDeterminator.createDefault (), Locale.ROOT);
+    return aExecutor.applyValidation (aSource, ValidationContext.createDefault (Locale.ROOT));
   }
 
   @NonNull
@@ -159,7 +159,7 @@ public final class ValidationExecutorSchematronParameterTest
       ValidationExecutorSchematronBuilder.pureXPath2 (SCH_PHASES).parameter ("p", "v").build ();
       fail ();
     }
-    catch (final IllegalStateException ex)
+    catch (final IllegalArgumentException ex)
     {
       // expected
     }
@@ -170,7 +170,7 @@ public final class ValidationExecutorSchematronParameterTest
       ValidationExecutorSchematronBuilder.xslt2 (XSLT_PARAM).phase ("x").build ();
       fail ();
     }
-    catch (final IllegalStateException ex)
+    catch (final IllegalArgumentException ex)
     {
       // expected
     }
@@ -200,11 +200,9 @@ public final class ValidationExecutorSchematronParameterTest
     assertTrue (aExecutor.hasParameters ());
     assertEquals ("v", aExecutor.getAllParameters ().get ("p"));
 
-    final ValidationExecutorSchematron aClone = aExecutor.getClone ();
-    assertEquals (aExecutor, aClone);
-    assertEquals (aExecutor.hashCode (), aClone.hashCode ());
-
     final ValidationExecutorSchematron aCopy = new ValidationExecutorSchematronBuilder (aExecutor).build ();
+    assertEquals (aExecutor, aCopy);
+    assertEquals (aExecutor.hashCode (), aCopy.hashCode ());
     assertEquals ("passing", aCopy.getPhase ());
     assertEquals ("v", aCopy.getAllParameters ().get ("p"));
 

@@ -21,17 +21,15 @@ import org.jspecify.annotations.Nullable;
 
 import com.helger.diagnostics.error.list.IErrorList;
 import com.helger.phive.api.executor.IValidationExecutor;
-import com.helger.phive.api.source.IValidationSource;
 
 /**
  * Generic interface for a decision provider for validation results.
  *
  * @author Philip Helger
- * @since 10.0.0
- * @param <SOURCETYPE>
- *        The validation source type to use.
+ * @since 10.0.0 (not generic since 13.0.0)
  */
-public interface IValidityDeterminator <SOURCETYPE extends IValidationSource>
+@FunctionalInterface
+public interface IValidityDeterminator
 {
   /**
    * Get the validity of the provided error list.
@@ -45,14 +43,15 @@ public interface IValidityDeterminator <SOURCETYPE extends IValidationSource>
    * @return Never <code>null</code>.
    */
   @NonNull
-  EExtendedValidity getValidity (@Nullable IValidationExecutor <SOURCETYPE> aExecutor, @NonNull IErrorList aErrorList);
+  EExtendedValidity getValidity (@Nullable IValidationExecutor <?> aExecutor, @NonNull IErrorList aErrorList);
 
   /**
    * @return A validity determinator that marks entries with at least one error as INVALID and
    *         others as VALID. It contains no uncertainty.
    * @see ValidityDeterminatorRegistry#getValidityOneErrorInvalid(IErrorList)
    */
-  static <ST extends IValidationSource> IValidityDeterminator <ST> createCertainOneErrorInvalid ()
+  @NonNull
+  static IValidityDeterminator createCertainOneErrorInvalid ()
   {
     return (vex, errList) -> ValidityDeterminatorRegistry.getValidityOneErrorInvalid (errList);
   }
@@ -61,7 +60,7 @@ public interface IValidityDeterminator <SOURCETYPE extends IValidationSource>
    * @return The default determinator. It's {@link #createCertainOneErrorInvalid()}
    */
   @NonNull
-  static <ST extends IValidationSource> IValidityDeterminator <ST> createDefault ()
+  static IValidityDeterminator createDefault ()
   {
     return createCertainOneErrorInvalid ();
   }

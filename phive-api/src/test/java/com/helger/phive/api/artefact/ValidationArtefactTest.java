@@ -39,7 +39,6 @@ public final class ValidationArtefactTest
   private static final IValidationType VT = new ValidationType ("mock",
                                                                 EValidationBaseType.PDF,
                                                                 "Mock VT",
-                                                                false,
                                                                 false);
 
   @Test
@@ -55,7 +54,6 @@ public final class ValidationArtefactTest
                                                                     new ValidationArtefact (new ValidationType ("mock",
                                                                                                                 EValidationBaseType.PDF,
                                                                                                                 "Other Mock VT",
-                                                                                                                false,
                                                                                                                 false),
                                                                                             aRes));
     TestHelper.testDefaultImplementationWithDifferentContentObject (aVA,

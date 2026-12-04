@@ -19,7 +19,6 @@ package com.helger.phive.api.executorset;
 import org.jspecify.annotations.NonNull;
 
 import com.helger.annotation.style.ReturnsMutableCopy;
-import com.helger.annotation.style.ReturnsMutableObject;
 import com.helger.base.id.IHasID;
 import com.helger.base.name.IHasDisplayName;
 import com.helger.collection.commons.ICommonsIterable;
@@ -41,13 +40,6 @@ public interface IValidationExecutorSet <SOURCETYPE extends IValidationSource> e
                                         IHasDisplayName,
                                         ICommonsIterable <IValidationExecutor <SOURCETYPE>>
 {
-  /**
-   * @return A list with all validation executors. Never <code>null</code> but maybe empty.
-   */
-  @NonNull
-  @ReturnsMutableObject
-  ICommonsList <IValidationExecutor <SOURCETYPE>> executors ();
-
   /**
    * @return A list with all validation executors. Never <code>null</code> but maybe empty.
    */

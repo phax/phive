@@ -18,7 +18,6 @@ package com.helger.phive.xml.xsd;
 
 import java.util.List;
 import java.util.function.Supplier;
-
 import javax.xml.validation.Schema;
 
 import org.jspecify.annotations.NonNull;
@@ -33,6 +32,7 @@ import com.helger.io.resource.IReadableResource;
 import com.helger.phive.api.EValidationType;
 import com.helger.phive.api.IValidationType;
 import com.helger.phive.api.artefact.ValidationArtefact;
+import com.helger.phive.xml.prerequisite.XPathPrerequisite;
 import com.helger.xml.namespace.IIterableNamespaceContext;
 import com.helger.xml.schema.XMLSchemaCache;
 
@@ -69,8 +69,12 @@ public class ValidationExecutorXSDBuilder implements IBuilder <ValidationExecuto
     m_aValidationType = aSrc.getValidationArtefact ().getValidationType ();
     m_aArtefactResource = aSrc.getValidationArtefact ().getRuleResource ();
     m_aSchemaProvider = aSrc.getSchemaProvider ();
-    m_sPrerequisiteXPath = aSrc.getPrerequisiteXPath ();
-    m_aNamespaceContext = aSrc.getNamespaceContext ();
+    final XPathPrerequisite aPrerequisite = aSrc.getPrerequisite ();
+    if (aPrerequisite != null)
+    {
+      m_sPrerequisiteXPath = aPrerequisite.getXPath ();
+      m_aNamespaceContext = aPrerequisite.getNamespaceContext ();
+    }
     m_bStopValidationOnError = aSrc.isStopValidationOnError ();
     m_bStopValidationOnErrorSet = true;
   }
@@ -262,14 +266,11 @@ public class ValidationExecutorXSDBuilder implements IBuilder <ValidationExecuto
       aSchemaProvider = () -> XMLSchemaCache.getInstance ().getSchema (aResources);
     }
 
-    final ValidationExecutorXSD ret = new ValidationExecutorXSD (new ValidationArtefact (m_aValidationType,
-                                                                                         aArtefactResource),
-                                                                 aSchemaProvider,
-                                                                 m_sPrerequisiteXPath,
-                                                                 m_aNamespaceContext);
-    if (m_bStopValidationOnErrorSet)
-      ret.setStopValidationOnError (m_bStopValidationOnError);
-    return ret;
+    return new ValidationExecutorXSD (new ValidationArtefact (m_aValidationType, aArtefactResource),
+                                      aSchemaProvider,
+                                      XPathPrerequisite.createOrNull (m_sPrerequisiteXPath, m_aNamespaceContext),
+                                      m_bStopValidationOnErrorSet ? m_bStopValidationOnError
+                                                                  : m_aValidationType.isStopValidationOnError ());
   }
 
   /**

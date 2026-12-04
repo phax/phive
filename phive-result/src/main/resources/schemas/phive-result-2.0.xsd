@@ -1,0 +1,206 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+
+    Copyright (C) 2014-2026 Philip Helger (www.helger.com)
+    philip[at]helger[dot]com
+
+    Licensed under the Apache License, Version 2.0 (the "License");
+    you may not use this file except in compliance with the License.
+    You may obtain a copy of the License at
+
+            http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing, software
+    distributed under the License is distributed on an "AS IS" BASIS,
+    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+    See the License for the specific language governing permissions and
+    limitations under the License.
+
+-->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+           xmlns="urn:com:helger:phive:result:v2.0"
+           targetNamespace="urn:com:helger:phive:result:v2.0"
+           elementFormDefault="qualified"
+           attributeFormDefault="unqualified"
+           version="2.0">
+  <xs:annotation>
+    <xs:documentation>
+This XML Schema describes the XML representation of the results of a phive validation, as created by
+PhiveXMLCodec / PhiveXMLHelper of the phive-result module. The JSON representation has the same structure
+and is described by phive-result-2.0.schema.json.
+
+Version history:
+* 2.0 - 2026-12-03
+  * First version with a namespace and a format version (phive 13.0.0)
+    </xs:documentation>
+  </xs:annotation>
+
+  <xs:simpleType name="ValidityType">
+    <xs:annotation>
+      <xs:documentation>The validity of a validation layer or of the overall result</xs:documentation>
+    </xs:annotation>
+    <xs:restriction base="xs:token">
+      <xs:enumeration value="skipped">
+        <xs:annotation><xs:documentation>Not executed, because a previous layer failed</xs:documentation></xs:annotation>
+      </xs:enumeration>
+      <xs:enumeration value="not-applicable">
+        <xs:annotation><xs:documentation>Not executed, because the layer does not apply to the document</xs:documentation></xs:annotation>
+      </xs:enumeration>
+      <xs:enumeration value="valid" />
+      <xs:enumeration value="invalid" />
+      <xs:enumeration value="unclear" />
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="ErrorLevelType">
+    <xs:annotation>
+      <xs:documentation>The error level category</xs:documentation>
+    </xs:annotation>
+    <xs:restriction base="xs:token">
+      <xs:enumeration value="SUCCESS" />
+      <xs:enumeration value="WARN" />
+      <xs:enumeration value="ERROR" />
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="NonNegativeLongType">
+    <xs:annotation>
+      <xs:documentation>A non-negative number, e.g. a duration in milliseconds or a size in bytes</xs:documentation>
+    </xs:annotation>
+    <xs:restriction base="xs:long">
+      <xs:minInclusive value="0" />
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:complexType name="ValidationSourceType">
+    <xs:sequence>
+      <xs:element name="sourceTypeID" type="xs:string" />
+      <xs:element name="systemID" type="xs:string" minOccurs="0" />
+      <xs:element name="partialSource" type="xs:boolean" />
+      <xs:element name="payloadBase64" type="xs:base64Binary" minOccurs="0">
+        <xs:annotation>
+          <xs:documentation>The content of the source. Only present if requested explicitly.</xs:documentation>
+        </xs:annotation>
+      </xs:element>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="SourceDocumentType">
+    <xs:sequence>
+      <xs:element name="fileName" type="xs:string" minOccurs="0" />
+      <xs:element name="mimeType" type="xs:string" />
+      <xs:element name="description" type="xs:string" minOccurs="0" />
+      <xs:element name="size" type="NonNegativeLongType">
+        <xs:annotation>
+          <xs:documentation>The size in bytes</xs:documentation>
+        </xs:annotation>
+      </xs:element>
+      <xs:element name="sha256" type="xs:hexBinary">
+        <xs:annotation>
+          <xs:documentation>The hex encoded SHA-256 hash of the content</xs:documentation>
+        </xs:annotation>
+      </xs:element>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="VESStatusType">
+    <xs:sequence>
+      <xs:element name="lastModification" type="xs:dateTime" />
+      <xs:element name="type" type="xs:token">
+        <xs:annotation>
+          <xs:documentation>The status type at the time of the validation (e.g. valid, deprecated)</xs:documentation>
+        </xs:annotation>
+      </xs:element>
+      <xs:element name="validFrom" type="xs:dateTime" minOccurs="0" />
+      <xs:element name="validTo" type="xs:dateTime" minOccurs="0" />
+      <xs:element name="deprecationReason" type="xs:string" minOccurs="0" />
+      <xs:element name="replacementVesid" type="xs:string" minOccurs="0" />
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="VESType">
+    <xs:sequence>
+      <xs:element name="vesid" type="xs:string" />
+      <xs:element name="name" type="xs:string" />
+      <xs:element name="deprecated" type="xs:boolean" />
+      <xs:element name="status" type="VESStatusType" />
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="LocationType">
+    <xs:sequence>
+      <xs:element name="resource" type="xs:string" minOccurs="0" />
+      <xs:element name="line" type="xs:int" minOccurs="0" />
+      <xs:element name="col" type="xs:int" minOccurs="0" />
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="ExceptionType">
+    <xs:sequence>
+      <xs:element name="class" type="xs:string" />
+      <xs:element name="message" type="xs:string" minOccurs="0" />
+      <xs:element name="stackTrace" type="xs:string" />
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="ItemType">
+    <xs:sequence>
+      <xs:element name="errorDateTime" type="xs:dateTime" minOccurs="0" />
+      <xs:element name="errorLevel" type="ErrorLevelType" minOccurs="0" />
+      <xs:element name="errorID" type="xs:string" minOccurs="0" />
+      <xs:element name="errorFieldName" type="xs:string" minOccurs="0" />
+      <xs:element name="errorLocation" type="LocationType" minOccurs="0" />
+      <xs:element name="test" type="xs:string" minOccurs="0">
+        <xs:annotation>
+          <xs:documentation>The test that failed, e.g. the Schematron test expression</xs:documentation>
+        </xs:annotation>
+      </xs:element>
+      <xs:element name="errorText" type="xs:string" minOccurs="0" />
+      <xs:element name="exception" type="ExceptionType" minOccurs="0" />
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="ResultType">
+    <xs:annotation>
+      <xs:documentation>The result of a single validation layer</xs:documentation>
+    </xs:annotation>
+    <xs:sequence>
+      <xs:element name="validity" type="ValidityType" />
+      <xs:element name="artifactType" type="xs:string" />
+      <xs:element name="artifactPathType" type="xs:token" minOccurs="0">
+        <xs:annotation>
+          <xs:documentation>One of classpath, file, url, in-memory, wrapped or unknown</xs:documentation>
+        </xs:annotation>
+      </xs:element>
+      <xs:element name="artifactPath" type="xs:string" />
+      <xs:element name="item" type="ItemType" minOccurs="0" maxOccurs="unbounded" />
+      <xs:element name="durationMS" type="NonNegativeLongType" />
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="ValidationResultType">
+    <xs:sequence>
+      <xs:element name="formatVersion" type="xs:token" />
+      <xs:element name="validationDateTime" type="xs:dateTime" minOccurs="0" />
+      <xs:element name="validationSource" type="ValidationSourceType" minOccurs="0" />
+      <xs:element name="sourceDocument" type="SourceDocumentType" minOccurs="0" />
+      <xs:element name="ves" type="VESType" minOccurs="0" />
+      <xs:element name="validity" type="ValidityType" />
+      <xs:element name="success" type="xs:boolean">
+        <xs:annotation>
+          <xs:documentation>true if the overall validity is valid</xs:documentation>
+        </xs:annotation>
+      </xs:element>
+      <xs:element name="interrupted" type="xs:boolean">
+        <xs:annotation>
+          <xs:documentation>true if at least one layer was skipped, because a previous layer failed</xs:documentation>
+        </xs:annotation>
+      </xs:element>
+      <xs:element name="mostSevereErrorLevel" type="ErrorLevelType" minOccurs="0" />
+      <xs:element name="result" type="ResultType" minOccurs="0" maxOccurs="unbounded" />
+      <xs:element name="durationMS" type="NonNegativeLongType" minOccurs="0" />
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:element name="validationResult" type="ValidationResultType" />
+</xs:schema>

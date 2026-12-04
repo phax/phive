@@ -24,9 +24,9 @@ import com.helger.annotation.concurrent.Immutable;
 import com.helger.base.enforce.ValueEnforcer;
 import com.helger.base.hashcode.HashCodeGenerator;
 import com.helger.base.tostring.ToStringGenerator;
-import com.helger.base.trait.IGenericImplTrait;
 import com.helger.diagnostics.error.list.IErrorList;
 import com.helger.phive.api.artefact.IValidationArtefact;
+import com.helger.phive.api.execute.ValidationContext;
 import com.helger.phive.api.result.ValidationResult;
 import com.helger.phive.api.source.IValidationSource;
 import com.helger.phive.api.validity.EExtendedValidity;
@@ -37,24 +37,44 @@ import com.helger.phive.api.validity.EExtendedValidity;
  * @author Philip Helger
  * @param <SOURCETYPE>
  *        The validation source type to be used.
- * @param <IMPLTYPE>
- *        Implementation type (Since v5.3.1)
  */
 @Immutable
-public abstract class AbstractValidationExecutor <SOURCETYPE extends IValidationSource, IMPLTYPE extends AbstractValidationExecutor <SOURCETYPE, IMPLTYPE>>
-                                                 implements
-                                                 IValidationExecutor <SOURCETYPE>,
-                                                 IGenericImplTrait <IMPLTYPE>
+public abstract class AbstractValidationExecutor <SOURCETYPE extends IValidationSource> implements
+                                                 IValidationExecutor <SOURCETYPE>
 {
   private final IValidationArtefact m_aValidationArtefact;
-  private boolean m_bStopValidationOnError;
+  private final boolean m_bStopValidationOnError;
 
-  public AbstractValidationExecutor (@NonNull final IValidationArtefact aValidationArtefact)
+  /**
+   * Constructor using the "stop validation on error" default of the validation type.
+   *
+   * @param aValidationArtefact
+   *        The validation artefact. May not be <code>null</code>.
+   */
+  protected AbstractValidationExecutor (@NonNull final IValidationArtefact aValidationArtefact)
+  {
+    this (aValidationArtefact,
+          ValueEnforcer.notNull (aValidationArtefact, "ValidationArtefact")
+                       .getValidationType ()
+                       .isStopValidationOnError ());
+  }
+
+  /**
+   * Constructor
+   *
+   * @param aValidationArtefact
+   *        The validation artefact. May not be <code>null</code>.
+   * @param bStopValidationOnError
+   *        <code>true</code> to stop the validation if this executor finds an error.
+   * @since 13.0.0
+   */
+  protected AbstractValidationExecutor (@NonNull final IValidationArtefact aValidationArtefact,
+                                        final boolean bStopValidationOnError)
   {
     ValueEnforcer.notNull (aValidationArtefact, "ValidationArtefact");
 
     m_aValidationArtefact = aValidationArtefact;
-    m_bStopValidationOnError = aValidationArtefact.getValidationType ().isStopValidationOnError ();
+    m_bStopValidationOnError = bStopValidationOnError;
   }
 
   @NonNull
@@ -69,25 +89,24 @@ public abstract class AbstractValidationExecutor <SOURCETYPE extends IValidation
   }
 
   /**
-   * Set the "stop on validation" flag for this executor. If the flag is set, no further validation
-   * will be performed.
+   * Create the result of an executed validation layer. The validity is determined with the validity
+   * determinator of the context.
    *
-   * @param bStopValidationOnError
-   *        <code>true</code> to stop validation on error, <code>false</code> to continue anyway.
-   * @return this for chaining
+   * @param aErrorList
+   *        The errors found. May not be <code>null</code>.
+   * @param aContext
+   *        The validation context. May not be <code>null</code>.
+   * @param aDuration
+   *        The duration of the validation. May not be <code>null</code>.
+   * @return The new result. Never <code>null</code>.
+   * @since 13.0.0
    */
   @NonNull
-  public final IMPLTYPE setStopValidationOnError (final boolean bStopValidationOnError)
-  {
-    m_bStopValidationOnError = bStopValidationOnError;
-    return thisAsT ();
-  }
-
-  @NonNull
   protected final ValidationResult createValidationResult (@NonNull final IErrorList aErrorList,
-                                                           @NonNull final EExtendedValidity eValidity,
+                                                           @NonNull final ValidationContext aContext,
                                                            @NonNull final Duration aDuration)
   {
+    final EExtendedValidity eValidity = aContext.validityDeterminator ().getValidity (this, aErrorList);
     return new ValidationResult (m_aValidationArtefact, aErrorList, eValidity, aDuration);
   }
 
@@ -98,7 +117,7 @@ public abstract class AbstractValidationExecutor <SOURCETYPE extends IValidation
       return true;
     if (o == null || !getClass ().equals (o.getClass ()))
       return false;
-    final AbstractValidationExecutor <?, ?> rhs = (AbstractValidationExecutor <?, ?>) o;
+    final AbstractValidationExecutor <?> rhs = (AbstractValidationExecutor <?>) o;
     return m_aValidationArtefact.equals (rhs.m_aValidationArtefact) &&
            m_bStopValidationOnError == rhs.m_bStopValidationOnError;
   }

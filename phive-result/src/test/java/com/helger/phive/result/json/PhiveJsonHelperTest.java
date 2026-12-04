@@ -17,6 +17,7 @@
 package com.helger.phive.result.json;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
@@ -47,7 +48,8 @@ import com.helger.phive.api.executorset.ValidationExecutorSet;
 import com.helger.phive.api.executorset.ValidationExecutorSetRegistry;
 import com.helger.phive.api.executorset.status.ValidationExecutorSetStatus;
 import com.helger.phive.api.result.ValidationResultList;
-import com.helger.phive.api.validity.IValidityDeterminator;
+import com.helger.phive.result.CPhiveResult;
+import com.helger.phive.result.PhiveResultCreator;
 import com.helger.phive.result.exception.PhiveRestoredException;
 import com.helger.phive.xml.source.IValidationSourceXML;
 import com.helger.phive.xml.source.ValidationSourceXML;
@@ -68,10 +70,12 @@ public final class PhiveJsonHelperTest
     final IJsonObject aObj = new JsonObject ();
     PhiveJsonHelper.applyGlobalError (aObj, "My error", 123);
     final String sJson = aObj.getAsJsonString ();
-    assertEquals ("{\"success\":false," +
+    assertEquals ("{\"formatVersion\":\"2.0\"," +
+                  "\"validity\":\"invalid\"," +
+                  "\"success\":false," +
                   "\"interrupted\":false," +
                   "\"mostSevereErrorLevel\":\"ERROR\"," +
-                  "\"results\":[{\"success\":\"FALSE\",\"validity\":\"invalid\",\"artifactType\":\"input-parameter\",\"artifactPath\":\"none\",\"items\":[{\"errorLevel\":\"ERROR\",\"errorText\":\"My error\"}],\"durationMS\":123}]," +
+                  "\"results\":[{\"validity\":\"invalid\",\"artifactType\":\"input-parameter\",\"artifactPath\":\"none\",\"items\":[{\"errorLevel\":\"ERROR\",\"errorText\":\"My error\"}],\"durationMS\":123}]," +
                   "\"durationMS\":123}",
                   sJson);
   }
@@ -91,12 +95,15 @@ public final class PhiveJsonHelperTest
                                                           .setValidationDuration (Duration.ofMillis (123));
     PhiveJsonHelper.applyValidationResultList (aObj, aVES, aVRL, aDisplayLocale);
     final String sJson = aObj.getAsJsonString ();
-    assertEquals ("{\"validationDateTime\":\"" +
+    assertEquals ("{\"formatVersion\":\"2.0\"," +
+                  "\"validationDateTime\":\"" +
                   PDTWebDateHelper.getAsStringXSD (aVRL.getValidationDateTime ()) +
                   "\",\"ves\":{\"vesid\":\"group:art:1\",\"name\":\"name\",\"deprecated\":false,\"status\":{\"lastModification\":\"" +
                   PDTWebDateHelper.getAsStringXSD (aNow) +
                   "\",\"type\":\"valid\"}}," +
-                  "\"success\":true," +
+                  // No result at all is not a success
+                  "\"validity\":\"unclear\"," +
+                  "\"success\":false," +
                   "\"interrupted\":false," +
                   "\"mostSevereErrorLevel\":\"SUCCESS\"," +
                   "\"results\":[]," +
@@ -117,15 +124,15 @@ public final class PhiveJsonHelperTest
     aRegistry.registerValidationExecutorSet (aVES);
 
     // Validate
-    final ValidationResultList aVRL = ValidationExecutionManager.executeValidation (IValidityDeterminator.createDefault (),
-                                                                                    aVES,
+    final ValidationResultList aVRL = ValidationExecutionManager.executeValidation (aVES,
                                                                                     ValidationSourceXML.create (new ClassPathResource ("test/schema1.xml")));
     assertTrue (aVRL.containsAtLeastOneError ());
 
-    // To JSON
+    // To JSON - with the content of the validation source, so that it can be restored
     final Locale aDisplayLocale = Locale.US;
-    final IJsonObject aObj = new JsonObject ();
-    PhiveJsonHelper.applyValidationResultList (aObj, aVES, aVRL, aDisplayLocale);
+    final IJsonObject aObj = PhiveJsonCodec.getAsJson (new PhiveResultCreator ().ves (aVES)
+                                                                                .includeValidationSourcePayload (true)
+                                                                                .create (aVRL, aDisplayLocale));
 
     // And back
     final IValidationExecutorSet <IValidationSourceXML> aVES2 = PhiveJsonHelper.getAsVES (aRegistry, aObj);
@@ -139,13 +146,43 @@ public final class PhiveJsonHelperTest
     assertEquals (1, aVRL.size ());
     assertEquals (aVRL.get (0).getErrorList ().size (), aVRL2.get (0).getErrorList ().size ());
 
+    // The validation source was restored from the payload
+    assertNotNull (aVRL2.getValidationSource ());
+
     // and forth
-    final IJsonObject aObj2 = new JsonObject ();
-    PhiveJsonHelper.applyValidationResultList (aObj2, aVES2, aVRL2, aDisplayLocale);
+    final IJsonObject aObj2 = PhiveJsonCodec.getAsJson (new PhiveResultCreator ().ves (aVES2)
+                                                                                 .includeValidationSourcePayload (true)
+                                                                                 .create (aVRL2, aDisplayLocale));
 
     assertEquals (aObj.getAsJsonString (JsonWriterSettings.DEFAULT_SETTINGS_FORMATTED),
                   aObj2.getAsJsonString (JsonWriterSettings.DEFAULT_SETTINGS_FORMATTED));
     TestHelper.testDefaultImplementationWithEqualContentObject (aObj, aObj2);
+  }
+
+  @Test
+  public void testValidationResultsWithoutItems () throws DVRVersionException
+  {
+    final DVRCoordinate aVESID = DVRCoordinate.create ("group", "art", "1.0");
+    final ValidationExecutorSet <IValidationSourceXML> aVES = new ValidationExecutorSet <> (aVESID,
+                                                                                            "name",
+                                                                                            ValidationExecutorSetStatus.createValidNow ());
+    aVES.addExecutor (ValidationExecutorXSD.create (new ClassPathResource ("test/schema1.xsd")));
+    final ValidationResultList aVRL = ValidationExecutionManager.executeValidation (aVES,
+                                                                                    ValidationSourceXML.create (new ClassPathResource ("test/schema1.xml")));
+    final IJsonObject aObj = new JsonObject ();
+    PhiveJsonHelper.applyValidationResultList (aObj, aVES, aVRL, Locale.US);
+    // By default the source is described without its content
+    assertTrue (aObj.getAsObject (CPhiveResult.VALIDATION_SOURCE).containsKey (CPhiveResult.SOURCE_TYPE_ID));
+    assertFalse (aObj.getAsObject (CPhiveResult.VALIDATION_SOURCE).containsKey (CPhiveResult.PAYLOAD_BASE64));
+
+    // Remove the items of the result
+    aObj.getAsArray (CPhiveResult.RESULTS).getObjectAtIndex (0).removeKey (CPhiveResult.ITEMS);
+
+    // Previously a NullPointerException
+    final ValidationResultList aVRL2 = PhiveJsonHelper.getAsValidationResultList (aObj);
+    assertNotNull (aVRL2);
+    assertEquals (1, aVRL2.size ());
+    assertTrue (aVRL2.get (0).getErrorList ().isEmpty ());
   }
 
   @Test
@@ -154,8 +191,9 @@ public final class PhiveJsonHelperTest
     final Exception ex = new IllegalArgumentException ("bla foo");
 
     // to Json
-    final IJsonObject aObj = PhiveJsonHelper.getJsonStackTrace (ex);
+    final IJsonObject aObj = PhiveJsonCodec.getAsJson (PhiveResultCreator.createException (ex));
     assertNotNull (aObj);
+    assertEquals ("java.lang.IllegalArgumentException", aObj.getAsString (CPhiveResult.EXCEPTION_CLASS));
   }
 
   @Test
