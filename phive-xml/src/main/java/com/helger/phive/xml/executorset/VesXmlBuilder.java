@@ -429,13 +429,13 @@ public class VesXmlBuilder
    */
   @NonNull
   private static IValidationExecutor <IValidationSourceXML> _applyCustomErrorLevelsRecursive (@NonNull final IValidationExecutor <IValidationSourceXML> aVE,
-                                                                                               @NonNull final ICommonsMap <String, CustomErrorDetails> aCustomErrorLevels)
+                                                                                              @NonNull final ICommonsMap <String, CustomErrorDetails> aCustomErrorLevels)
   {
     return switch (aVE)
     {
       case final ValidationExecutorSchematron aSch -> aSch.getWithCustomErrorDetails (aCustomErrorLevels);
       case final ValidationExecutorPartial aPartial -> aPartial.getWithWrappedExecutor (_applyCustomErrorLevelsRecursive (aPartial.getWrappedExecutor (),
-                                                                                                                     aCustomErrorLevels));
+                                                                                                                          aCustomErrorLevels));
       default -> aVE;
     };
   }

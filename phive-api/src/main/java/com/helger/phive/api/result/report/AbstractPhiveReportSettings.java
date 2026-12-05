@@ -56,8 +56,8 @@ public abstract class AbstractPhiveReportSettings <IMPLTYPE extends AbstractPhiv
    * other errors. The test column of a layer is only shown, if at least one error has a test.
    */
   public static final BiFunction <IError, Locale, String> DEFAULT_ERROR_TEST_EXTRACTOR = (aError,
-                                                                                         aLocale) -> aError instanceof final SVRLResourceError aSVRLError ? aSVRLError.getTest ()
-                                                                                                                                                         : null;
+                                                                                          aLocale) -> aError instanceof final SVRLResourceError aSVRLError ? aSVRLError.getTest ()
+                                                                                                                                                           : null;
 
   private final Locale m_aDisplayLocale;
   private IValidationExecutorSet <?> m_aVES;

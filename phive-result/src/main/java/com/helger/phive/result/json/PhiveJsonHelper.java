@@ -38,10 +38,10 @@ import com.helger.phive.result.PhiveResultRestorer;
 import com.helger.phive.result.model.PhiveResult;
 
 /**
- * A utility class to create a common JSON representation of a PHIVE result and to read it
- * back. This is a facade on {@link PhiveResultCreator}, {@link PhiveJsonCodec} and
- * {@link PhiveResultRestorer} - use them directly for more control (e.g. to contain the content
- * of the validation source or the metadata of the source document).
+ * A utility class to create a common JSON representation of a PHIVE result and to read it back.
+ * This is a facade on {@link PhiveResultCreator}, {@link PhiveJsonCodec} and
+ * {@link PhiveResultRestorer} - use them directly for more control (e.g. to contain the content of
+ * the validation source or the metadata of the source document).
  *
  * @author Philip Helger
  * @since 5.2.5
@@ -117,7 +117,8 @@ public final class PhiveJsonHelper
                                                 @NonNull final Locale aDisplayLocale)
   {
     ValueEnforcer.notNull (aResponse, "Response");
-    PhiveJsonCodec.applyTo (aResponse, new PhiveResultCreator ().ves (aVES).create (aValidationResultList, aDisplayLocale));
+    PhiveJsonCodec.applyTo (aResponse,
+                            new PhiveResultCreator ().ves (aVES).create (aValidationResultList, aDisplayLocale));
   }
 
   /**
@@ -184,8 +185,9 @@ public final class PhiveJsonHelper
                                                                 @NonNull final IValidationSourceRestorer aValidationSourceRestorer)
   {
     final PhiveResult aResult = PhiveJsonCodec.read (aJson);
-    return aResult == null ? null : PhiveResultRestorer.getAsValidationResultList (aResult,
-                                                                                    aValidationTypeResolver,
-                                                                                    aValidationSourceRestorer);
+    return aResult == null ? null
+                           : PhiveResultRestorer.getAsValidationResultList (aResult,
+                                                                            aValidationTypeResolver,
+                                                                            aValidationSourceRestorer);
   }
 }

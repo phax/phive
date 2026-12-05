@@ -26,8 +26,8 @@ import com.helger.base.enforce.ValueEnforcer;
 import com.helger.phive.api.validity.IValidityDeterminator;
 
 /**
- * The settings of a single validation run, that are passed to all validation executors. This is
- * the counterpart of the immutable executors, that contain the settings of the rules.
+ * The settings of a single validation run, that are passed to all validation executors. This is the
+ * counterpart of the immutable executors, that contain the settings of the rules.
  *
  * @param locale
  *        The locale to use for error messages if applicable. May be <code>null</code> in which case
@@ -87,8 +87,8 @@ public record ValidationContext (@Nullable Locale locale,
   }
 
   /**
-   * @return A new context with the system default locale, the system clock and the default
-   *         validity determinator. Never <code>null</code>.
+   * @return A new context with the system default locale, the system clock and the default validity
+   *         determinator. Never <code>null</code>.
    * @see IValidityDeterminator#createDefault()
    */
   @NonNull

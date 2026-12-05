@@ -60,7 +60,9 @@ public final class InMemoryZipContentTest
   }
 
   @NonNull
-  private static ErrorList _readError (final byte @NonNull [] aZip, final long nMaxUnzippedSize, final int nMaxEntryCount)
+  private static ErrorList _readError (final byte @NonNull [] aZip,
+                                       final long nMaxUnzippedSize,
+                                       final int nMaxEntryCount)
   {
     final ErrorList aErrorList = new ErrorList ();
     assertNull (InMemoryZipContent.readZip (new NonBlockingByteArrayInputStream (aZip),
@@ -120,16 +122,16 @@ public final class InMemoryZipContentTest
   public void testErrors () throws IOException
   {
     assertTrue (_readError ("not a zip".getBytes (StandardCharsets.UTF_8), 100, 10).toString ()
-                                                                                .contains ("Test ZIP is not a ZIP archive"));
+                                                                                   .contains ("Test ZIP is not a ZIP archive"));
 
     // Both names unify to "/dir/a.txt"
     assertTrue (_readError (_zip ("dir/a.txt", "a", "dir\\a.txt", "a"), 100, 10).toString ()
-                                                                              .contains ("Test ZIP contains the entry '/dir/a.txt' more than once"));
+                                                                                .contains ("Test ZIP contains the entry '/dir/a.txt' more than once"));
 
     assertTrue (_readError (_zip ("a.txt", "a", "b.txt", "b"), 100, 1).toString ()
-                                                                    .contains ("Test ZIP contains more than 1 entries"));
+                                                                      .contains ("Test ZIP contains more than 1 entries"));
 
     assertTrue (_readError (_zip ("a.txt", "aaa"), 2, 10).toString ()
-                                                       .contains ("Test ZIP exceeds maximum unzipped size of"));
+                                                         .contains ("Test ZIP exceeds maximum unzipped size of"));
   }
 }

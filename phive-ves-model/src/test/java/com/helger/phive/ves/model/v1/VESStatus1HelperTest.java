@@ -122,7 +122,8 @@ public final class VESStatus1HelperTest
     final IValidationExecutorSetStatus aStatus = VESStatus1Helper.convert (_createStatus ("a b"), aErrorList);
     assertNull (aStatus.getReplacementVESID ());
     assertTrue (aErrorList.toString (),
-                aErrorList.toString ().contains ("The replacement VESID 'com.helger.phive.test:new:2.0:a b' is invalid"));
+                aErrorList.toString ()
+                          .contains ("The replacement VESID 'com.helger.phive.test:new:2.0:a b' is invalid"));
 
     assertNull (VESStatus1Helper.convert (_createStatus ("a b")).getReplacementVESID ());
   }

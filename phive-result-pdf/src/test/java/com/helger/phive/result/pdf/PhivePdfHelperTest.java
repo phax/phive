@@ -81,9 +81,9 @@ public final class PhivePdfHelperTest
   private static ValidationSourceDocument _createSourceDocument ()
   {
     return ValidationSourceDocument.create (SOURCE_DATA.getBytes (StandardCharsets.UTF_8),
-                                         "invoice.xml",
-                                         "application/xml",
-                                         "The validated document");
+                                            "invoice.xml",
+                                            "application/xml",
+                                            "The validated document");
   }
 
   @Nullable
@@ -105,8 +105,8 @@ public final class PhivePdfHelperTest
   }
 
   @NonNull
-  private static String _getEmbeddedFileMimeType (final byte @NonNull [] aPdf, @NonNull final String sName)
-                                                                                                           throws Exception
+  private static String _getEmbeddedFileMimeType (final byte @NonNull [] aPdf,
+                                                  @NonNull final String sName) throws Exception
   {
     try (final PDDocument aDoc = Loader.loadPDF (aPdf))
     {
@@ -114,8 +114,8 @@ public final class PhivePdfHelperTest
     }
   }
 
-  private static byte @NonNull [] _getEmbeddedFileContent (final byte @NonNull [] aPdf, @NonNull final String sName)
-                                                                                                                    throws Exception
+  private static byte @NonNull [] _getEmbeddedFileContent (final byte @NonNull [] aPdf,
+                                                           @NonNull final String sName) throws Exception
   {
     try (final PDDocument aDoc = Loader.loadPDF (aPdf))
     {
@@ -380,9 +380,9 @@ public final class PhivePdfHelperTest
   {
     // The explicitly added file wins, the PDF is still created
     final byte [] aPdf = _render (new PhivePdfHelper (Locale.US).validationSourceDocument (ValidationSourceDocument.create (SOURCE_DATA.getBytes (StandardCharsets.UTF_8),
-                                                                                                                        "source.xml",
-                                                                                                                        "application/xml",
-                                                                                                                        null))
+                                                                                                                            "source.xml",
+                                                                                                                            "application/xml",
+                                                                                                                            null))
                                                                 .addAssociatedFile (_createSourceFile ())
                                                                 .pdfALevel (EPdfALevel.PDF_A_3B),
                                   _createEmptyVRL (),
@@ -442,9 +442,9 @@ public final class PhivePdfHelperTest
 
     // PDF/A-3 without file name: embedded with the default name, no file name row
     aPdf = _render (new PhivePdfHelper (Locale.US).validationSourceDocument (ValidationSourceDocument.create (SOURCE_DATA.getBytes (StandardCharsets.UTF_8),
-                                                                                                          null,
-                                                                                                          "application/xml",
-                                                                                                          null))
+                                                                                                              null,
+                                                                                                              "application/xml",
+                                                                                                              null))
                                                   .pdfALevel (EPdfALevel.PDF_A_3B),
                     _createEmptyVRL (),
                     "source-document-no-name");
@@ -457,7 +457,9 @@ public final class PhivePdfHelperTest
 
     // PDF/A-2: box only, PDF/A-2 does not allow arbitrary embedded files
     aPdf = _render (new PhivePdfHelper (Locale.US).validationSourceDocument (_createSourceDocument ())
-                                                  .pdfALevel (EPdfALevel.PDF_A_2B), _createEmptyVRL (), "source-document-pdfa2");
+                                                  .pdfALevel (EPdfALevel.PDF_A_2B),
+                    _createEmptyVRL (),
+                    "source-document-pdfa2");
     assertTrue (_getText (aPdf).contains ("Source Document"));
     assertFalse (_hasEmbeddedFile (aPdf, "invoice.xml"));
 
@@ -521,7 +523,10 @@ public final class PhivePdfHelperTest
   @Test
   public void testSourceDocumentReplaced ()
   {
-    final ValidationSourceDocument aOther = ValidationSourceDocument.create (new byte [] { 1 }, "o.xml", "application/xml", null);
+    final ValidationSourceDocument aOther = ValidationSourceDocument.create (new byte [] { 1 },
+                                                                             "o.xml",
+                                                                             "application/xml",
+                                                                             null);
     assertEquals (aOther,
                   new PhivePdfHelper (Locale.US).validationSourceDocument (_createSourceDocument ())
                                                 .validationSourceDocument (aOther)

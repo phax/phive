@@ -51,6 +51,7 @@ public final class ValidationResultList implements ICommonsIterable <ValidationR
   private final IValidationSource m_aSource;
   private final OffsetDateTime m_aValidationDT;
   private Duration m_aValidationDuration;
+
   /**
    * By default assume it is valid. Each ValidationResult added may change this.
    */

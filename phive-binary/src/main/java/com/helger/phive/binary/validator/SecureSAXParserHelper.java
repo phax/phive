@@ -81,9 +81,7 @@ final class SecureSAXParserHelper
    *         if the JDK parser does not support a security setting
    */
   static void parse (@NonNull final InputStream aIS,
-                     @NonNull final DefaultHandler aHandler) throws IOException,
-                                                             SAXException,
-                                                             ParserConfigurationException
+                     @NonNull final DefaultHandler aHandler) throws IOException, SAXException, ParserConfigurationException
   {
     // Use the reader directly: SAXParser.parse (InputSource, DefaultHandler) would replace the
     // entity resolver with the handler
@@ -92,8 +90,8 @@ final class SecureSAXParserHelper
     aReader.setDTDHandler (aHandler);
     aReader.setErrorHandler (aHandler);
     // Never resolve anything external, even if a feature is ignored by the parser
-    aReader.setEntityResolver ( (sPublicID,
-                                 sSystemID) -> new InputSource (new NonBlockingByteArrayInputStream (new byte [0])));
+    aReader.setEntityResolver ((sPublicID, sSystemID) -> new InputSource (new NonBlockingByteArrayInputStream (
+                                                                                                               new byte [0])));
     aReader.parse (new InputSource (aIS));
   }
 }

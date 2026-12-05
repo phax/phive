@@ -126,9 +126,8 @@ public class PhiveResultCreator
 
   /**
    * @param a
-   *        The source document, whose metadata (file name, MIME type, description, size and
-   *        SHA-256 hash) should be contained. The content is not contained. May be
-   *        <code>null</code>.
+   *        The source document, whose metadata (file name, MIME type, description, size and SHA-256
+   *        hash) should be contained. The content is not contained. May be <code>null</code>.
    * @return this for chaining
    */
   @NonNull
@@ -284,7 +283,8 @@ public class PhiveResultCreator
     final EExtendedValidity eOverallValidity = aValidationResultList.getOverallValidity ();
     return new PhiveResult (CPhiveResult.FORMAT_VERSION,
                             aValidationResultList.getValidationDateTime (),
-                            m_bIncludeValidationSource && aValidationResultList.hasValidationSource () ? createValidationSource (aValidationResultList.getValidationSource (),
+                            m_bIncludeValidationSource && aValidationResultList.hasValidationSource ()
+                                                                                                       ? createValidationSource (aValidationResultList.getValidationSource (),
                                                                                                                                  m_bIncludeValidationSourcePayload)
                                                                                                        : null,
                             m_aSourceDocument == null ? null : PhiveResultSourceDocument.create (m_aSourceDocument),
@@ -295,7 +295,7 @@ public class PhiveResultCreator
                             PhiveResultHelper.getErrorLevelValue (aSummary.getMostSevereErrorLevel ()),
                             aLayers,
                             aValidationResultList.hasValidationDuration () ? Long.valueOf (aValidationResultList.getValidationDuration ()
-                                                                                                                 .toMillis ())
+                                                                                                                .toMillis ())
                                                                            : null);
   }
 

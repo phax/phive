@@ -31,8 +31,8 @@ import com.helger.io.resource.IReadableResource;
 
 /**
  * This class describes a simple test file: the path where it resides and the validation ID to be
- * used. It is part of the main code on purpose, because it is used by the test code of the
- * projects that provide validation rules (like phive-rules).
+ * used. It is part of the main code on purpose, because it is used by the test code of the projects
+ * that provide validation rules (like phive-rules).
  *
  * @author Philip Helger
  */

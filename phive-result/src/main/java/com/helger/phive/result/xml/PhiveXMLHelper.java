@@ -39,10 +39,10 @@ import com.helger.phive.result.model.PhiveResult;
 import com.helger.xml.microdom.IMicroElement;
 
 /**
- * A utility class to create a common XML representation of a PHIVE result and to read it
- * back. This is a facade on {@link PhiveResultCreator}, {@link PhiveXMLCodec} and
- * {@link PhiveResultRestorer} - use them directly for more control (e.g. to contain the content
- * of the validation source or the metadata of the source document).
+ * A utility class to create a common XML representation of a PHIVE result and to read it back. This
+ * is a facade on {@link PhiveResultCreator}, {@link PhiveXMLCodec} and {@link PhiveResultRestorer}
+ * - use them directly for more control (e.g. to contain the content of the validation source or the
+ * metadata of the source document).
  *
  * @author Philip Helger
  * @since 10.0.3
@@ -118,7 +118,8 @@ public final class PhiveXMLHelper
                                                 @NonNull final Locale aDisplayLocale)
   {
     ValueEnforcer.notNull (aResponse, "Response");
-    PhiveXMLCodec.applyTo (aResponse, new PhiveResultCreator ().ves (aVES).create (aValidationResultList, aDisplayLocale));
+    PhiveXMLCodec.applyTo (aResponse,
+                           new PhiveResultCreator ().ves (aVES).create (aValidationResultList, aDisplayLocale));
   }
 
   /**
@@ -205,8 +206,9 @@ public final class PhiveXMLHelper
                                                                 @NonNull final IValidationSourceRestorer aValidationSourceRestorer)
   {
     final PhiveResult aResult = PhiveXMLCodec.read (aElement);
-    return aResult == null ? null : PhiveResultRestorer.getAsValidationResultList (aResult,
-                                                                                    aValidationTypeResolver,
-                                                                                    aValidationSourceRestorer);
+    return aResult == null ? null
+                           : PhiveResultRestorer.getAsValidationResultList (aResult,
+                                                                            aValidationTypeResolver,
+                                                                            aValidationSourceRestorer);
   }
 }

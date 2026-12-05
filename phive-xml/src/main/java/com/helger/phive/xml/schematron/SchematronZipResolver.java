@@ -190,8 +190,8 @@ public class SchematronZipResolver
   }
 
   /**
-   * Set the maximum allowed number of entries of the ZIP file. This is a safeguard against ZIP files
-   * with a huge number of (small) entries, because all entries are kept in memory.
+   * Set the maximum allowed number of entries of the ZIP file. This is a safeguard against ZIP
+   * files with a huge number of (small) entries, because all entries are kept in memory.
    *
    * @param nMaxZipEntryCount
    *        The maximum number of entries. Must be &gt; 0.
@@ -245,8 +245,9 @@ public class SchematronZipResolver
     try
     {
       // Read and resolve all includes
-      final PSSchema aSchema = new PSReader (aMainRes, aErrorHandler, null).setSchematronIncludeResolver (new ZipIncludeResolver (aZipContent))
-                                                                            .readSchema ();
+      final PSSchema aSchema = new PSReader (aMainRes, aErrorHandler, null).setSchematronIncludeResolver (
+                                                                                                          new ZipIncludeResolver (aZipContent))
+                                                                           .readSchema ();
       if (aLocalErrorList.containsNoError ())
       {
         // Resolve abstract patterns etc.

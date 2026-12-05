@@ -136,8 +136,10 @@ public final class VESRequirementResolverTest
                           VESLoaderConfig.builder ()
                                          .useEagerRequirementLoading (bEager)
                                          .requirementResolver (aResolver)
-                                         .build ()).loadVESFromRepo (DVRCoordinate.parseOrNull (GROUP_ID + ":" + sArtifactID + ":1.0"),
-                                                    aErrorList);
+                                         .build ()).loadVESFromRepo (DVRCoordinate.parseOrNull (GROUP_ID +
+                                                                                                ":" +
+                                                                                                sArtifactID +
+                                                                                                ":1.0"), aErrorList);
   }
 
   @NonNull
@@ -240,8 +242,7 @@ public final class VESRequirementResolverTest
 
     // The executor of the caller is unchanged
     final IValidationSourceXML aSource = ValidationSourceXML.create (null, DOMReader.readXMLDOM (XML_INVALID));
-    final ValidationResultList aResults = ValidationExecutionManager.executeValidation (s_aBuiltinVES,
-                                                                                        aSource);
+    final ValidationResultList aResults = ValidationExecutionManager.executeValidation (s_aBuiltinVES, aSource);
     assertTrue (_containsError (aResults.get (0), "BI-01", EErrorLevel.ERROR));
   }
 

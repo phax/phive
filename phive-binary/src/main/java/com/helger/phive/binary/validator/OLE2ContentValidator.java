@@ -181,9 +181,7 @@ public class OLE2ContentValidator implements IPhiveContentValidator
     final long nDIFATSectorCount = _getUInt32 (aData, 72);
     while (aFATSectors.size () < nFATSectorCount)
     {
-      if (nDIFATSector > MAX_REGULAR_SECTOR ||
-          nDIFATSector >= nSectorCount ||
-          ++nDIFATSectorsRead > nDIFATSectorCount)
+      if (nDIFATSector > MAX_REGULAR_SECTOR || nDIFATSector >= nSectorCount || ++nDIFATSectorsRead > nDIFATSectorCount)
         return null;
       final long nOffset = (nDIFATSector + 1) * nSectorSize;
       for (int i = 0; i < nEntriesPerDIFATSector && aFATSectors.size () < nFATSectorCount; ++i)
@@ -195,8 +193,7 @@ public class OLE2ContentValidator implements IPhiveContentValidator
   }
 
   /**
-   * @return The offsets of all directory sectors, or <code>null</code> if the chain is
-   *         inconsistent
+   * @return The offsets of all directory sectors, or <code>null</code> if the chain is inconsistent
    */
   private static ICommonsList <Long> _readDirectorySectorOffsets (@NonNull final CompoundFile aCF)
   {

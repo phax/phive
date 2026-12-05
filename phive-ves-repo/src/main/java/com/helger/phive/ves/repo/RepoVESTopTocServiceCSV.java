@@ -259,8 +259,7 @@ public class RepoVESTopTocServiceCSV implements IRepoVESTopTocService
     final IRepoStorageReadItem aItem = m_aRepo.read (RSK_TOP_TOC);
     if (aItem != null)
     {
-      try (final CSVReader aCSVReader = new CSVReader (aItem.getContent ()
-                                                            .getBufferedReader (m_aCharset)))
+      try (final CSVReader aCSVReader = new CSVReader (aItem.getContent ().getBufferedReader (m_aCharset)))
       {
         aCSVReader.<Exception> forEachThrowing (aLine -> {
           if (aLine.size () != 5)

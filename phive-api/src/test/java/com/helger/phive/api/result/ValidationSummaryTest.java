@@ -45,10 +45,7 @@ import com.helger.phive.api.validity.EExtendedValidity;
  */
 public final class ValidationSummaryTest
 {
-  private static final IValidationType VT = new ValidationType ("mock",
-                                                                EValidationBaseType.PDF,
-                                                                "Mock VT",
-                                                                false);
+  private static final IValidationType VT = new ValidationType ("mock", EValidationBaseType.PDF, "Mock VT", false);
 
   @NonNull
   private static IValidationArtefact _createVA ()

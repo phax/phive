@@ -57,7 +57,6 @@ public final class PhiveResultHelper
   public static final String VALUE_ERRORLEVEL_WARN = "WARN";
   public static final String VALUE_ERRORLEVEL_ERROR = "ERROR";
 
-
   private static final Logger LOGGER = LoggerFactory.getLogger (PhiveResultHelper.class);
 
   private PhiveResultHelper ()

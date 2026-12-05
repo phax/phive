@@ -42,8 +42,8 @@ import com.helger.phive.api.source.IValidationSource;
  * The validated source document of a validation report: an optional file name, the MIME type, an
  * optional description, the size and the SHA-256 hash of the content. These values are shown in the
  * human readable reports (HTML and PDF). The content itself is not kept in memory: only an optional
- * reference to it ({@link #getContent()}) is kept, so that the PDF report can embed it. The size and
- * the hash are calculated when the object is created.
+ * reference to it ({@link #getContent()}) is kept, so that the PDF report can embed it. The size
+ * and the hash are calculated when the object is created.
  *
  * @author Philip Helger
  * @since 13.0.0
@@ -65,8 +65,8 @@ public final class ValidationSourceDocument
   private final IHasInputStream m_aContent;
 
   /**
-   * Constructor for already known values. Use the static <code>create...</code> methods to calculate
-   * the size and the hash from the content.
+   * Constructor for already known values. Use the static <code>create...</code> methods to
+   * calculate the size and the hash from the content.
    *
    * @param sFileName
    *        The optional file name of the source document. May be <code>null</code>.
@@ -164,9 +164,9 @@ public final class ValidationSourceDocument
   }
 
   /**
-   * @return The reference to the content, that can be read multiple times. May be
-   *         <code>null</code> if the content is not available. The content is only read when it is
-   *         needed, e.g. to embed it into a PDF.
+   * @return The reference to the content, that can be read multiple times. May be <code>null</code>
+   *         if the content is not available. The content is only read when it is needed, e.g. to
+   *         embed it into a PDF.
    */
   @Nullable
   public IHasInputStream getContent ()
@@ -222,8 +222,8 @@ public final class ValidationSourceDocument
 
   /**
    * Create a source document from a byte array. Size and hash are calculated immediately. The byte
-   * array is not copied and must not be modified afterwards, because it is referenced as the content
-   * to embed into a PDF.
+   * array is not copied and must not be modified afterwards, because it is referenced as the
+   * content to embed into a PDF.
    *
    * @param aContent
    *        The content of the source document. May not be <code>null</code>.

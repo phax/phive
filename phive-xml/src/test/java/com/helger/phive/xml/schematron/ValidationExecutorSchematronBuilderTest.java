@@ -166,7 +166,7 @@ public class ValidationExecutorSchematronBuilderTest
 
     // Add a prerequisite with a namespace prefix to a derived executor
     final ValidationExecutorSchematron aDerived = new ValidationExecutorSchematronBuilder (aOriginal).prerequisiteXPath ("/a:root")
-                                                                                                    .build ();
+                                                                                                     .build ();
     assertEquals (aNSCtx, aDerived.getNamespaceContext ());
     assertEquals (aNSCtx, aDerived.getPrerequisite ().getNamespaceContext ());
     assertTrue (aDerived.getPrerequisite ().isFulfilled (DOMReader.readXMLDOM ("<root xmlns='urn:a' />")));
@@ -213,11 +213,11 @@ public class ValidationExecutorSchematronBuilderTest
     assertTrue (aExec.isCacheArtefact ());
 
     final ValidationExecutorSet <IValidationSourceXML> aBase = ValidationExecutorSet.create (DVRCoordinate.create ("g",
-                                                                                                                  "base",
-                                                                                                                  "1"),
-                                                                                            "Base",
-                                                                                            ValidationExecutorSetStatus.createValidNow (),
-                                                                                            aExec);
+                                                                                                                   "base",
+                                                                                                                   "1"),
+                                                                                             "Base",
+                                                                                             ValidationExecutorSetStatus.createValidNow (),
+                                                                                             aExec);
     final ValidationExecutorSet <IValidationSourceXML> aDerived = ValidationExecutorSet.createDerived (aBase,
                                                                                                        DVRCoordinate.create ("g",
                                                                                                                              "derived",

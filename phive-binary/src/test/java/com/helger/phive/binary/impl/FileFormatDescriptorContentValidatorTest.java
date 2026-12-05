@@ -51,7 +51,8 @@ public final class FileFormatDescriptorContentValidatorTest
   @NonNull
   private static IFileFormatDescriptor _get (@NonNull final String sFileExt)
   {
-    final IFileFormatDescriptor ret = FileFormatRegistry.getInstance ().getFileFormatDescriptorByFileExtension (sFileExt);
+    final IFileFormatDescriptor ret = FileFormatRegistry.getInstance ()
+                                                        .getFileFormatDescriptorByFileExtension (sFileExt);
     assertNotNull (sFileExt, ret);
     return ret;
   }

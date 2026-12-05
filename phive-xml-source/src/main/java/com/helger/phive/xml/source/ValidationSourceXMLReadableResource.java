@@ -83,8 +83,8 @@ public class ValidationSourceXMLReadableResource extends ValidationSourceXML
    * {@inheritDoc} This is the resource, if it can be read multiple times.
    */
   /**
-   * Write the original bytes of the resource, if it can be read multiple times. Otherwise the parsed
-   * DOM is serialised.
+   * Write the original bytes of the resource, if it can be read multiple times. Otherwise the
+   * parsed DOM is serialised.
    */
   @Override
   public void writeTo (@NonNull @WillNotClose final OutputStream aOS) throws IOException

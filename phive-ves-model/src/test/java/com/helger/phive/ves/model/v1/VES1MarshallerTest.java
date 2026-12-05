@@ -95,7 +95,9 @@ public final class VES1MarshallerTest
 
     assertNotNull (m.read (sPrefix + sSuffix));
     // Since 1.0.0 elements of other namespaces are allowed at the end
-    final VesType aVES = m.read (sPrefix + "<x:ext xmlns:x='urn:example'>any</x:ext><x:ext2 xmlns:x='urn:example' />" + sSuffix);
+    final VesType aVES = m.read (sPrefix +
+                                 "<x:ext xmlns:x='urn:example'>any</x:ext><x:ext2 xmlns:x='urn:example' />" +
+                                 sSuffix);
     assertNotNull (aVES);
     assertEquals (2, aVES.getEdifact ().getAny ().size ());
     // But not of the VES namespace

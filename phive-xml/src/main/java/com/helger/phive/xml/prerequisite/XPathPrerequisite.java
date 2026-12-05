@@ -63,8 +63,8 @@ public final class XPathPrerequisite
    *        The XPath expression that must evaluate to a boolean. May neither be <code>null</code>
    *        nor empty.
    * @param aNamespaceContext
-   *        The namespace context to resolve the prefixes of the XPath expression. A copy is
-   *        stored. May be <code>null</code> if the XPath expression uses no namespace prefixes.
+   *        The namespace context to resolve the prefixes of the XPath expression. A copy is stored.
+   *        May be <code>null</code> if the XPath expression uses no namespace prefixes.
    * @throws IllegalArgumentException
    *         if the XPath expression cannot be compiled, e.g. because it uses a namespace prefix
    *         that is not mapped
@@ -83,10 +83,11 @@ public final class XPathPrerequisite
   @NonNull
   private XPathExpression _createXPathExpression ()
   {
-    // Without a namespace context, the JDK XPath silently resolves unknown prefixes to no namespace,
+    // Without a namespace context, the JDK XPath silently resolves unknown prefixes to no
+    // namespace,
     // so that the expression never matches. An empty namespace context makes it fail instead.
     return XPathHelper.createNewXPathExpression (m_aNamespaceContext != null ? m_aNamespaceContext
-                                                                              : new MapBasedNamespaceContext (),
+                                                                             : new MapBasedNamespaceContext (),
                                                  m_sXPath);
   }
 

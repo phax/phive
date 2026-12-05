@@ -36,10 +36,7 @@ import com.helger.unittest.support.TestHelper;
  */
 public final class ValidationArtefactTest
 {
-  private static final IValidationType VT = new ValidationType ("mock",
-                                                                EValidationBaseType.PDF,
-                                                                "Mock VT",
-                                                                false);
+  private static final IValidationType VT = new ValidationType ("mock", EValidationBaseType.PDF, "Mock VT", false);
 
   @Test
   public void testBasic ()

@@ -49,11 +49,11 @@ public final class ValidationExecutorSchematronParameterTest
   // that always passes. Without a phase, all patterns are active.
   private static final IReadableResource SCH_PHASES = new ReadableResourceString ("phases.sch",
                                                                                   "<schema xmlns='http://purl.oclc.org/dsdl/schematron' queryBinding='xslt2'>" +
-                                                                                               "<phase id='failing'><active pattern='pf' /></phase>" +
-                                                                                               "<phase id='passing'><active pattern='pp' /></phase>" +
-                                                                                               "<pattern id='pf'><rule context='/root'><assert id='F' test='false()'>fails</assert></rule></pattern>" +
-                                                                                               "<pattern id='pp'><rule context='/root'><assert id='P' test='true()'>passes</assert></rule></pattern>" +
-                                                                                               "</schema>",
+                                                                                                "<phase id='failing'><active pattern='pf' /></phase>" +
+                                                                                                "<phase id='passing'><active pattern='pp' /></phase>" +
+                                                                                                "<pattern id='pf'><rule context='/root'><assert id='F' test='false()'>fails</assert></rule></pattern>" +
+                                                                                                "<pattern id='pp'><rule context='/root'><assert id='P' test='true()'>passes</assert></rule></pattern>" +
+                                                                                                "</schema>",
                                                                                   StandardCharsets.UTF_8);
 
   // Prebuilt XSLT that reports a failed assertion if the parameter "p" has the value "fail"
@@ -84,20 +84,20 @@ public final class ValidationExecutorSchematronParameterTest
                                                             @Nullable final String sPhase)
   {
     return new ValidationExecutorSchematronBuilder ().validationType (eType)
-                                                      .resource (SCH_PHASES)
-                                                      .cacheSchematron (false)
-                                                      .phase (sPhase)
-                                                      .build ();
+                                                     .resource (SCH_PHASES)
+                                                     .cacheSchematron (false)
+                                                     .phase (sPhase)
+                                                     .build ();
   }
 
   @Test
   public void testPhase ()
   {
     for (final EValidationType eType : new EValidationType [] { EValidationType.SCHEMATRON_PURE_XPATH2,
-                                                                 EValidationType.SCHEMATRON_PURE_XSLT3,
-                                                                 EValidationType.SCHEMATRON_SCH_ISO_XSLT2,
-                                                                 EValidationType.SCHEMATRON_SCHXSLT1_XSLT2,
-                                                                 EValidationType.SCHEMATRON_SCHXSLT2_XSLT3 })
+                                                                EValidationType.SCHEMATRON_PURE_XSLT3,
+                                                                EValidationType.SCHEMATRON_SCH_ISO_XSLT2,
+                                                                EValidationType.SCHEMATRON_SCHXSLT1_XSLT2,
+                                                                EValidationType.SCHEMATRON_SCHXSLT2_XSLT3 })
     {
       // All patterns are active
       ValidationResult aResult = _validate (_createPhase (eType, null));
@@ -136,15 +136,14 @@ public final class ValidationExecutorSchematronParameterTest
   {
     // Parameters are passed to the compilation and the validation and must not break anything
     for (final EValidationType eType : new EValidationType [] { EValidationType.SCHEMATRON_SCH_ISO_XSLT2,
-                                                                 EValidationType.SCHEMATRON_SCHXSLT1_XSLT2,
-                                                                 EValidationType.SCHEMATRON_SCHXSLT2_XSLT3 })
+                                                                EValidationType.SCHEMATRON_SCHXSLT1_XSLT2,
+                                                                EValidationType.SCHEMATRON_SCHXSLT2_XSLT3 })
     {
       final ValidationExecutorSchematron aExecutor = new ValidationExecutorSchematronBuilder ().validationType (eType)
-                                                                                                .resource (SCH_PHASES)
-                                                                                                .phase ("passing")
-                                                                                                .parameter ("p",
-                                                                                                            "fail")
-                                                                                                .build ();
+                                                                                               .resource (SCH_PHASES)
+                                                                                               .phase ("passing")
+                                                                                               .parameter ("p", "fail")
+                                                                                               .build ();
       final ValidationResult aResult = _validate (aExecutor);
       assertTrue (eType + ": " + aResult.getErrorList (), aResult.getErrorList ().containsNoError ());
     }

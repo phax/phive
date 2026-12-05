@@ -106,7 +106,7 @@ public final class PhiveXMLCodec
 
   @NonNull
   public static IMicroElement getAsXML (@NonNull final PhiveResultItem aItem,
-                                       @NonNull @Nonempty final String sElementName)
+                                        @NonNull @Nonempty final String sElementName)
   {
     ValueEnforcer.notNull (aItem, "Item");
     final IMicroElement ret = new MicroElement (NS, sElementName);
@@ -125,7 +125,7 @@ public final class PhiveXMLCodec
 
   @NonNull
   public static IMicroElement getAsXML (@NonNull final PhiveResultSource aSource,
-                                       @NonNull @Nonempty final String sElementName)
+                                        @NonNull @Nonempty final String sElementName)
   {
     ValueEnforcer.notNull (aSource, "Source");
     final IMicroElement ret = new MicroElement (NS, sElementName);
@@ -138,7 +138,7 @@ public final class PhiveXMLCodec
 
   @NonNull
   public static IMicroElement getAsXML (@NonNull final PhiveResultSourceDocument aDoc,
-                                       @NonNull @Nonempty final String sElementName)
+                                        @NonNull @Nonempty final String sElementName)
   {
     ValueEnforcer.notNull (aDoc, "Doc");
     final IMicroElement ret = new MicroElement (NS, sElementName);
@@ -152,7 +152,7 @@ public final class PhiveXMLCodec
 
   @NonNull
   public static IMicroElement getAsXML (@NonNull final PhiveResultVESStatus aStatus,
-                                       @NonNull @Nonempty final String sElementName)
+                                        @NonNull @Nonempty final String sElementName)
   {
     ValueEnforcer.notNull (aStatus, "Status");
     final IMicroElement ret = new MicroElement (NS, sElementName);
@@ -173,7 +173,8 @@ public final class PhiveXMLCodec
   }
 
   @NonNull
-  public static IMicroElement getAsXML (@NonNull final PhiveResultVES aVES, @NonNull @Nonempty final String sElementName)
+  public static IMicroElement getAsXML (@NonNull final PhiveResultVES aVES,
+                                        @NonNull @Nonempty final String sElementName)
   {
     ValueEnforcer.notNull (aVES, "VES");
     final IMicroElement ret = new MicroElement (NS, sElementName);
@@ -186,7 +187,7 @@ public final class PhiveXMLCodec
 
   @NonNull
   public static IMicroElement getAsXML (@NonNull final PhiveResultLayer aLayer,
-                                       @NonNull @Nonempty final String sElementName)
+                                        @NonNull @Nonempty final String sElementName)
   {
     ValueEnforcer.notNull (aLayer, "Layer");
     final IMicroElement ret = new MicroElement (NS, sElementName);
@@ -298,9 +299,7 @@ public final class PhiveXMLCodec
     return StringParser.parseBool (_getText (aParent, sName), bDefault);
   }
 
-  private static long _getLong (@NonNull final IMicroElement aParent,
-                                @NonNull final String sName,
-                                final long nDefault)
+  private static long _getLong (@NonNull final IMicroElement aParent, @NonNull final String sName, final long nDefault)
   {
     return StringParser.parseLong (_getText (aParent, sName), nDefault);
   }
@@ -389,7 +388,7 @@ public final class PhiveXMLCodec
     if (sVESID == null || sName == null || aStatusObj == null)
       return null;
     final OffsetDateTime aLastModification = PDTWebDateHelper.getOffsetDateTimeFromXSD (_getText (aStatusObj,
-                                                                                                   CPhiveResult.STATUS_LAST_MODIFICATION));
+                                                                                                  CPhiveResult.STATUS_LAST_MODIFICATION));
     final String sType = _getText (aStatusObj, CPhiveResult.STATUS_TYPE);
     if (aLastModification == null || sType == null)
       return null;

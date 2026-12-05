@@ -74,12 +74,11 @@ public final class DefaultVESLoaderXSDTest
                                   final boolean bExpectSuccess)
   {
     final RepoStorageInMemory aRepo = RepoStorageInMemory.createDefault ("test",
-                                                                        ERepoWritable.WITH_WRITE,
-                                                                        ERepoDeletable.WITHOUT_DELETE);
+                                                                         ERepoWritable.WITH_WRITE,
+                                                                         ERepoDeletable.WITHOUT_DELETE);
     final DVRCoordinate aCoord = DVRCoordinate.parseOrNull ("com.helger.phive.test:zip:1.0");
     assertTrue (aRepo.write (RepoStorageKeyOfArtefact.of (aCoord, DefaultVESLoaderXSD.FILE_EXT_ZIP),
-                             RepoStorageContentByteArray.of (aZip))
-                     .isSuccess ());
+                             RepoStorageContentByteArray.of (aZip)).isSuccess ());
 
     final VesResourceType aResource = new VesResourceType ();
     aResource.setGroupId (aCoord.getGroupID ());
@@ -92,10 +91,10 @@ public final class DefaultVESLoaderXSDTest
 
     final ErrorList aErrorList = new ErrorList ();
     final IValidationExecutor <IValidationSourceXML> aExecutor = aLoader.loadXSD (aRepo,
-                                                                                   aXSD,
-                                                                                   null,
-                                                                                   aErrorList,
-                                                                                   (v, e) -> null);
+                                                                                  aXSD,
+                                                                                  null,
+                                                                                  aErrorList,
+                                                                                  (v, e) -> null);
     if (bExpectSuccess)
     {
       assertNotNull (aErrorList.toString (), aExecutor);
@@ -125,7 +124,9 @@ public final class DefaultVESLoaderXSDTest
   @Test
   public void testNotAZip ()
   {
-    final ErrorList aErrorList = _load (new DefaultVESLoaderXSD (), "not a zip".getBytes (StandardCharsets.UTF_8), false);
+    final ErrorList aErrorList = _load (new DefaultVESLoaderXSD (),
+                                        "not a zip".getBytes (StandardCharsets.UTF_8),
+                                        false);
     assertTrue (aErrorList.toString (), aErrorList.toString ().contains ("is not a ZIP archive"));
   }
 
@@ -140,7 +141,8 @@ public final class DefaultVESLoaderXSDTest
   public void testDuplicateEntry () throws IOException
   {
     // Both names unify to "/dir/main.xsd"
-    final ErrorList aErrorList = _load (new DefaultVESLoaderXSD (), _zip ("main.xsd", MAIN_XSD, "dir/a.xsd", MAIN_XSD, "dir\\a.xsd", MAIN_XSD),
+    final ErrorList aErrorList = _load (new DefaultVESLoaderXSD (),
+                                        _zip ("main.xsd", MAIN_XSD, "dir/a.xsd", MAIN_XSD, "dir\\a.xsd", MAIN_XSD),
                                         false);
     assertTrue (aErrorList.toString (), aErrorList.toString ().contains ("more than once"));
   }

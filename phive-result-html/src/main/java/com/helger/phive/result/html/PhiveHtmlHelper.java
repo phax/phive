@@ -193,7 +193,8 @@ public class PhiveHtmlHelper extends AbstractPhiveReportSettings <PhiveHtmlHelpe
   {
     return createLabelValue (sLabel,
                              createSpan (sValue,
-                                         ArrayHelper.getConcatenated (CPhiveHtmlCss.CSS_VALUE, aAdditionalValueCssClasses)));
+                                         ArrayHelper.getConcatenated (CPhiveHtmlCss.CSS_VALUE,
+                                                                      aAdditionalValueCssClasses)));
   }
 
   @NonNull
@@ -312,7 +313,8 @@ public class PhiveHtmlHelper extends AbstractPhiveReportSettings <PhiveHtmlHelpe
     if (aSummary.interrupted ())
       ret.addChild (createLabelValue (getLabel (EPhiveResultLabel.INTERRUPTED), getLabel (EPhiveResultLabel.TRUE)));
     ret.addChild (createLabelValue (getLabel (EPhiveResultLabel.HIGHEST_SEVERITY), aSummary.highestSeverityText ()));
-    ret.addChild (createLabelValue (getLabel (EPhiveResultLabel.WARNINGS), Integer.toString (aSummary.warningCount ())));
+    ret.addChild (createLabelValue (getLabel (EPhiveResultLabel.WARNINGS),
+                                    Integer.toString (aSummary.warningCount ())));
     ret.addChild (createLabelValue (getLabel (EPhiveResultLabel.ERRORS), Integer.toString (aSummary.errorCount ())));
     if (aSummary.durationText () != null)
       ret.addChild (createLabelValue (getLabel (EPhiveResultLabel.DURATION), aSummary.durationText ()));

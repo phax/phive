@@ -60,7 +60,8 @@ public final class PhiveReportModelTest
   @NonNull
   private static ValidationArtefact _createVA ()
   {
-    return new ValidationArtefact (EValidationType.SCHEMATRON_SCH_ISO_XSLT2, ReadableResourceString.utf8 ("x.sch", "x"));
+    return new ValidationArtefact (EValidationType.SCHEMATRON_SCH_ISO_XSLT2,
+                                   ReadableResourceString.utf8 ("x.sch", "x"));
   }
 
   @Test
@@ -131,8 +132,17 @@ public final class PhiveReportModelTest
   public void testLocationText ()
   {
     assertNull (PhiveReportModel.getLocationText (SingleError.builderError ().build ()));
-    assertEquals ("a", PhiveReportModel.getLocationText (SingleError.builderError ().errorLocation (new SimpleLocation ("a")).build ()));
-    assertEquals ("a:1", PhiveReportModel.getLocationText (SingleError.builderError ().errorLocation (new SimpleLocation ("a", 1, -1)).build ()));
-    assertEquals ("1:2", PhiveReportModel.getLocationText (SingleError.builderError ().errorLocation (new SimpleLocation (null, 1, 2)).build ()));
+    assertEquals ("a",
+                  PhiveReportModel.getLocationText (SingleError.builderError ()
+                                                               .errorLocation (new SimpleLocation ("a"))
+                                                               .build ()));
+    assertEquals ("a:1",
+                  PhiveReportModel.getLocationText (SingleError.builderError ()
+                                                               .errorLocation (new SimpleLocation ("a", 1, -1))
+                                                               .build ()));
+    assertEquals ("1:2",
+                  PhiveReportModel.getLocationText (SingleError.builderError ()
+                                                               .errorLocation (new SimpleLocation (null, 1, 2))
+                                                               .build ()));
   }
 }

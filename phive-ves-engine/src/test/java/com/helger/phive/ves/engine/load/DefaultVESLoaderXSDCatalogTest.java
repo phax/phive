@@ -112,18 +112,17 @@ public final class DefaultVESLoaderXSDCatalogTest
 
   @Nullable
   private static IValidationExecutor <IValidationSourceXML> _load (@NonNull final DefaultVESLoaderXSD aLoader,
-                                                                  @NonNull final String sMainXSD,
-                                                                  @NonNull final String sCommonXSD,
-                                                                  @NonNull final VesXsdCatalogType aCatalog,
-                                                                  @NonNull final ErrorList aErrorList)
+                                                                   @NonNull final String sMainXSD,
+                                                                   @NonNull final String sCommonXSD,
+                                                                   @NonNull final VesXsdCatalogType aCatalog,
+                                                                   @NonNull final ErrorList aErrorList)
   {
     final RepoStorageInMemory aRepo = RepoStorageInMemory.createDefault ("test",
-                                                                        ERepoWritable.WITH_WRITE,
-                                                                        ERepoDeletable.WITHOUT_DELETE);
+                                                                         ERepoWritable.WITH_WRITE,
+                                                                         ERepoDeletable.WITHOUT_DELETE);
     assertTrue (aRepo.write (RepoStorageKeyOfArtefact.of (DVRCoordinate.parseOrNull (GROUP_ID + ":main:1.0"),
                                                           DefaultVESLoaderXSD.FILE_EXT_XSD),
-                             RepoStorageContentByteArray.of (sMainXSD.getBytes (StandardCharsets.UTF_8)))
-                     .isSuccess ());
+                             RepoStorageContentByteArray.of (sMainXSD.getBytes (StandardCharsets.UTF_8))).isSuccess ());
     assertTrue (aRepo.write (RepoStorageKeyOfArtefact.of (DVRCoordinate.parseOrNull (GROUP_ID + ":common:1.0"),
                                                           DefaultVESLoaderXSD.FILE_EXT_XSD),
                              RepoStorageContentByteArray.of (sCommonXSD.getBytes (StandardCharsets.UTF_8)))
@@ -175,7 +174,11 @@ public final class DefaultVESLoaderXSDCatalogTest
     aCatalog.addPublicOrSystem (_system ("common.xsd", DefaultVESLoaderXSD.RESOURCE_TYPE_XSD));
 
     final ErrorList aErrorList = new ErrorList ();
-    _assertResolved (_load (new DefaultVESLoaderXSD (), _mainXSD ("./common.xsd"), COMMON_XSD_BODY, aCatalog, aErrorList), aErrorList);
+    _assertResolved (_load (new DefaultVESLoaderXSD (),
+                            _mainXSD ("./common.xsd"),
+                            COMMON_XSD_BODY,
+                            aCatalog,
+                            aErrorList), aErrorList);
   }
 
   @Test
@@ -186,7 +189,11 @@ public final class DefaultVESLoaderXSDCatalogTest
     aCatalog.addPublicOrSystem (_public ("urn:common"));
 
     final ErrorList aErrorList = new ErrorList ();
-    _assertResolved (_load (new DefaultVESLoaderXSD (), _mainXSD ("does-not-exist.xsd"), COMMON_XSD_BODY, aCatalog, aErrorList), aErrorList);
+    _assertResolved (_load (new DefaultVESLoaderXSD (),
+                            _mainXSD ("does-not-exist.xsd"),
+                            COMMON_XSD_BODY,
+                            aCatalog,
+                            aErrorList), aErrorList);
   }
 
   @Test
@@ -228,7 +235,8 @@ public final class DefaultVESLoaderXSDCatalogTest
     aCatalog.addPublicOrSystem (_public ("urn:common"));
 
     final ErrorList aErrorList = new ErrorList ();
-    _assertResolved (_load (new DefaultVESLoaderXSD (), _mainXSD ("common.xsd"), sCommonXSD, aCatalog, aErrorList), aErrorList);
+    _assertResolved (_load (new DefaultVESLoaderXSD (), _mainXSD ("common.xsd"), sCommonXSD, aCatalog, aErrorList),
+                     aErrorList);
     assertTrue (aErrorList.toString (), aErrorList.isEmpty ());
   }
 
@@ -273,10 +281,11 @@ public final class DefaultVESLoaderXSDCatalogTest
 
     // Without catalog entries
     final ErrorList aErrorList = new ErrorList ();
-    final IValidationExecutor <IValidationSourceXML> aExecutor = _load (new DefaultVESLoaderXSD (), sMainXSD,
-                                                                       COMMON_XSD_BODY,
-                                                                       new VesXsdCatalogType (),
-                                                                       aErrorList);
+    final IValidationExecutor <IValidationSourceXML> aExecutor = _load (new DefaultVESLoaderXSD (),
+                                                                        sMainXSD,
+                                                                        COMMON_XSD_BODY,
+                                                                        new VesXsdCatalogType (),
+                                                                        aErrorList);
     assertNotNull (aErrorList.toString (), aExecutor);
     assertTrue (aErrorList.toString (), aErrorList.containsNoError ());
     final ValidationResult aResult = _validate (aExecutor, "ok");

@@ -615,18 +615,14 @@ public class PhivePdfHelper extends AbstractPhiveReportSettings <PhivePdfHelper>
       aCells.add (new PLTableCell (new PLText (aRow.severityText (),
                                                getFontSpec (EPhivePdfTextStyle.TABLE_CELL_SEVERITY).getCloneWithDifferentColor (getColor (eSeverityColor))).setPadding (3,
                                                                                                                                                                         4)));
-      aCells.add (new PLTableCell (createText (aRow.errorID (), EPhivePdfTextStyle.TABLE_CELL_MONO).setPadding (3,
-                                                                                                                     4)));
-      aCells.add (new PLTableCell (createText (aRow.fieldName (), EPhivePdfTextStyle.TABLE_CELL_MONO)
-                                                                                                               .setPadding (3,
-                                                                                                                            4)));
+      aCells.add (new PLTableCell (createText (aRow.errorID (), EPhivePdfTextStyle.TABLE_CELL_MONO).setPadding (3, 4)));
+      aCells.add (new PLTableCell (createText (aRow.fieldName (), EPhivePdfTextStyle.TABLE_CELL_MONO).setPadding (3,
+                                                                                                                  4)));
       if (bHasLocationColumn)
-        aCells.add (new PLTableCell (createText (aRow.locationText (), EPhivePdfTextStyle.TABLE_CELL_MONO)
-                                                                                                               .setPadding (3,
-                                                                                                                            4)));
-      aCells.add (new PLTableCell (createText (aRow.errorText (), EPhivePdfTextStyle.TABLE_CELL)
-                                                                                                                     .setPadding (3,
-                                                                                                                                  4)));
+        aCells.add (new PLTableCell (createText (aRow.locationText (), EPhivePdfTextStyle.TABLE_CELL_MONO).setPadding (
+                                                                                                                       3,
+                                                                                                                       4)));
+      aCells.add (new PLTableCell (createText (aRow.errorText (), EPhivePdfTextStyle.TABLE_CELL).setPadding (3, 4)));
       if (bHasTestColumn)
         aCells.add (new PLTableCell (createText (aRow.test (), EPhivePdfTextStyle.TABLE_CELL_MONO).setPadding (3, 4)));
       aTable.addAndReturnRow (aCells).setFillColor (getColor (eRowColor));
@@ -818,7 +814,7 @@ public class PhivePdfHelper extends AbstractPhiveReportSettings <PhivePdfHelper>
         m_ePdfALevel.isArbitraryEmbeddedFilesAllowed ())
     {
       final String sFileName = aSourceDocument.hasFileName () ? aSourceDocument.getFileName ()
-                                                                : DEFAULT_SOURCE_DOCUMENT_FILE_NAME;
+                                                              : DEFAULT_SOURCE_DOCUMENT_FILE_NAME;
       if (m_aAssociatedFiles.containsAny (x -> x.getFileName ().equals (sFileName)))
         LOGGER.info ("Not embedding the validation source document, because an associated file with the name '" +
                      sFileName +

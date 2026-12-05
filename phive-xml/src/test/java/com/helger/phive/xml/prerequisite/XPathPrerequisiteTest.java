@@ -57,7 +57,8 @@ public final class XPathPrerequisiteTest
     assertFalse (new XPathPrerequisite ("/a:other", NSCTX).isFulfilled (aDoc));
 
     TestHelper.testDefaultImplementationWithEqualContentObject (aPR, new XPathPrerequisite ("/a:root", NSCTX));
-    TestHelper.testDefaultImplementationWithDifferentContentObject (aPR, new XPathPrerequisite ("/a:root/a:child", NSCTX));
+    TestHelper.testDefaultImplementationWithDifferentContentObject (aPR,
+                                                                    new XPathPrerequisite ("/a:root/a:child", NSCTX));
     TestHelper.testDefaultImplementationWithDifferentContentObject (aPR,
                                                                     new XPathPrerequisite ("/a:root",
                                                                                            new MapBasedNamespaceContext ().addMapping ("a",

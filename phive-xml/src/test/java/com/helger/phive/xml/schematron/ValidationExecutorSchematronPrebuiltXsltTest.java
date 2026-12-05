@@ -104,14 +104,14 @@ public final class ValidationExecutorSchematronPrebuiltXsltTest
       assertTrue (ValidationExecutorSchematron.isTimeZoneSupported (eType));
 
       for (final ISchematronXsltProcessor aXsltProcessor : new ISchematronXsltProcessor [] { null,
-                                                                                            new SaxonXsltProcessor (),
-                                                                                            new PhoxtrotXsltProcessor () })
+                                                                                             new SaxonXsltProcessor (),
+                                                                                             new PhoxtrotXsltProcessor () })
       {
         final ValidationExecutorSchematron aExecutor = new ValidationExecutorSchematronBuilder ().validationType (eType)
-                                                                                                  .resource (_createXslt (eType))
-                                                                                                  .cacheSchematron (false)
-                                                                                                  .xsltProcessor (aXsltProcessor)
-                                                                                                  .build ();
+                                                                                                 .resource (_createXslt (eType))
+                                                                                                 .cacheSchematron (false)
+                                                                                                 .xsltProcessor (aXsltProcessor)
+                                                                                                 .build ();
         final String sCtx = eType + " on " + (aXsltProcessor == null ? "default" : aXsltProcessor.getID ());
 
         IErrorList aErrors = _validate (aExecutor, "<root />");
@@ -130,13 +130,13 @@ public final class ValidationExecutorSchematronPrebuiltXsltTest
     for (final EValidationType eType : PREBUILT_TYPES)
       for (final EXsltVersion eStylesheetVersion : EXsltVersion.values ())
         for (final ISchematronXsltProcessor aXsltProcessor : new ISchematronXsltProcessor [] { new SaxonXsltProcessor (),
-                                                                                              new PhoxtrotXsltProcessor () })
+                                                                                               new PhoxtrotXsltProcessor () })
         {
           final ValidationExecutorSchematron aExecutor = new ValidationExecutorSchematronBuilder ().validationType (eType)
-                                                                                                    .resource (_createXslt (eStylesheetVersion))
-                                                                                                    .cacheSchematron (false)
-                                                                                                    .xsltProcessor (aXsltProcessor)
-                                                                                                    .build ();
+                                                                                                   .resource (_createXslt (eStylesheetVersion))
+                                                                                                   .cacheSchematron (false)
+                                                                                                   .xsltProcessor (aXsltProcessor)
+                                                                                                   .build ();
           final String sCtx = eStylesheetVersion + " as " + eType + " on " + aXsltProcessor.getID ();
           final IErrorList aErrors = _validate (aExecutor, "<root ok='yes' />");
           if (eStylesheetVersion.isLE (eType.getXsltVersion ()))
@@ -160,8 +160,14 @@ public final class ValidationExecutorSchematronPrebuiltXsltTest
   {
     final IReadableResource aRes = _createXslt (EValidationType.SCHEMATRON_XSLT1);
     assertEquals (EValidationType.SCHEMATRON_XSLT1,
-                  ValidationExecutorSchematronBuilder.xslt1 (aRes).build ().getValidationArtefact ().getValidationType ());
+                  ValidationExecutorSchematronBuilder.xslt1 (aRes)
+                                                     .build ()
+                                                     .getValidationArtefact ()
+                                                     .getValidationType ());
     assertEquals (EValidationType.SCHEMATRON_XSLT3,
-                  ValidationExecutorSchematronBuilder.xslt3 (aRes).build ().getValidationArtefact ().getValidationType ());
+                  ValidationExecutorSchematronBuilder.xslt3 (aRes)
+                                                     .build ()
+                                                     .getValidationArtefact ()
+                                                     .getValidationType ());
   }
 }

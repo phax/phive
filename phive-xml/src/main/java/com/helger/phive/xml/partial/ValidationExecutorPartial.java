@@ -192,9 +192,7 @@ public class ValidationExecutorPartial extends AbstractValidationExecutor <IVali
                                                            .errorText (sErrorText)
                                                            .linkedException (ex)
                                                            .build ());
-    return createValidationResult (aErrorList,
-                                   aContext,
-                                   aSW.stopAndGetDuration ());
+    return createValidationResult (aErrorList, aContext, aSW.stopAndGetDuration ());
   }
 
   @NonNull
@@ -278,9 +276,7 @@ public class ValidationExecutorPartial extends AbstractValidationExecutor <IVali
     }
 
     // Build result object
-    return createValidationResult (aErrorList,
-                                   aContext,
-                                   aSW.stopAndGetDuration ());
+    return createValidationResult (aErrorList, aContext, aSW.stopAndGetDuration ());
   }
 
   @Override

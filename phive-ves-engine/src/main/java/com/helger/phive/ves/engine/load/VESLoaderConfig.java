@@ -114,8 +114,8 @@ public final class VESLoaderConfig
   }
 
   /**
-   * @return The date and time to resolve the "active" pseudo versions for. May be
-   *         <code>null</code> to use the current date and time.
+   * @return The date and time to resolve the "active" pseudo versions for. May be <code>null</code>
+   *         to use the current date and time.
    */
   @Nullable
   public OffsetDateTime getPseudoVersionCheckDateTime ()
@@ -168,8 +168,7 @@ public final class VESLoaderConfig
   /**
    * @param aSrc
    *        The configuration to copy. May not be <code>null</code>.
-   * @return A new builder with the settings of the provided configuration. Never
-   *         <code>null</code>.
+   * @return A new builder with the settings of the provided configuration. Never <code>null</code>.
    */
   @NonNull
   public static Builder builder (@NonNull final VESLoaderConfig aSrc)

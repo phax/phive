@@ -76,8 +76,8 @@ public final class VESStatus1Helper
   }
 
   /**
-   * Convert the JAXB VES status into the generic status. An invalid replacement VESID is added as an
-   * error to the provided error list and not part of the returned status.
+   * Convert the JAXB VES status into the generic status. An invalid replacement VESID is added as
+   * an error to the provided error list and not part of the returned status.
    *
    * @param aVESStatus
    *        The JAXB VES status. May not be <code>null</code>.

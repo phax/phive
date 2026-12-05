@@ -131,8 +131,7 @@ public final class ValidationExecutorSchematronPartialSourceFuncTest
     final IValidationExecutorSet <IValidationSourceXML> aVES = _createVES ();
     final IValidationSourceXML aSource = ValidationSourceXML.create (null, DOMReader.readXMLDOM (VALID_INVOICE_XML));
 
-    final ValidationResultList aResults = ValidationExecutionManager.executeValidation (aVES,
-                                                                                        aSource);
+    final ValidationResultList aResults = ValidationExecutionManager.executeValidation (aVES, aSource);
     assertTrue ("Valid full document should have no errors. Errors: " + aResults.getAllErrors (),
                 aResults.containsNoError ());
   }
@@ -150,8 +149,7 @@ public final class ValidationExecutorSchematronPartialSourceFuncTest
     final IValidationExecutorSet <IValidationSourceXML> aVES = _createVES ();
     final IValidationSourceXML aSource = ValidationSourceXML.create (null, DOMReader.readXMLDOM (INVALID_INVOICE_XML));
 
-    final ValidationResultList aResults = ValidationExecutionManager.executeValidation (aVES,
-                                                                                        aSource);
+    final ValidationResultList aResults = ValidationExecutionManager.executeValidation (aVES, aSource);
     final ErrorList aErrors = aResults.getAllErrors ();
     assertTrue ("Invalid full document should have errors", aErrors.isNotEmpty ());
     LOGGER.info ("Full document invalid - errors: " + aErrors.size ());
@@ -178,8 +176,7 @@ public final class ValidationExecutorSchematronPartialSourceFuncTest
     // Create a partial validation source from the child element
     final IValidationSourceXML aSource = ValidationSourceXML.createPartial (null, aInvoiceElement);
 
-    final ValidationResultList aResults = ValidationExecutionManager.executeValidation (aVES,
-                                                                                        aSource);
+    final ValidationResultList aResults = ValidationExecutionManager.executeValidation (aVES, aSource);
 
     // The valid Invoice, even when extracted as a child node, should validate
     // without errors. If SVRL generation is broken for partial sources, this
@@ -209,8 +206,7 @@ public final class ValidationExecutorSchematronPartialSourceFuncTest
     // Create a partial validation source from the child element
     final IValidationSourceXML aSource = ValidationSourceXML.createPartial (null, aInvoiceElement);
 
-    final ValidationResultList aResults = ValidationExecutionManager.executeValidation (aVES,
-                                                                                        aSource);
+    final ValidationResultList aResults = ValidationExecutionManager.executeValidation (aVES, aSource);
     final ErrorList aErrors = aResults.getAllErrors ();
 
     // The invalid Invoice should produce errors even as a partial source.

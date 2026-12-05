@@ -79,10 +79,10 @@ public final class ValidationExecutorSchematronXsltProcessorTest
     final boolean bXslt1 = eType == EValidationType.SCHEMATRON_SCHXSLT1_XSLT1 ||
                            eType == EValidationType.SCHEMATRON_PURE_XSLT1;
     return new ValidationExecutorSchematronBuilder ().validationType (eType)
-                                                      .resource (_createSchematron (bXslt1 ? "xslt" : "xslt2"))
-                                                      .cacheSchematron (false)
-                                                      .xsltProcessor (aXsltProcessor)
-                                                      .build ();
+                                                     .resource (_createSchematron (bXslt1 ? "xslt" : "xslt2"))
+                                                     .cacheSchematron (false)
+                                                     .xsltProcessor (aXsltProcessor)
+                                                     .build ();
   }
 
   @NonNull
@@ -100,8 +100,8 @@ public final class ValidationExecutorSchematronXsltProcessorTest
   {
     for (final EValidationType eType : XSLT_TYPES)
       for (final ISchematronXsltProcessor aXsltProcessor : new ISchematronXsltProcessor [] { null,
-                                                                                            new SaxonXsltProcessor (),
-                                                                                            new PhoxtrotXsltProcessor () })
+                                                                                             new SaxonXsltProcessor (),
+                                                                                             new PhoxtrotXsltProcessor () })
       {
         final ValidationExecutorSchematron aExecutor = _create (eType, aXsltProcessor);
         final String sCtx = eType + " on " + (aXsltProcessor == null ? "default" : aXsltProcessor.getID ());
@@ -160,15 +160,15 @@ public final class ValidationExecutorSchematronXsltProcessorTest
 
     // Equality is based on the processor ID
     assertEquals (new ValidationExecutorSchematronBuilder (aExecutor).xsltProcessor (new PhoxtrotXsltProcessor ())
-                                                                     .build (),
-                  aExecutor);
+                                                                     .build (), aExecutor);
     assertNotEquals (new ValidationExecutorSchematronBuilder (aExecutor).xsltProcessor (new SaxonXsltProcessor ())
-                                                                        .build (),
-                     aExecutor);
+                                                                        .build (), aExecutor);
     assertNotEquals (aDefault, aExecutor);
 
     // No XSLT processor behaves like the default one
-    assertEquals (aDefault, new ValidationExecutorSchematronBuilder (aDefault).xsltProcessor (new SaxonXsltProcessor ()).build ());
+    assertEquals (aDefault,
+                  new ValidationExecutorSchematronBuilder (aDefault).xsltProcessor (new SaxonXsltProcessor ())
+                                                                    .build ());
 
     // Builder copy
     assertSame (aPhoxtrot, new ValidationExecutorSchematronBuilder (aExecutor).build ().getXsltProcessor ());
@@ -179,7 +179,10 @@ public final class ValidationExecutorSchematronXsltProcessorTest
   {
     final IReadableResource aRes = _createSchematron ("xslt");
     assertEquals (EValidationType.SCHEMATRON_PURE_XSLT3,
-                  ValidationExecutorSchematronBuilder.pureXslt3 (aRes).build ().getValidationArtefact ().getValidationType ());
+                  ValidationExecutorSchematronBuilder.pureXslt3 (aRes)
+                                                     .build ()
+                                                     .getValidationArtefact ()
+                                                     .getValidationType ());
     assertEquals (EValidationType.SCHEMATRON_SCHXSLT1_XSLT1,
                   ValidationExecutorSchematronBuilder.schXslt1Xslt1 (aRes)
                                                      .build ()

@@ -81,7 +81,8 @@ public final class PhiveXMLHelperTest
     final ErrorList aErrors = new ErrorList ();
     final Document aDoc = DOMReader.readXMLDOM (MicroWriter.getNodeAsString (aElement));
     assertNotNull (aDoc);
-    XMLSchemaValidationHelper.validate (XMLSchemaCache.getInstance ().getSchema (new ClassPathResource (CPhiveResult.XSD_PATH)),
+    XMLSchemaValidationHelper.validate (XMLSchemaCache.getInstance ()
+                                                      .getSchema (new ClassPathResource (CPhiveResult.XSD_PATH)),
                                         new DOMSource (aDoc),
                                         aErrors,
                                         Locale.ROOT);
@@ -212,8 +213,7 @@ public final class PhiveXMLHelperTest
     // to XML
     final IMicroElement aObj = PhiveXMLCodec.getAsXML (PhiveResultCreator.createException (ex), CPhiveResult.EXCEPTION);
     assertNotNull (aObj);
-    assertEquals ("java.lang.IllegalArgumentException",
-                  PhiveXMLCodec.readException (aObj).className ());
+    assertEquals ("java.lang.IllegalArgumentException", PhiveXMLCodec.readException (aObj).className ());
   }
 
   @Test

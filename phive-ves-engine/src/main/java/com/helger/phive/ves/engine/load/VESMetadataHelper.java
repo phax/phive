@@ -64,8 +64,8 @@ public final class VESMetadataHelper
 
   /**
    * Check if the provided metadata key is valid or not. Valid keys have a length between 1 and
-   * {@link #METADATA_KEY_MAX_LEN} and must only contain the characters a-z, A-Z, 0-9, dot, minus
-   * or underscore. These are the same rules as for SMP custom property names.
+   * {@link #METADATA_KEY_MAX_LEN} and must only contain the characters a-z, A-Z, 0-9, dot, minus or
+   * underscore. These are the same rules as for SMP custom property names.
    *
    * @param sKey
    *        The key to check. May be <code>null</code>.
@@ -124,7 +124,7 @@ public final class VESMetadataHelper
    */
   @Nullable
   static ICommonsOrderedMap <String, String> readMetadata (@NonNull final VesType aSrcVes,
-                                                                    @NonNull final ErrorList aErrorList)
+                                                           @NonNull final ErrorList aErrorList)
   {
     final ICommonsOrderedMap <String, String> ret = new CommonsLinkedHashMap <> ();
     boolean bError = false;

@@ -45,8 +45,8 @@ import com.helger.xml.xpath.XPathHelper;
  * {@link ValidationExecutorPartial}: an XPath expression and the optional minimum and maximum
  * number of matching nodes.
  * <p>
- * An {@link XPathExpression} is not thread-safe according to its specification. Therefore the
- * XPath is stored as a String together with a copy of its namespace context and a new
+ * An {@link XPathExpression} is not thread-safe according to its specification. Therefore the XPath
+ * is stored as a String together with a copy of its namespace context and a new
  * {@link XPathExpression} is compiled for every evaluation, so that a context can be used from
  * multiple threads at the same time.
  *
@@ -65,8 +65,7 @@ public final class PartialContext
    * Constructor
    *
    * @param sXPath
-   *        The XPath expression that selects the parts. May neither be <code>null</code> nor
-   *        empty.
+   *        The XPath expression that selects the parts. May neither be <code>null</code> nor empty.
    * @param aNamespaceContext
    *        The namespace context used to resolve the prefixes of the XPath expression. A copy is
    *        stored. May be <code>null</code>.

@@ -114,8 +114,8 @@ public final class ValidationSourceDocumentTest
     // The path is removed from the system ID
     ValidationSourceDocument aDoc = ValidationSourceDocument.createFromValidationSource (ValidationSourceBinary.create ("/data/in/a.xml",
                                                                                                                         aBytes),
-                                                                                        "application/xml",
-                                                                                        "desc");
+                                                                                         "application/xml",
+                                                                                         "desc");
     assertNotNull (aDoc);
     assertEquals ("a.xml", aDoc.getFileName ());
     assertEquals ("desc", aDoc.getDescription ());
@@ -130,7 +130,7 @@ public final class ValidationSourceDocumentTest
 
     // A partial source does not provide the original content
     assertNull (ValidationSourceDocument.createFromValidationSource (ValidationSourceBinary.createPartial ("a.xml",
-                                                                                                          aBytes),
+                                                                                                           aBytes),
                                                                      "application/xml",
                                                                      null));
   }

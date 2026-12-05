@@ -359,11 +359,11 @@ public final class ValidationExecutorSetRegistryTest
 
     // Register a read-only alias for every version of the source
     for (final IValidationExecutorSet <IValidationSource> aVES : aRegistry.findAll (x -> x.getID ()
-                                                                                         .getGroupID ()
-                                                                                         .equals (GROUP_SRC) &&
-                                                                                        x.getID ()
-                                                                                         .getArtifactID ()
-                                                                                         .equals (ART_SRC)))
+                                                                                          .getGroupID ()
+                                                                                          .equals (GROUP_SRC) &&
+                                                                                         x.getID ()
+                                                                                          .getArtifactID ()
+                                                                                          .equals (ART_SRC)))
       aRegistry.registerValidationExecutorSet (new ValidationExecutorSetAliasReadOnly <> (DVRCoordinate.create (sGroupRO,
                                                                                                                 sArtRO,
                                                                                                                 aVES.getID ()
@@ -378,6 +378,9 @@ public final class ValidationExecutorSetRegistryTest
     assertNotNull (aAlias);
     assertTrue (aAlias instanceof ValidationExecutorSetAliasReadOnly);
     assertEquals ("2.1", aAlias.getID ().getVersionString ());
-    assertEquals ("2.1", ((IValidationExecutorSetAlias <IValidationSource>) aAlias).getSourceVES ().getID ().getVersionString ());
+    assertEquals ("2.1",
+                  ((IValidationExecutorSetAlias <IValidationSource>) aAlias).getSourceVES ()
+                                                                            .getID ()
+                                                                            .getVersionString ());
   }
 }

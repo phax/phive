@@ -77,9 +77,9 @@ public interface IValidationExecutorSetStatus
   }
 
   /**
-   * @return <code>true</code> if the VES is marked as deprecated, <code>false</code> if not. This is
-   *         independent of the validity period. Since 13.0.0 this is a separate flag, and no longer
-   *         derived from the status type.
+   * @return <code>true</code> if the VES is marked as deprecated, <code>false</code> if not. This
+   *         is independent of the validity period. Since 13.0.0 this is a separate flag, and no
+   *         longer derived from the status type.
    */
   boolean isDeprecated ();
 
@@ -120,8 +120,8 @@ public interface IValidationExecutorSetStatus
   }
 
   /**
-   * Check if the provided date and time is within the validity period. The deprecation state is
-   * not considered. See {@link #isActivePer(OffsetDateTime)} for that.
+   * Check if the provided date and time is within the validity period. The deprecation state is not
+   * considered. See {@link #isActivePer(OffsetDateTime)} for that.
    *
    * @param aDT
    *        The date and time to check. May not be <code>null</code>.

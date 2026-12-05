@@ -49,8 +49,8 @@ public interface IPhiveContentValidator
    * @param aContent
    *        The provider of the content to check. Each call of this method opens one input stream
    *        and closes it. May not be <code>null</code>.
-   * @return <code>true</code> if the expected content was detected, <code>false</code> if not or
-   *         if the content could not be read.
+   * @return <code>true</code> if the expected content was detected, <code>false</code> if not or if
+   *         the content could not be read.
    * @since 13.0.2
    */
   default boolean isValidContent (@NonNull final IHasInputStream aContent)

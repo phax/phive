@@ -77,17 +77,19 @@ public final class DefaultVESLoaderSchematronXsltVersionTest
 
   @Nullable
   private static IValidationExecutor <IValidationSourceXML> _load (@NonNull final String sArtifactID,
-                                                                  @NonNull final String sContent,
-                                                                  @Nullable final String sXsltProcessor,
-                                                                  @NonNull final ErrorList aErrorList)
+                                                                   @NonNull final String sContent,
+                                                                   @Nullable final String sXsltProcessor,
+                                                                   @NonNull final ErrorList aErrorList)
   {
     final RepoStorageInMemory aRepo = RepoStorageInMemory.createDefault ("test",
-                                                                        ERepoWritable.WITH_WRITE,
-                                                                        ERepoDeletable.WITHOUT_DELETE);
-    assertTrue (aRepo.write (RepoStorageKeyOfArtefact.of (DVRCoordinate.parseOrNull (GROUP_ID + ":" + sArtifactID + ":1.0"),
+                                                                         ERepoWritable.WITH_WRITE,
+                                                                         ERepoDeletable.WITHOUT_DELETE);
+    assertTrue (aRepo.write (RepoStorageKeyOfArtefact.of (DVRCoordinate.parseOrNull (GROUP_ID +
+                                                                                     ":" +
+                                                                                     sArtifactID +
+                                                                                     ":1.0"),
                                                           DefaultVESLoaderSchematron.FILE_EXT_XSLT),
-                             RepoStorageContentByteArray.of (sContent.getBytes (StandardCharsets.UTF_8)))
-                     .isSuccess ());
+                             RepoStorageContentByteArray.of (sContent.getBytes (StandardCharsets.UTF_8))).isSuccess ());
 
     final VesResourceType aResource = new VesResourceType ();
     aResource.setGroupId (GROUP_ID);
@@ -100,12 +102,12 @@ public final class DefaultVESLoaderSchematronXsltVersionTest
     aSCH.setXsltProcessor (sXsltProcessor);
 
     final ICommonsList <IValidationExecutor <IValidationSourceXML>> ret = new DefaultVESLoaderSchematron ().loadSchematrons (aRepo,
-                                                                                                                         new CommonsArrayList <> (aSCH),
-                                                                                                                         null,
-                                                                                                                         aErrorList,
-                                                                                                                         (aCoord,
-                                                                                                                          sFileExt) -> aRepo.read (RepoStorageKeyOfArtefact.of (aCoord,
-                                                                                                                                                                                sFileExt)));
+                                                                                                                             new CommonsArrayList <> (aSCH),
+                                                                                                                             null,
+                                                                                                                             aErrorList,
+                                                                                                                             (aCoord,
+                                                                                                                              sFileExt) -> aRepo.read (RepoStorageKeyOfArtefact.of (aCoord,
+                                                                                                                                                                                    sFileExt)));
     return ret.isEmpty () ? null : ret.getFirstOrNull ();
   }
 
@@ -129,10 +131,11 @@ public final class DefaultVESLoaderSchematronXsltVersionTest
         final String sCtx = aPair[0] + " on " + sXsltProcessor;
         final ErrorList aErrorList = new ErrorList ();
         // The Schematron cache uses the resource ID, so every content needs its own coordinate
-        final IValidationExecutor <IValidationSourceXML> aExecutor = _load ("xslt-version-" + aPair[0].replace ('.', '-'),
-                                                                           _createXslt (aPair[0]),
-                                                                           sXsltProcessor,
-                                                                           aErrorList);
+        final IValidationExecutor <IValidationSourceXML> aExecutor = _load ("xslt-version-" +
+                                                                            aPair[0].replace ('.', '-'),
+                                                                            _createXslt (aPair[0]),
+                                                                            sXsltProcessor,
+                                                                            aErrorList);
         assertNotNull (sCtx + ": " + aErrorList, aExecutor);
         assertTrue (sCtx + ": " + aErrorList, aErrorList.isEmpty ());
         assertEquals (sCtx, aPair[1], aExecutor.getValidationArtefact ().getValidationType ().getID ());
@@ -149,15 +152,16 @@ public final class DefaultVESLoaderSchematronXsltVersionTest
   {
     // An XSLT 3.0 package instead of a stylesheet - a package must declare the unnamed mode
     final String sPackage = _createXslt ("3.0").replace ("<xsl:stylesheet", "<xsl:package")
-                                               .replace ("<xsl:template match='/'>", "<xsl:mode /><xsl:template match='/'>")
+                                               .replace ("<xsl:template match='/'>",
+                                                         "<xsl:mode /><xsl:template match='/'>")
                                                .replace ("</xsl:stylesheet>", "</xsl:package>");
     for (final String sXsltProcessor : new String [] { "saxon", "phoxtrot" })
     {
       final ErrorList aErrorList = new ErrorList ();
       final IValidationExecutor <IValidationSourceXML> aExecutor = _load ("xslt-version-package-" + sXsltProcessor,
-                                                                         sPackage,
-                                                                         sXsltProcessor,
-                                                                         aErrorList);
+                                                                          sPackage,
+                                                                          sXsltProcessor,
+                                                                          aErrorList);
       assertNotNull (sXsltProcessor + ": " + aErrorList, aExecutor);
       assertTrue (sXsltProcessor + ": " + aErrorList, aErrorList.isEmpty ());
       assertEquals (sXsltProcessor,

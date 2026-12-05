@@ -274,9 +274,9 @@ public class ValidationExecutorSchematronBuilder implements IBuilder <Validation
                                                         @NonNull final String sValue)
   {
     ValueEnforcer.notEmpty (sName, "Name");
-    ValueEnforcer.isFalse ( () -> ValidationExecutorSchematron.PARAMETER_PHASE.equals (sName) ||
-                                  ValidationExecutorSchematron.PARAMETER_LANG_CODE.equals (sName),
-                            () -> "The parameter name '" + sName + "' is reserved");
+    ValueEnforcer.isFalse (() -> ValidationExecutorSchematron.PARAMETER_PHASE.equals (sName) ||
+                                 ValidationExecutorSchematron.PARAMETER_LANG_CODE.equals (sName),
+                           () -> "The parameter name '" + sName + "' is reserved");
     ValueEnforcer.notNull (sValue, "Value");
     m_aParameters.put (sName, sValue);
     return this;
@@ -306,8 +306,8 @@ public class ValidationExecutorSchematronBuilder implements IBuilder <Validation
    * supported by the pure XPath engine.
    *
    * @param a
-   *        The XSLT processor to use. May be <code>null</code> to use the XSLT processor with the ID
-   *        {@link ValidationExecutorSchematron#DEFAULT_XSLT_PROCESSOR_ID}.
+   *        The XSLT processor to use. May be <code>null</code> to use the XSLT processor with the
+   *        ID {@link ValidationExecutorSchematron#DEFAULT_XSLT_PROCESSOR_ID}.
    * @return this for chaining
    * @see ValidationExecutorSchematron#getXsltProcessor()
    * @since 13.0.0

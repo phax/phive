@@ -101,11 +101,11 @@ public class DefaultVESLoaderSchematron implements IVESLoaderSchematron
 
   /** The Schematron engines supported for the resource type {@link #RESOURCE_TYPE_SCH} */
   private static final ICommonsList <ESchematronEngine> SUPPORTED_SCH_ENGINES = new CommonsArrayList <> (ESchematronEngine.PURE_XPATH,
-                                                                                                        ESchematronEngine.PURE_XSLT,
-                                                                                                        ESchematronEngine.ISO_SCHEMATRON,
-                                                                                                        ESchematronEngine.SCHXSLT1_XSLT1,
-                                                                                                        ESchematronEngine.SCHXSLT1,
-                                                                                                        ESchematronEngine.SCHXSLT2);
+                                                                                                         ESchematronEngine.PURE_XSLT,
+                                                                                                         ESchematronEngine.ISO_SCHEMATRON,
+                                                                                                         ESchematronEngine.SCHXSLT1_XSLT1,
+                                                                                                         ESchematronEngine.SCHXSLT1,
+                                                                                                         ESchematronEngine.SCHXSLT2);
 
   /**
    * Apply the XSLT processor requested by a Schematron onto the executor. If none is requested,
@@ -289,10 +289,10 @@ public class DefaultVESLoaderSchematron implements IVESLoaderSchematron
   }
 
   /**
-   * Apply the input options of a Schematron onto the executor. The option {@value
-   * ValidationExecutorSchematron#PARAMETER_PHASE} selects the Schematron phase, the option {@value
-   * ValidationExecutorSchematron#PARAMETER_LANG_CODE} is reserved and all other options are passed
-   * as XSLT parameters.
+   * Apply the input options of a Schematron onto the executor. The option
+   * {@value ValidationExecutorSchematron#PARAMETER_PHASE} selects the Schematron phase, the option
+   * {@value ValidationExecutorSchematron#PARAMETER_LANG_CODE} is reserved and all other options are
+   * passed as XSLT parameters.
    *
    * @param aExecutor
    *        The Schematron executor to modify. May not be <code>null</code>.
@@ -445,7 +445,7 @@ public class DefaultVESLoaderSchematron implements IVESLoaderSchematron
 
       // All settings are collected in the builder, the executor is immutable
       final ValidationExecutorSchematronBuilder aBuilder = new ValidationExecutorSchematronBuilder ().resource (aRepoRes)
-                                                                                                    .namespaceContext (aNSCtx);
+                                                                                                     .namespaceContext (aNSCtx);
       final EValidationType eVT;
       final String sResourceType = aSCH.getResource ().getType ();
       switch (sResourceType)
@@ -561,9 +561,7 @@ public class DefaultVESLoaderSchematron implements IVESLoaderSchematron
         }
       }
 
-      final String sContext = RESOURCE_TYPE_SCH.equals (sResourceType) ? "Schematron engine '" +
-                                                                         aSCH.getEngine () +
-                                                                         "'"
+      final String sContext = RESOURCE_TYPE_SCH.equals (sResourceType) ? "Schematron engine '" + aSCH.getEngine () + "'"
                                                                        : "Schematron resource type '" +
                                                                          sResourceType +
                                                                          "'";
@@ -584,8 +582,8 @@ public class DefaultVESLoaderSchematron implements IVESLoaderSchematron
       if (aSCH.getPrecondition () != null && aSCH.getPartial () == null)
       {
         final XPathPrerequisite aPrerequisite = VESLoaderHelper.internalCreatePrerequisite (aSCH.getPrecondition (),
-                                                                                     aNSCtx,
-                                                                                     aErrorList);
+                                                                                            aNSCtx,
+                                                                                            aErrorList);
         if (aPrerequisite == null)
           continue;
         aBuilder.prerequisiteXPath (aPrerequisite.getXPath ());

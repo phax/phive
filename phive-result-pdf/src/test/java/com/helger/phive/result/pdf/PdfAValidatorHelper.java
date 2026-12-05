@@ -66,28 +66,22 @@ final class PdfAValidatorHelper
    *         on error
    */
   @NonNull
-  static ICommonsList <String> validate (final byte @NonNull [] aPdfBytes, @Nullable final PDFAFlavour eFlavour)
-                                                                                                                throws Exception
+  static ICommonsList <String> validate (final byte @NonNull [] aPdfBytes,
+                                         @Nullable final PDFAFlavour eFlavour) throws Exception
   {
     _ensureInitialised ();
     final ICommonsList <String> ret = new CommonsArrayList <> ();
     try (final InputStream aIS = new NonBlockingByteArrayInputStream (aPdfBytes);
          final PDFAParser aParser = Foundries.defaultInstance ()
-                                             .createParser (aIS,
-                                                            eFlavour != null ? eFlavour : PDFAFlavour.NO_FLAVOUR);
+                                             .createParser (aIS, eFlavour != null ? eFlavour : PDFAFlavour.NO_FLAVOUR);
          final PDFAValidator aValidator = Foundries.defaultInstance ()
                                                    .createValidator (eFlavour != null ? eFlavour
-                                                                                      : aParser.getFlavour (),
-                                                                     false))
+                                                                                      : aParser.getFlavour (), false))
     {
       final ValidationResult aResult = aValidator.validate (aParser);
       for (final TestAssertion aTA : aResult.getTestAssertions ())
         if (aTA.getStatus () == TestAssertion.Status.FAILED)
-          ret.add (aTA.getRuleId ().getClause () +
-                   "-" +
-                   aTA.getRuleId ().getTestNumber () +
-                   ": " +
-                   aTA.getMessage ());
+          ret.add (aTA.getRuleId ().getClause () + "-" + aTA.getRuleId ().getTestNumber () + ": " + aTA.getMessage ());
       if (ret.isEmpty () && !aResult.isCompliant ())
         ret.add ("Not compliant, but no failed rule was reported");
     }

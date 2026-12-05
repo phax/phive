@@ -332,8 +332,7 @@ public final class LoadedVES
     }
 
     /**
-     * @return The partial context that selects the parts of the document. Never
-     *         <code>null</code>.
+     * @return The partial context that selects the parts of the document. Never <code>null</code>.
      */
     @NonNull
     public PartialContext getPartialContext ()
@@ -678,8 +677,8 @@ public final class LoadedVES
   }
 
   /**
-   * @return The {@link IValidationExecutorSet} that can be used to perform validation. It is created
-   *         on the first call (loading lazy requirements) and reused afterwards. Never
+   * @return The {@link IValidationExecutorSet} that can be used to perform validation. It is
+   *         created on the first call (loading lazy requirements) and reused afterwards. Never
    *         <code>null</code>.
    * @since 12.1.0
    */

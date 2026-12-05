@@ -50,8 +50,8 @@ import com.helger.phive.api.validity.EExtendedValidity;
  * @param mostSevereErrorLevel
  *        The most severe error level as a string. May be <code>null</code>.
  * @param results
- *        The results of all validation layers. May not be <code>null</code>. An unmodifiable copy is
- *        stored.
+ *        The results of all validation layers. May not be <code>null</code>. An unmodifiable copy
+ *        is stored.
  * @param durationMS
  *        The overall duration in milliseconds. May be <code>null</code>.
  * @author Philip Helger

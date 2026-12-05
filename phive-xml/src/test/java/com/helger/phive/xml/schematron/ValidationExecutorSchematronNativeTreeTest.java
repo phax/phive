@@ -40,10 +40,10 @@ import com.helger.xml.XMLHelper;
 import com.helger.xml.serialize.read.DOMReader;
 
 /**
- * Checks that every Schematron engine validates every kind of source on Saxon's native tree (TinyTree)
- * and not on the wrapped DOM, which makes rules over large documents quadratic (issue #42). The
- * Schematron reports the ID that Saxon generates for the document element: IDs of a wrapped DOM
- * start with "w", IDs of the native tree look like "d1e2".
+ * Checks that every Schematron engine validates every kind of source on Saxon's native tree
+ * (TinyTree) and not on the wrapped DOM, which makes rules over large documents quadratic (issue
+ * #42). The Schematron reports the ID that Saxon generates for the document element: IDs of a
+ * wrapped DOM start with "w", IDs of the native tree look like "d1e2".
  *
  * @author Philip Helger
  */
@@ -58,8 +58,7 @@ public final class ValidationExecutorSchematronNativeTreeTest
   private static void _assertNativeTree (@NonNull final ValidationExecutorSchematron aExecutor,
                                          @NonNull final IValidationSourceXML aSource)
   {
-    final ValidationResult aResult = aExecutor.applyValidation (aSource,
-                                                                ValidationContext.createDefault (Locale.US));
+    final ValidationResult aResult = aExecutor.applyValidation (aSource, ValidationContext.createDefault (Locale.US));
     final IErrorList aErrors = aResult.getErrorList ();
     assertEquals ("Errors: " + aErrors, 1, aErrors.size ());
     final IError aError = aErrors.getFirstOrNull ();

@@ -88,8 +88,8 @@ public interface IValidationSource
   String getContentAsString (@NonNull Charset aCharset);
 
   /**
-   * Get the original, unmodified content of the validation source, as it was provided. In contrast to
-   * {@link #writeTo(OutputStream)} this is not a serialised representation, so it can be used to
+   * Get the original, unmodified content of the validation source, as it was provided. In contrast
+   * to {@link #writeTo(OutputStream)} this is not a serialised representation, so it can be used to
    * calculate a hash that matches the original document. Partial sources and sources based on a DOM
    * node return <code>null</code>.
    *

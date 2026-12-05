@@ -67,8 +67,8 @@ public final class ValidationExecutorSetAliasReadOnlyTest
                                                                                              "Original",
                                                                                              ValidationExecutorSetStatus.createValidNow ());
     final ValidationExecutorSetAlias <IValidationSource> aAlias1 = new ValidationExecutorSetAlias <> (DVRCoordinate.create ("group",
-                                                                                                                           "art-alias1",
-                                                                                                                           "1.0"),
+                                                                                                                            "art-alias1",
+                                                                                                                            "1.0"),
                                                                                                       "Alias1",
                                                                                                       aOrigVES);
     final ValidationExecutorSetAliasReadOnly <IValidationSource> aAlias2 = new ValidationExecutorSetAliasReadOnly <> (DVRCoordinate.create ("group",

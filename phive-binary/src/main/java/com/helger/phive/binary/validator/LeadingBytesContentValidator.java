@@ -35,9 +35,9 @@ import com.helger.phive.binary.EPhiveContentValidationMode;
 import com.helger.phive.binary.IPhiveContentValidator;
 
 /**
- * A content validator for {@link EPhiveContentValidationMode#LEADING_BYTES}: the content is valid if
- * it starts with at least one of the provided signatures. When reading from a stream, only as many
- * bytes as the longest signature are read.
+ * A content validator for {@link EPhiveContentValidationMode#LEADING_BYTES}: the content is valid
+ * if it starts with at least one of the provided signatures. When reading from a stream, only as
+ * many bytes as the longest signature are read.
  *
  * @author Philip Helger
  * @since 13.0.2
@@ -52,8 +52,8 @@ public class LeadingBytesContentValidator implements IPhiveContentValidator
    * Constructor
    *
    * @param aSignatures
-   *        The alternative signatures, each must be non-empty. May neither be <code>null</code>
-   *        nor empty.
+   *        The alternative signatures, each must be non-empty. May neither be <code>null</code> nor
+   *        empty.
    */
   public LeadingBytesContentValidator (@NonNull @Nonempty final byte []... aSignatures)
   {
@@ -64,8 +64,8 @@ public class LeadingBytesContentValidator implements IPhiveContentValidator
    * Constructor
    *
    * @param aSignatures
-   *        The alternative signatures, each must be non-empty. May neither be <code>null</code>
-   *        nor empty.
+   *        The alternative signatures, each must be non-empty. May neither be <code>null</code> nor
+   *        empty.
    */
   public LeadingBytesContentValidator (@NonNull @Nonempty final Iterable <byte []> aSignatures)
   {
