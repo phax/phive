@@ -685,6 +685,8 @@ v13.0.2 - 2026-12-07
   * A result without `formatVersion` is read as format version `1.0` (new `CPhiveResult.FORMAT_VERSION_V1`, was the literal `"1.0"`) without a warning
   * New constants `CPhiveResult.V1_ERROR_LOCATION`, `V1_SUCCESS_TRUE`, `V1_SUCCESS_FALSE` and `V1_SUCCESS_UNDEFINED`, and the new method `PhiveResultHelper.getV1SuccessValue`
   * Documented that the XML check requires an XML declaration
+* Updated to ph-commons 12.9.1
+  * Fixed `DefaultVESLoaderXSD.setLoadExternalDtds (true)`, which had no effect with ph-commons 12.9.1, because its `SimpleLSResourceResolver` ignores external DTDs by default
 
 v13.0.1 - 2026-12-04
 * Fixed the copy constructors of `ValidationExecutorSchematronBuilder` and `ValidationExecutorXSDBuilder`, which kept the namespace context only if the source executor had a prerequisite.

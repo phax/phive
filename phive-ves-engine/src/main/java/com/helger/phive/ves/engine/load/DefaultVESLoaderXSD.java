@@ -24,7 +24,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 
-import javax.xml.XMLConstants;
 import javax.xml.validation.Schema;
 
 import org.jspecify.annotations.NonNull;
@@ -50,7 +49,6 @@ import com.helger.diver.repo.RepoStorageReadableResource;
 import com.helger.io.file.FilenameHelper;
 import com.helger.io.misc.SizeHelper;
 import com.helger.io.resource.IReadableResource;
-import com.helger.io.resource.inmemory.ReadableResourceByteArray;
 import com.helger.io.resource.inmemory.ReadableResourceInputStream;
 import com.helger.phive.api.EValidationType;
 import com.helger.phive.api.artefact.ValidationArtefact;
@@ -98,7 +96,6 @@ public class DefaultVESLoaderXSD implements IVESLoaderXSD
    */
   public static final boolean DEFAULT_LOAD_EXTERNAL_DTDS = false;
 
-  private static final byte [] EMPTY_DTD = {};
   private static final Logger LOGGER = LoggerFactory.getLogger (DefaultVESLoaderXSD.class);
 
   // Since 13.0.0 these are settings of the instance (were static before)
@@ -210,7 +207,7 @@ public class DefaultVESLoaderXSD implements IVESLoaderXSD
                                                       @Nullable final InMemoryZipContent aZIPContent,
                                                       @NonNull final IVESResourceLoader aResourceLoader)
   {
-    return new SimpleLSResourceResolver ()
+    final SimpleLSResourceResolver aResolver = new SimpleLSResourceResolver ()
     {
       @Override
       protected IReadableResource internalResolveResource (@NonNull @Nonempty final String sType,
@@ -219,17 +216,6 @@ public class DefaultVESLoaderXSD implements IVESLoaderXSD
                                                            @Nullable final String sSystemId,
                                                            @Nullable final String sBaseURI) throws Exception
       {
-        // DTDs referenced via a DOCTYPE have the type "http://www.w3.org/TR/REC-xml"
-        if (XMLConstants.XML_DTD_NS_URI.equals (sType) && !isLoadExternalDtds ())
-        {
-          LOGGER.info ("Ignoring the external DTD '" +
-                       sSystemId +
-                       "' referenced from '" +
-                       sBaseURI +
-                       "' - using an empty DTD instead");
-          return new ReadableResourceByteArray (StringHelper.getNotNull (sSystemId), EMPTY_DTD);
-        }
-
         // type is "http://www.w3.org/2001/XMLSchema"
         final String sRelativeSystemId;
         if (sSystemId == null)
@@ -293,7 +279,7 @@ public class DefaultVESLoaderXSD implements IVESLoaderXSD
           }
 
           // Public IDs are not used: XML Schema imports and includes never provide one. They only
-          // occur for DTDs referenced via a DOCTYPE, which are handled above
+          // occur for DTDs referenced via a DOCTYPE
 
           if (StringHelper.isNotEmpty (sSystemId))
           {
@@ -353,6 +339,9 @@ public class DefaultVESLoaderXSD implements IVESLoaderXSD
         return super.internalResolveResource (sType, sNamespaceURI, sPublicId, sSystemId, sBaseURI);
       }
     };
+    // External DTDs are replaced by an empty DTD in SimpleLSResourceResolver (since ph-xml 12.9.1)
+    aResolver.setLoadExternalDtds (isLoadExternalDtds ());
+    return aResolver;
   }
 
   @Nullable
