@@ -662,7 +662,7 @@ LoadedVES aLoadedVES = new VESLoader (aRepo,
 
 # News and noteworthy
 
-v13.0.2 - work in progress
+v13.0.2 - 2026-12-07
 * Added the new submodule `phive-binary` - the former separate project [phive-binary](https://github.com/phax/phive-binary) (last version 0.3.0) moved into phive, with unchanged Maven coordinates `com.helger.phive:phive-binary`.
   It now follows the phive version line and requires Java 21. See [Binary file type validation](#binary-file-type-validation).
   Changes compared to phive-binary 0.3.0:
