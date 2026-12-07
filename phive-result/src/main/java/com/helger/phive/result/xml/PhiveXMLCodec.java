@@ -50,7 +50,8 @@ import com.helger.xml.microdom.util.MicroHelper;
  * Convert a {@link PhiveResult} to XML and back. All elements are in the namespace
  * {@link CPhiveResult#XML_NAMESPACE_URI}; the structure is defined by the XML Schema
  * {@link CPhiveResult#XSD_PATH}. When reading, the child elements are searched in the namespace of
- * the provided element.
+ * the provided element. Reading also understands format version 1.0 (in no namespace), as written
+ * by {@link PhiveXMLCodecV1}.
  *
  * @author Philip Helger
  * @since 13.0.0
@@ -335,11 +336,17 @@ public final class PhiveXMLCodec
   public static PhiveResultItem readItem (@NonNull final IMicroElement aObj)
   {
     ValueEnforcer.notNull (aObj, "Obj");
+    PhiveResultLocation aLocation = readLocation (_getChild (aObj, CPhiveResult.ERROR_LOCATION));
+    if (aLocation == null)
+    {
+      // Format version 1.0
+      aLocation = readLocation (_getChild (aObj, CPhiveResult.V1_ERROR_LOCATION));
+    }
     return new PhiveResultItem (PDTWebDateHelper.getLocalDateTimeFromXSD (_getText (aObj, CPhiveResult.ERROR_DATETIME)),
                                 _getText (aObj, CPhiveResult.ERROR_LEVEL),
                                 _getText (aObj, CPhiveResult.ERROR_ID),
                                 _getText (aObj, CPhiveResult.ERROR_FIELD_NAME),
-                                readLocation (_getChild (aObj, CPhiveResult.ERROR_LOCATION)),
+                                aLocation,
                                 // The test is taken as is, like in JSON
                                 _getTextUntrimmed (aObj, CPhiveResult.TEST),
                                 _getText (aObj, CPhiveResult.ERROR_TEXT),
@@ -442,13 +449,17 @@ public final class PhiveXMLCodec
     if (aElement == null)
       return null;
 
-    final String sFormatVersion = _getText (aElement, CPhiveResult.FORMAT_VERSION_NAME);
-    if (!CPhiveResult.FORMAT_VERSION.equals (sFormatVersion))
+    // No format version means format version 1.0
+    final String sFormatVersionText = _getText (aElement, CPhiveResult.FORMAT_VERSION_NAME);
+    final String sFormatVersion = sFormatVersionText != null ? sFormatVersionText : CPhiveResult.FORMAT_VERSION_V1;
+    if (!CPhiveResult.FORMAT_VERSION.equals (sFormatVersion) && !CPhiveResult.FORMAT_VERSION_V1.equals (sFormatVersion))
       LOGGER.warn ("Reading validation results with the format version '" +
                    sFormatVersion +
                    "' - only '" +
+                   CPhiveResult.FORMAT_VERSION_V1 +
+                   "' and '" +
                    CPhiveResult.FORMAT_VERSION +
-                   "' is fully supported");
+                   "' are fully supported");
 
     final ICommonsList <PhiveResultLayer> aLayers = new CommonsArrayList <> ();
     for (final IMicroElement aResult : _getChildren (aElement, CPhiveResult.XML_RESULT))
@@ -464,7 +475,7 @@ public final class PhiveXMLCodec
       eValidity = bSuccess ? EExtendedValidity.VALID : EExtendedValidity.INVALID;
     final long nDurationMS = _getLong (aElement, CPhiveResult.DURATION_MS, -1);
 
-    return new PhiveResult (sFormatVersion != null ? sFormatVersion : "1.0",
+    return new PhiveResult (sFormatVersion,
                             PDTWebDateHelper.getOffsetDateTimeFromXSD (_getText (aElement,
                                                                                  CPhiveResult.VALIDATION_DATETIME)),
                             readSource (_getChild (aElement, CPhiveResult.VALIDATION_SOURCE)),

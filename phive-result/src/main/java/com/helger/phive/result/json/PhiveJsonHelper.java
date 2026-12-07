@@ -122,6 +122,52 @@ public final class PhiveJsonHelper
   }
 
   /**
+   * Add a global error to the response, that occurred before the validation itself, in the layout
+   * of format version 1.0 (as created before v13.0.0).
+   *
+   * @param aResponse
+   *        The response JSON to add to. May not be <code>null</code>.
+   * @param sErrorMsg
+   *        The error message. May not be <code>null</code>.
+   * @param nDurationMilliseconds
+   *        The duration until the error occurred. Must be &ge; 0.
+   * @since 13.0.2
+   * @see PhiveJsonCodecV1
+   */
+  public static void applyGlobalErrorV1 (@NonNull final IJsonObject aResponse,
+                                         @NonNull final String sErrorMsg,
+                                         @Nonnegative final long nDurationMilliseconds)
+  {
+    ValueEnforcer.notNull (aResponse, "Response");
+    PhiveJsonCodecV1.applyTo (aResponse, PhiveResultCreator.createGlobalError (sErrorMsg, nDurationMilliseconds));
+  }
+
+  /**
+   * Add the validation results to the response in the layout of format version 1.0 (as created
+   * before v13.0.0). The validation source is described without its content.
+   *
+   * @param aResponse
+   *        The response JSON to add to. May not be <code>null</code>.
+   * @param aVES
+   *        The VES that was used to validate. May be <code>null</code>.
+   * @param aValidationResultList
+   *        The validation results. May not be <code>null</code>.
+   * @param aDisplayLocale
+   *        The display locale to be used. May not be <code>null</code>.
+   * @since 13.0.2
+   * @see PhiveJsonCodecV1
+   */
+  public static void applyValidationResultListV1 (@NonNull final IJsonObject aResponse,
+                                                  @Nullable final IValidationExecutorSet <?> aVES,
+                                                  @NonNull final ValidationResultList aValidationResultList,
+                                                  @NonNull final Locale aDisplayLocale)
+  {
+    ValueEnforcer.notNull (aResponse, "Response");
+    PhiveJsonCodecV1.applyTo (aResponse,
+                              new PhiveResultCreator ().ves (aVES).create (aValidationResultList, aDisplayLocale));
+  }
+
+  /**
    * Read a single error.
    *
    * @param aObj

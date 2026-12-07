@@ -40,6 +40,7 @@ import com.helger.phive.api.severity.PhiveSeverityHelper;
 import com.helger.phive.api.source.IValidationSource;
 import com.helger.phive.api.source.IValidationSourceBinary;
 import com.helger.phive.api.source.ValidationSourceBinary;
+import com.helger.phive.api.validity.EExtendedValidity;
 import com.helger.phive.xml.source.IValidationSourceXML;
 import com.helger.phive.xml.source.ValidationSourceXML;
 import com.helger.phive.xml.source.ValidationSourceXMLReadableResource;
@@ -95,6 +96,27 @@ public final class PhiveResultHelper
     if (VALUE_ERRORLEVEL_SUCCESS.equals (sErrorLevel))
       return EErrorLevel.INFO;
     return null;
+  }
+
+  /**
+   * Get the tri-state <code>success</code> value of a layer in format version 1.0.
+   *
+   * @param eValidity
+   *        The validity of the layer. May not be <code>null</code>.
+   * @return {@link CPhiveResult#V1_SUCCESS_UNDEFINED} for a skipped, not applicable or unclear
+   *         layer, {@link CPhiveResult#V1_SUCCESS_TRUE} for a valid layer and
+   *         {@link CPhiveResult#V1_SUCCESS_FALSE} for an invalid layer.
+   * @since 13.0.2
+   */
+  @NonNull
+  @Nonempty
+  public static String getV1SuccessValue (@NonNull final EExtendedValidity eValidity)
+  {
+    ValueEnforcer.notNull (eValidity, "Validity");
+
+    if (eValidity.isUndefined ())
+      return CPhiveResult.V1_SUCCESS_UNDEFINED;
+    return eValidity.isValid () ? CPhiveResult.V1_SUCCESS_TRUE : CPhiveResult.V1_SUCCESS_FALSE;
   }
 
   @NonNull

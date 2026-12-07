@@ -362,13 +362,27 @@ It produces a single result entry with `artifactType = "input-parameter"`, `arti
 * The `ves` object is not part of `ValidationResultList`; use `getAsVES (registry, ...)` to look it up against a registry.
 * The validation source is only restored if its content is contained (`payloadBase64`), and only for the source types `IValidationSourceXML.VALIDATION_SOURCE_TYPE` and `IValidationSourceBinary.VALIDATION_SOURCE_TYPE`. For other source types, supply a custom `IValidationSourceRestorer`.
 * Custom `IValidationType` IDs need a custom resolver - the default uses `EValidationType::getFromIDOrNull`.
-* The legacy fields of the results before v13.0.0 (the tri-state `success` of a layer and the string form of `errorLocation`) are no longer read.
+* Results in format version 1.0 (see below) can be read as well. Only the old string form of `errorLocation` is no longer read, and the tri-state `success` of a layer is ignored in favour of `validity`.
 
 ### XML specifics
 
 All XML elements are in the namespace `urn:com:helger:phive:result:v2.0` (`CPhiveResult.XML_NAMESPACE_URI`) and the root element is `validationResult` (`PhiveXMLHelper.getAsXML` or `PhiveXMLCodec.getAsXML`).
 The structural difference to JSON is that `results[]` becomes one `<result>` element per layer and `items[]` becomes one `<item>` element per error - everything else maps 1:1, in the same order.
 When reading, the child elements are searched in the namespace of the provided element, so results without a namespace can be read as well.
+
+### Format version 1.0
+
+The layout created by phive before v13.0.0 can still be created (since v13.0.2), e.g. for clients that cannot be adapted yet.
+It is written from the same `PhiveResult` by `PhiveJsonCodecV1` and `PhiveXMLCodecV1`, or with the facade methods `PhiveJsonHelper.applyValidationResultListV1` / `applyGlobalErrorV1` and the same in `PhiveXMLHelper`.
+As in format version 2.0, the content of the validation source is only contained with `PhiveResultCreator.includeValidationSourcePayload (true)`.
+The differences to format version 2.0:
+
+* There is no `formatVersion`, no top level `validity` and no `sourceDocument` (the source document of a `PhiveResult` is not written)
+* Each layer additionally has the tri-state `success` as the first field: `TRUE` (valid), `FALSE` (invalid) or `UNDEFINED` (skipped, not applicable or unclear) - see `PhiveResultHelper.getV1SuccessValue`
+* The structured error location of an item is called `errorLocationObj` instead of `errorLocation`
+* All XML elements are in no namespace and the root element is chosen by the caller (`PhiveXMLCodecV1.getAsXML (result, elementName)`); there is no XML Schema and no JSON Schema
+
+`PhiveJsonCodec.read` and `PhiveXMLCodec.read` (and therefore the `getAsValidationResultList` methods) also read format version 1.0: a result without `formatVersion` gets the format version `1.0` (`CPhiveResult.FORMAT_VERSION_V1`), and `errorLocationObj` is read if there is no `errorLocation`.
 
 # Maven usage
 
@@ -590,7 +604,7 @@ All executors are immutable now, so the setters were replaced with `getWith...` 
 The JSON and XML representation is the new versioned format `2.0`, described by `schemas/phive-result-2.0.schema.json` and `schemas/phive-result-2.0.xsd` in the JAR.
 `PhiveJsonHelper.applyValidationResultList`, `PhiveJsonHelper.getAsValidationResultList` and the respective `PhiveXMLHelper` methods are still available.
 
-* Code that reads the output must be adapted:
+* Code that reads the output must be adapted - or, since v13.0.2, the layout of v12 can still be created with `PhiveJsonHelper.applyValidationResultListV1` / `PhiveXMLHelper.applyValidationResultListV1` (and `applyGlobalErrorV1`), or with `PhiveJsonCodecV1` / `PhiveXMLCodecV1` (see [Format version 1.0](#format-version-10)):
     * New top level fields `formatVersion` and `validity`
     * The per-result `success` was removed - use `validity`
     * The structured error location is now called `errorLocation` (was `errorLocationObj`); the former string form `errorLocation` was removed
@@ -666,6 +680,10 @@ v13.0.2 - work in progress
   * The leading bytes checks use the new `LeadingBytesContentValidator`
   * The lookups by file extension and MIME type are case insensitive and ignore surrounding whitespace, a leading dot of the file extension and the parameters of the MIME type (e.g. `text/xml; charset=UTF-8`) - new `PhiveBinaryHelper.getUnifiedFileExtension` and `getUnifiedMimeType`
   * Renamed the protected methods `AbstractFileFormatDescriptor.allowedFileExtensions ()` and `internalContentDetectors ()` to `internalAllowedFileExtensions ()` and `internalContentValidators ()`; the old names are deprecated
+* The JSON and XML layout of v12 (format version 1.0) can be created again: new `PhiveJsonCodecV1` and `PhiveXMLCodecV1`, and the new facade methods `applyValidationResultListV1` and `applyGlobalErrorV1` in `PhiveJsonHelper` and `PhiveXMLHelper`. See [Format version 1.0](#format-version-10).
+  * Reading JSON and XML also reads the error location `errorLocationObj` of format version 1.0, which was lost before
+  * A result without `formatVersion` is read as format version `1.0` (new `CPhiveResult.FORMAT_VERSION_V1`, was the literal `"1.0"`) without a warning
+  * New constants `CPhiveResult.V1_ERROR_LOCATION`, `V1_SUCCESS_TRUE`, `V1_SUCCESS_FALSE` and `V1_SUCCESS_UNDEFINED`, and the new method `PhiveResultHelper.getV1SuccessValue`
   * Documented that the XML check requires an XML declaration
 
 v13.0.1 - 2026-12-04

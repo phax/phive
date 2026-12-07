@@ -28,8 +28,19 @@ import com.helger.annotation.concurrent.Immutable;
 @Immutable
 public final class CPhiveResult
 {
+  /**
+   * The version of the result format before v13.0.0. It is not contained in the result itself - a
+   * result without format version is considered to be in this version.
+   *
+   * @since 13.0.2
+   */
+  public static final String FORMAT_VERSION_V1 = "1.0";
+
+  /** The version of the result format since v13.0.0 */
+  public static final String FORMAT_VERSION_V2 = "2.0";
+
   /** The version of the result format, contained in every result */
-  public static final String FORMAT_VERSION = "2.0";
+  public static final String FORMAT_VERSION = FORMAT_VERSION_V2;
 
   /** The XML namespace URI of all elements of the XML representation */
   public static final String XML_NAMESPACE_URI = "urn:com:helger:phive:result:v2.0";
@@ -110,6 +121,36 @@ public final class CPhiveResult
   // XML only - the list elements
   public static final String XML_RESULT = "result";
   public static final String XML_ITEM = "item";
+
+  // Format version 1.0 only
+  /**
+   * The name of the structured error location in format version 1.0 - it is {@link #ERROR_LOCATION}
+   * since format version 2.0.
+   *
+   * @since 13.0.2
+   */
+  public static final String V1_ERROR_LOCATION = "errorLocationObj";
+  /**
+   * The value of the tri-state <code>success</code> of a layer in format version 1.0 for a valid
+   * layer.
+   *
+   * @since 13.0.2
+   */
+  public static final String V1_SUCCESS_TRUE = "TRUE";
+  /**
+   * The value of the tri-state <code>success</code> of a layer in format version 1.0 for an invalid
+   * layer.
+   *
+   * @since 13.0.2
+   */
+  public static final String V1_SUCCESS_FALSE = "FALSE";
+  /**
+   * The value of the tri-state <code>success</code> of a layer in format version 1.0 for a skipped,
+   * not applicable or unclear layer.
+   *
+   * @since 13.0.2
+   */
+  public static final String V1_SUCCESS_UNDEFINED = "UNDEFINED";
 
   // Values
   /** The artefact type of a global error */

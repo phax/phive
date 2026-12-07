@@ -47,7 +47,8 @@ import com.helger.phive.result.model.PhiveResultVESStatus;
 
 /**
  * Convert a {@link PhiveResult} to JSON and back. The structure is defined by the JSON Schema
- * {@link CPhiveResult#JSON_SCHEMA_PATH}.
+ * {@link CPhiveResult#JSON_SCHEMA_PATH}. Reading also understands format version 1.0, as written by
+ * {@link PhiveJsonCodecV1}.
  *
  * @author Philip Helger
  * @since 13.0.0
@@ -236,11 +237,17 @@ public final class PhiveJsonCodec
   public static PhiveResultItem readItem (@NonNull final IJsonObject aObj)
   {
     ValueEnforcer.notNull (aObj, "Obj");
+    PhiveResultLocation aLocation = readLocation (aObj.getAsObject (CPhiveResult.ERROR_LOCATION));
+    if (aLocation == null)
+    {
+      // Format version 1.0
+      aLocation = readLocation (aObj.getAsObject (CPhiveResult.V1_ERROR_LOCATION));
+    }
     return new PhiveResultItem (PDTWebDateHelper.getLocalDateTimeFromXSD (aObj.getAsString (CPhiveResult.ERROR_DATETIME)),
                                 aObj.getAsString (CPhiveResult.ERROR_LEVEL),
                                 aObj.getAsString (CPhiveResult.ERROR_ID),
                                 aObj.getAsString (CPhiveResult.ERROR_FIELD_NAME),
-                                readLocation (aObj.getAsObject (CPhiveResult.ERROR_LOCATION)),
+                                aLocation,
                                 aObj.getAsString (CPhiveResult.TEST),
                                 aObj.getAsString (CPhiveResult.ERROR_TEXT),
                                 readException (aObj.getAsObject (CPhiveResult.EXCEPTION)));
@@ -346,13 +353,17 @@ public final class PhiveJsonCodec
       return null;
     }
 
-    final String sFormatVersion = aJson.getAsString (CPhiveResult.FORMAT_VERSION_NAME);
-    if (!CPhiveResult.FORMAT_VERSION.equals (sFormatVersion))
+    // No format version means format version 1.0
+    final String sFormatVersion = aJson.getAsString (CPhiveResult.FORMAT_VERSION_NAME,
+                                                     CPhiveResult.FORMAT_VERSION_V1);
+    if (!CPhiveResult.FORMAT_VERSION.equals (sFormatVersion) && !CPhiveResult.FORMAT_VERSION_V1.equals (sFormatVersion))
       LOGGER.warn ("Reading validation results with the format version '" +
                    sFormatVersion +
                    "' - only '" +
+                   CPhiveResult.FORMAT_VERSION_V1 +
+                   "' and '" +
                    CPhiveResult.FORMAT_VERSION +
-                   "' is fully supported");
+                   "' are fully supported");
 
     final ICommonsList <PhiveResultLayer> aLayers = new CommonsArrayList <> ();
     for (final IJson aResult : aResultArray)
@@ -369,7 +380,7 @@ public final class PhiveJsonCodec
       eValidity = bSuccess ? EExtendedValidity.VALID : EExtendedValidity.INVALID;
     final long nDurationMS = aJson.getAsLong (CPhiveResult.DURATION_MS, -1);
 
-    return new PhiveResult (sFormatVersion != null ? sFormatVersion : "1.0",
+    return new PhiveResult (sFormatVersion,
                             PDTWebDateHelper.getOffsetDateTimeFromXSD (aJson.getAsString (CPhiveResult.VALIDATION_DATETIME)),
                             readSource (aJson.getAsObject (CPhiveResult.VALIDATION_SOURCE)),
                             readSourceDocument (aJson.getAsObject (CPhiveResult.SOURCE_DOCUMENT)),

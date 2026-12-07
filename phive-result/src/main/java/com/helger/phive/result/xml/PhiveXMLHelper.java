@@ -123,6 +123,53 @@ public final class PhiveXMLHelper
   }
 
   /**
+   * Add a global error to the response, that occurred before the validation itself, in the layout
+   * of format version 1.0 (as created before v13.0.0, all elements in no namespace).
+   *
+   * @param aResponse
+   *        The response XML to add to. May not be <code>null</code>.
+   * @param sErrorMsg
+   *        The error message. May not be <code>null</code>.
+   * @param nDurationMilliseconds
+   *        The duration until the error occurred. Must be &ge; 0.
+   * @since 13.0.2
+   * @see PhiveXMLCodecV1
+   */
+  public static void applyGlobalErrorV1 (@NonNull final IMicroElement aResponse,
+                                         @NonNull final String sErrorMsg,
+                                         @Nonnegative final long nDurationMilliseconds)
+  {
+    ValueEnforcer.notNull (aResponse, "Response");
+    PhiveXMLCodecV1.applyTo (aResponse, PhiveResultCreator.createGlobalError (sErrorMsg, nDurationMilliseconds));
+  }
+
+  /**
+   * Add the validation results to the response in the layout of format version 1.0 (as created
+   * before v13.0.0, all elements in no namespace). The validation source is described without its
+   * content.
+   *
+   * @param aResponse
+   *        The response XML to add to. May not be <code>null</code>.
+   * @param aVES
+   *        The VES that was used to validate. May be <code>null</code>.
+   * @param aValidationResultList
+   *        The validation results. May not be <code>null</code>.
+   * @param aDisplayLocale
+   *        The display locale to be used. May not be <code>null</code>.
+   * @since 13.0.2
+   * @see PhiveXMLCodecV1
+   */
+  public static void applyValidationResultListV1 (@NonNull final IMicroElement aResponse,
+                                                  @Nullable final IValidationExecutorSet <?> aVES,
+                                                  @NonNull final ValidationResultList aValidationResultList,
+                                                  @NonNull final Locale aDisplayLocale)
+  {
+    ValueEnforcer.notNull (aResponse, "Response");
+    PhiveXMLCodecV1.applyTo (aResponse,
+                             new PhiveResultCreator ().ves (aVES).create (aValidationResultList, aDisplayLocale));
+  }
+
+  /**
    * Create a complete XML element with the validation results, that is valid according to the XML
    * Schema {@link CPhiveResult#XSD_PATH}.
    *
