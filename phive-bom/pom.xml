@@ -27,7 +27,7 @@
   </parent>
   <groupId>com.helger.phive</groupId>
   <artifactId>phive-bom</artifactId>
-  <version>13.0.2-SNAPSHOT</version>
+  <version>13.0.2</version>
   <packaging>pom</packaging>
   <name>phive-bom</name>
   <description>Bill of Materials for all phive artifacts</description>
@@ -106,4 +106,8 @@
       </dependency>
     </dependencies>
   </dependencyManagement>
+
+  <scm>
+    <tag>phive-parent-pom-13.0.2</tag>
+  </scm>
 </project>
