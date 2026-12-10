@@ -1,5 +1,7 @@
 # PHIVE - Integrative Validation Engine
 
+![phive logo](docs/logo/phive-logo-medium.svg)
+
 <!-- ph-badge-start -->
 [![Sonatype Central](https://maven-badges.sml.io/sonatype-central/com.helger.phive/phive-parent-pom/badge.svg)](https://maven-badges.sml.io/sonatype-central/com.helger.phive/phive-parent-pom/)
 [![javadoc](https://javadoc.io/badge2/com.helger.phive/phive-api/javadoc.svg)](https://javadoc.io/doc/com.helger.phive/phive-api)
