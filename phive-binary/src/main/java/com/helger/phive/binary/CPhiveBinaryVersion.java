@@ -16,13 +16,8 @@
  */
 package com.helger.phive.binary;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
 import com.helger.annotation.concurrent.Immutable;
-import com.helger.base.rt.NonBlockingProperties;
-import com.helger.base.rt.PropertiesHelper;
-import com.helger.io.resource.ClassPathResource;
+import com.helger.base.version.BuildVersionInfo;
 
 /**
  * Contains the version constants of phive-binary.
@@ -37,31 +32,12 @@ public final class CPhiveBinaryVersion
   /** Build timestamp - from properties file */
   public static final String BUILD_TIMESTAMP;
 
-  private static final Logger LOGGER = LoggerFactory.getLogger (CPhiveBinaryVersion.class);
-
   static
   {
-    String sProjectVersion = null;
-    String sProjectTimestamp = null;
-    final NonBlockingProperties p = PropertiesHelper.loadProperties (ClassPathResource.getInputStream ("phive-binary-version.properties",
-                                                                                                       CPhiveBinaryVersion.class.getClassLoader ()));
-    if (p != null)
-    {
-      sProjectVersion = p.get ("version");
-      sProjectTimestamp = p.get ("timestamp");
-    }
-    if (sProjectVersion == null)
-    {
-      sProjectVersion = "undefined";
-      LOGGER.warn ("Failed to load phive-binary version number");
-    }
-    BUILD_VERSION = sProjectVersion;
-    if (sProjectTimestamp == null)
-    {
-      sProjectTimestamp = "undefined";
-      LOGGER.warn ("Failed to load phive-binary build timestamp");
-    }
-    BUILD_TIMESTAMP = sProjectTimestamp;
+    final BuildVersionInfo aInfo = BuildVersionInfo.readFromClassPath (CPhiveBinaryVersion.class,
+                                                                       "phive-binary-version.properties");
+    BUILD_VERSION = aInfo.getVersion ();
+    BUILD_TIMESTAMP = aInfo.getTimestamp ();
   }
 
   private CPhiveBinaryVersion ()

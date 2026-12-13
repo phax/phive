@@ -664,6 +664,10 @@ LoadedVES aLoadedVES = new VESLoader (aRepo,
 
 # News and noteworthy
 
+v13.0.3 - work in progress
+* Requires at least ph-commons 12.9.2
+* `CPhiveVersion` and `CPhiveBinaryVersion` now read the version via `BuildVersionInfo` from ph-commons 12.9.2
+
 v13.0.2 - 2026-12-07
 * Requires at least ph-commons 12.9.1
 * Added the new submodule `phive-binary` - the former separate project [phive-binary](https://github.com/phax/phive-binary) (last version 0.3.0) moved into phive, with unchanged Maven coordinates `com.helger.phive:phive-binary`.
