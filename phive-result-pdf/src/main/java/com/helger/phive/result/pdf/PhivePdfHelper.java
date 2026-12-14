@@ -733,15 +733,14 @@ public class PhivePdfHelper extends AbstractPhiveReportSettings <PhivePdfHelper>
                                       PHIVE_URL), WidthSpec.star ());
     else
       aContent.addColumn (new PLSpacerX (0), WidthSpec.star ());
-    aContent.addColumn (createText (getLabel (EPhiveResultLabel.PAGE) +
-                                    " " +
-                                    EPLPlaceholder.TOTAL_PAGE_NUMBER.getVariable () +
-                                    " " +
-                                    getLabel (EPhiveResultLabel.PAGE_OF) +
-                                    " " +
-                                    EPLPlaceholder.TOTAL_PAGE_COUNT.getVariable (),
-                                    EPhivePdfTextStyle.FOOTER).setReplacePlaceholder (true)
-                                                              .setHorzAlign (EHorzAlignment.RIGHT),
+
+    aContent.addColumn (createText (getLabel (EPhiveResultLabel.PAGE) + " ", EPhivePdfTextStyle.FOOTER).addPlaceholder (
+                                                                                                                        EPLPlaceholder.TOTAL_PAGE_NUMBER)
+                                                                                                       .addText (" " +
+                                                                                                                 getLabel (EPhiveResultLabel.PAGE_OF) +
+                                                                                                                 " ")
+                                                                                                       .addPlaceholder (EPLPlaceholder.TOTAL_PAGE_COUNT)
+                                                                                                       .setHorzAlign (EHorzAlignment.RIGHT),
                         WidthSpec.abs (100));
     return new PLBox (aContent).setBorderTop (new BorderStyleSpec (getColor (EPhivePdfColor.BORDER), 0.5f))
                                .setPaddingTop (4);
