@@ -35,6 +35,7 @@ import com.helger.json.JsonArray;
 import com.helger.json.JsonObject;
 import com.helger.phive.api.validity.EExtendedValidity;
 import com.helger.phive.result.CPhiveResult;
+import com.helger.phive.result.PhiveResultHelper;
 import com.helger.phive.result.model.PhiveResult;
 import com.helger.phive.result.model.PhiveResultException;
 import com.helger.phive.result.model.PhiveResultItem;
@@ -311,7 +312,12 @@ public final class PhiveJsonCodec
   public static PhiveResultLayer readLayer (@NonNull final IJsonObject aObj)
   {
     ValueEnforcer.notNull (aObj, "Obj");
-    final EExtendedValidity eValidity = EExtendedValidity.getFromIDOrNull (aObj.getAsString (CPhiveResult.VALIDITY));
+    EExtendedValidity eValidity = EExtendedValidity.getFromIDOrNull (aObj.getAsString (CPhiveResult.VALIDITY));
+    if (eValidity == null)
+    {
+      // Fallback for data created before phive 12.0.0, where a layer has no validity
+      eValidity = PhiveResultHelper.getV1ValidityFromSuccessValue (aObj.getAsString (CPhiveResult.SUCCESS));
+    }
     final String sArtifactType = aObj.getAsString (CPhiveResult.ARTIFACT_TYPE);
     final String sArtifactPath = aObj.getAsString (CPhiveResult.ARTIFACT_PATH);
     if (eValidity == null || sArtifactType == null || sArtifactPath == null)

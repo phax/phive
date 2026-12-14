@@ -119,6 +119,33 @@ public final class PhiveResultHelper
     return eValidity.isValid () ? CPhiveResult.V1_SUCCESS_TRUE : CPhiveResult.V1_SUCCESS_FALSE;
   }
 
+  /**
+   * Get the validity of a layer from its tri-state <code>success</code> value of format version
+   * 1.0. This is only needed for data created before phive 12.0.0, where a layer has no
+   * <code>validity</code>. Like phive 12.x, an undefined value is considered as skipped.
+   *
+   * @param sSuccess
+   *        The tri-state <code>success</code> value. May be <code>null</code>.
+   * @return {@link EExtendedValidity#VALID} for {@link CPhiveResult#V1_SUCCESS_TRUE},
+   *         {@link EExtendedValidity#INVALID} for {@link CPhiveResult#V1_SUCCESS_FALSE},
+   *         {@link EExtendedValidity#SKIPPED} for {@link CPhiveResult#V1_SUCCESS_UNDEFINED} and
+   *         <code>null</code> for any other value.
+   * @since 13.0.3
+   */
+  @Nullable
+  public static EExtendedValidity getV1ValidityFromSuccessValue (@Nullable final String sSuccess)
+  {
+    if (sSuccess == null)
+      return null;
+    return switch (sSuccess)
+    {
+      case CPhiveResult.V1_SUCCESS_TRUE -> EExtendedValidity.VALID;
+      case CPhiveResult.V1_SUCCESS_FALSE -> EExtendedValidity.INVALID;
+      case CPhiveResult.V1_SUCCESS_UNDEFINED -> EExtendedValidity.SKIPPED;
+      default -> null;
+    };
+  }
+
   @NonNull
   @Nonempty
   public static String getArtifactPathType (@NonNull final IReadableResource aRes)

@@ -207,6 +207,7 @@ public final class ValidationResultList implements ICommonsIterable <ValidationR
       final EExtendedValidity eValidity = aResult.getValidity ();
       if (eValidity.isInvalid ())
         return EExtendedValidity.INVALID;
+
       if (eValidity.isValid ())
         bAnyValid = true;
       else

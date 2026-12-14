@@ -33,6 +33,7 @@ import com.helger.collection.commons.ICommonsList;
 import com.helger.datetime.web.PDTWebDateHelper;
 import com.helger.phive.api.validity.EExtendedValidity;
 import com.helger.phive.result.CPhiveResult;
+import com.helger.phive.result.PhiveResultHelper;
 import com.helger.phive.result.model.PhiveResult;
 import com.helger.phive.result.model.PhiveResultException;
 import com.helger.phive.result.model.PhiveResultItem;
@@ -416,7 +417,12 @@ public final class PhiveXMLCodec
   public static PhiveResultLayer readLayer (@NonNull final IMicroElement aObj)
   {
     ValueEnforcer.notNull (aObj, "Obj");
-    final EExtendedValidity eValidity = EExtendedValidity.getFromIDOrNull (_getText (aObj, CPhiveResult.VALIDITY));
+    EExtendedValidity eValidity = EExtendedValidity.getFromIDOrNull (_getText (aObj, CPhiveResult.VALIDITY));
+    if (eValidity == null)
+    {
+      // Fallback for data created before phive 12.0.0, where a layer has no validity
+      eValidity = PhiveResultHelper.getV1ValidityFromSuccessValue (_getText (aObj, CPhiveResult.SUCCESS));
+    }
     final String sArtifactType = _getText (aObj, CPhiveResult.ARTIFACT_TYPE);
     final String sArtifactPath = _getText (aObj, CPhiveResult.ARTIFACT_PATH);
     if (eValidity == null || sArtifactType == null || sArtifactPath == null)

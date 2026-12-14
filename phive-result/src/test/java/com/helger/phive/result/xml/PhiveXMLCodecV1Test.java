@@ -26,6 +26,7 @@ import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.util.Locale;
 
+import org.jspecify.annotations.NonNull;
 import org.junit.Test;
 
 import com.helger.base.location.SimpleLocation;
@@ -33,15 +34,20 @@ import com.helger.datetime.helper.PDTFactory;
 import com.helger.datetime.web.PDTWebDateHelper;
 import com.helger.diagnostics.error.IError;
 import com.helger.diagnostics.error.SingleError;
+import com.helger.diagnostics.error.list.ErrorList;
 import com.helger.diver.api.coord.DVRCoordinate;
 import com.helger.diver.api.version.DVRVersionException;
 import com.helger.io.resource.ClassPathResource;
+import com.helger.phive.api.EValidationType;
+import com.helger.phive.api.artefact.ValidationArtefact;
 import com.helger.phive.api.execute.ValidationExecutionManager;
 import com.helger.phive.api.executorset.IValidationExecutorSet;
 import com.helger.phive.api.executorset.ValidationExecutorSet;
 import com.helger.phive.api.executorset.ValidationExecutorSetRegistry;
 import com.helger.phive.api.executorset.status.ValidationExecutorSetStatus;
+import com.helger.phive.api.result.ValidationResult;
 import com.helger.phive.api.result.ValidationResultList;
+import com.helger.phive.api.validity.EExtendedValidity;
 import com.helger.phive.result.CPhiveResult;
 import com.helger.phive.result.PhiveResultCreator;
 import com.helger.phive.result.model.PhiveResult;
@@ -203,5 +209,53 @@ public final class PhiveXMLCodecV1Test
     assertEquals ("res12", aItem.errorLocation ().resourceID ());
     assertEquals (Integer.valueOf (3), aItem.errorLocation ().lineNumber ());
     assertEquals (Integer.valueOf (4), aItem.errorLocation ().columnNumber ());
+  }
+
+  @NonNull
+  private static ValidationResultList _createResultList (@NonNull final EExtendedValidity... aValidities)
+  {
+    final ValidationResultList ret = ValidationResultList.createNoSource ();
+    for (final EExtendedValidity eValidity : aValidities)
+      ret.add (new ValidationResult (new ValidationArtefact (EValidationType.XSD,
+                                                             new ClassPathResource ("test/schema1.xsd")),
+                                     new ErrorList (),
+                                     eValidity,
+                                     Duration.ofMillis (5)));
+    return ret;
+  }
+
+  @NonNull
+  private static ValidationResultList _getRestoredWithoutLayerValidity (@NonNull final ValidationResultList aVRL)
+  {
+    final IMicroElement aObj = new MicroElement ("root");
+    PhiveXMLHelper.applyValidationResultListV1 (aObj, null, aVRL, Locale.US);
+    // Layout before phive 12.0.0: the layers have no validity
+    for (final IMicroElement eLayer : aObj.getAllChildElements (CPhiveResult.XML_RESULT))
+      eLayer.removeChild (eLayer.getFirstChildElement (CPhiveResult.VALIDITY));
+    return PhiveXMLHelper.getAsValidationResultList (aObj);
+  }
+
+  @Test
+  public void testLayersWithoutValidity ()
+  {
+    ValidationResultList aVRL2 = _getRestoredWithoutLayerValidity (_createResultList (EExtendedValidity.VALID,
+                                                                                      EExtendedValidity.INVALID,
+                                                                                      EExtendedValidity.SKIPPED));
+    assertEquals (3, aVRL2.size ());
+    assertEquals (EExtendedValidity.VALID, aVRL2.get (0).getValidity ());
+    assertEquals (EExtendedValidity.INVALID, aVRL2.get (1).getValidity ());
+    assertEquals (EExtendedValidity.SKIPPED, aVRL2.get (2).getValidity ());
+    assertEquals (EExtendedValidity.INVALID, aVRL2.getOverallValidity ());
+
+    aVRL2 = _getRestoredWithoutLayerValidity (_createResultList (EExtendedValidity.VALID));
+    assertEquals (1, aVRL2.size ());
+    assertEquals (EExtendedValidity.VALID, aVRL2.getOverallValidity ());
+
+    // Like in phive 12.x, an undefined layer is restored as skipped
+    aVRL2 = _getRestoredWithoutLayerValidity (_createResultList (EExtendedValidity.VALID,
+                                                                 EExtendedValidity.UNCLEAR));
+    assertEquals (2, aVRL2.size ());
+    assertEquals (EExtendedValidity.SKIPPED, aVRL2.get (1).getValidity ());
+    assertEquals (EExtendedValidity.UNCLEAR, aVRL2.getOverallValidity ());
   }
 }

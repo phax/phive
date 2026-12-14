@@ -27,6 +27,7 @@ import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.util.Locale;
 
+import org.jspecify.annotations.NonNull;
 import org.junit.Test;
 
 import com.helger.base.location.SimpleLocation;
@@ -35,6 +36,7 @@ import com.helger.datetime.web.PDTWebDateHelper;
 import com.helger.diagnostics.error.IError;
 import com.helger.diagnostics.error.SingleError;
 import com.helger.diagnostics.error.level.EErrorLevel;
+import com.helger.diagnostics.error.list.ErrorList;
 import com.helger.diagnostics.error.text.ConstantHasErrorText;
 import com.helger.diver.api.coord.DVRCoordinate;
 import com.helger.diver.api.version.DVRVersionException;
@@ -42,12 +44,16 @@ import com.helger.io.resource.ClassPathResource;
 import com.helger.json.IJsonObject;
 import com.helger.json.JsonObject;
 import com.helger.json.serialize.JsonWriterSettings;
+import com.helger.phive.api.EValidationType;
+import com.helger.phive.api.artefact.ValidationArtefact;
 import com.helger.phive.api.execute.ValidationExecutionManager;
 import com.helger.phive.api.executorset.IValidationExecutorSet;
 import com.helger.phive.api.executorset.ValidationExecutorSet;
 import com.helger.phive.api.executorset.ValidationExecutorSetRegistry;
 import com.helger.phive.api.executorset.status.ValidationExecutorSetStatus;
+import com.helger.phive.api.result.ValidationResult;
 import com.helger.phive.api.result.ValidationResultList;
+import com.helger.phive.api.validity.EExtendedValidity;
 import com.helger.phive.result.CPhiveResult;
 import com.helger.phive.result.PhiveResultCreator;
 import com.helger.phive.result.exception.PhiveRestoredException;
@@ -272,5 +278,43 @@ public final class PhiveJsonHelperTest
     assertTrue (aError2.getLinkedException () instanceof PhiveRestoredException);
     if (false)
       TestHelper.testDefaultImplementationWithEqualContentObject (aError, aError2);
+  }
+
+  @NonNull
+  private static ValidationResultList _createResultList (@NonNull final EExtendedValidity... aValidities)
+  {
+    final ValidationResultList ret = ValidationResultList.createNoSource ();
+    for (final EExtendedValidity eValidity : aValidities)
+      ret.add (new ValidationResult (new ValidationArtefact (EValidationType.XSD,
+                                                             new ClassPathResource ("test/schema1.xsd")),
+                                     new ErrorList (),
+                                     eValidity,
+                                     Duration.ofMillis (5)));
+    return ret;
+  }
+
+  private static void _assertOverallValidityRestored (@NonNull final ValidationResultList aVRL)
+  {
+    final EExtendedValidity eExpected = aVRL.getOverallValidity ();
+
+    final IJsonObject aObj = new JsonObject ();
+    PhiveJsonHelper.applyValidationResultList (aObj, null, aVRL, Locale.US);
+    assertEquals (eExpected, PhiveJsonHelper.getAsValidationResultList (aObj).getOverallValidity ());
+
+    final IJsonObject aObjV1 = new JsonObject ();
+    PhiveJsonHelper.applyValidationResultListV1 (aObjV1, null, aVRL, Locale.US);
+    assertEquals (eExpected, PhiveJsonHelper.getAsValidationResultList (aObjV1).getOverallValidity ());
+  }
+
+  @Test
+  public void testOverallValidityRestored ()
+  {
+    _assertOverallValidityRestored (_createResultList ());
+    for (final EExtendedValidity e1 : EExtendedValidity.values ())
+    {
+      _assertOverallValidityRestored (_createResultList (e1));
+      for (final EExtendedValidity e2 : EExtendedValidity.values ())
+        _assertOverallValidityRestored (_createResultList (e1, e2));
+    }
   }
 }
