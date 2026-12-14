@@ -385,6 +385,7 @@ The differences to format version 2.0:
 * All XML elements are in no namespace and the root element is chosen by the caller (`PhiveXMLCodecV1.getAsXML (result, elementName)`); there is no XML Schema and no JSON Schema
 
 `PhiveJsonCodec.read` and `PhiveXMLCodec.read` (and therefore the `getAsValidationResultList` methods) also read format version 1.0: a result without `formatVersion` gets the format version `1.0` (`CPhiveResult.FORMAT_VERSION_V1`), and `errorLocationObj` is read if there is no `errorLocation`.
+A layer without `validity` (created before phive 12.0.0) gets its validity from the tri-state `success` (since v13.0.3): `TRUE` becomes valid, `FALSE` invalid and `UNDEFINED` skipped, like in phive 12.x - see `PhiveResultHelper.getV1ValidityFromSuccessValue`.
 
 # Maven usage
 
@@ -667,6 +668,7 @@ LoadedVES aLoadedVES = new VESLoader (aRepo,
 v13.0.3 - work in progress
 * Requires at least ph-commons 12.9.2
 * `CPhiveVersion` and `CPhiveBinaryVersion` now read the version via `BuildVersionInfo` from ph-commons 12.9.2
+* Fixed reading JSON and XML results created before phive 12.0.0: layers without `validity` were ignored, so that `ValidationResultList.getOverallValidity ()` of the restored list was always `UNCLEAR`. The validity is now taken from the tri-state `success` of the layer, like in phive 12.x
 * The HTML and PDF reports show durations in a human readable unit (µs, ms, s, or h/min/s) instead of always in milliseconds (PR #47)
 
 v13.0.2 - 2026-12-07

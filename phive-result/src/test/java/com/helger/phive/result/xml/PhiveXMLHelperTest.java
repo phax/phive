@@ -43,13 +43,17 @@ import com.helger.diagnostics.error.text.ConstantHasErrorText;
 import com.helger.diver.api.coord.DVRCoordinate;
 import com.helger.diver.api.version.DVRVersionException;
 import com.helger.io.resource.ClassPathResource;
+import com.helger.phive.api.EValidationType;
+import com.helger.phive.api.artefact.ValidationArtefact;
 import com.helger.phive.api.execute.ValidationExecutionManager;
 import com.helger.phive.api.executorset.IValidationExecutorSet;
 import com.helger.phive.api.executorset.ValidationExecutorSet;
 import com.helger.phive.api.executorset.ValidationExecutorSetRegistry;
 import com.helger.phive.api.executorset.status.ValidationExecutorSetStatus;
+import com.helger.phive.api.result.ValidationResult;
 import com.helger.phive.api.result.ValidationResultList;
 import com.helger.phive.api.result.ValidationSourceDocument;
+import com.helger.phive.api.validity.EExtendedValidity;
 import com.helger.phive.result.CPhiveResult;
 import com.helger.phive.result.PhiveResultCreator;
 import com.helger.phive.result.exception.PhiveRestoredException;
@@ -317,5 +321,43 @@ public final class PhiveXMLHelperTest
     // The same via JSON
     assertEquals (aResult.sourceDocument (),
                   PhiveJsonCodec.read (PhiveJsonCodec.getAsJson (aResult)).sourceDocument ());
+  }
+
+  @NonNull
+  private static ValidationResultList _createResultList (@NonNull final EExtendedValidity... aValidities)
+  {
+    final ValidationResultList ret = ValidationResultList.createNoSource ();
+    for (final EExtendedValidity eValidity : aValidities)
+      ret.add (new ValidationResult (new ValidationArtefact (EValidationType.XSD,
+                                                             new ClassPathResource ("test/schema1.xsd")),
+                                     new ErrorList (),
+                                     eValidity,
+                                     Duration.ofMillis (5)));
+    return ret;
+  }
+
+  private static void _assertOverallValidityRestored (@NonNull final ValidationResultList aVRL)
+  {
+    final EExtendedValidity eExpected = aVRL.getOverallValidity ();
+
+    final IMicroElement aObj = new MicroElement (CPhiveResult.XML_NAMESPACE_URI, CPhiveResult.XML_ROOT_ELEMENT);
+    PhiveXMLHelper.applyValidationResultList (aObj, null, aVRL, Locale.US);
+    assertEquals (eExpected, PhiveXMLHelper.getAsValidationResultList (aObj).getOverallValidity ());
+
+    final IMicroElement aObjV1 = new MicroElement ("root");
+    PhiveXMLHelper.applyValidationResultListV1 (aObjV1, null, aVRL, Locale.US);
+    assertEquals (eExpected, PhiveXMLHelper.getAsValidationResultList (aObjV1).getOverallValidity ());
+  }
+
+  @Test
+  public void testOverallValidityRestored ()
+  {
+    _assertOverallValidityRestored (_createResultList ());
+    for (final EExtendedValidity e1 : EExtendedValidity.values ())
+    {
+      _assertOverallValidityRestored (_createResultList (e1));
+      for (final EExtendedValidity e2 : EExtendedValidity.values ())
+        _assertOverallValidityRestored (_createResultList (e1, e2));
+    }
   }
 }

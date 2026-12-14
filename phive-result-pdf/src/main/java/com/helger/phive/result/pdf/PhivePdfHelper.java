@@ -733,15 +733,14 @@ public class PhivePdfHelper extends AbstractPhiveReportSettings <PhivePdfHelper>
                                       PHIVE_URL), WidthSpec.star ());
     else
       aContent.addColumn (new PLSpacerX (0), WidthSpec.star ());
-    aContent.addColumn (createText (getLabel (EPhiveResultLabel.PAGE) +
-                                    " " +
-                                    EPLPlaceholder.TOTAL_PAGE_NUMBER.getVariable () +
-                                    " " +
-                                    getLabel (EPhiveResultLabel.PAGE_OF) +
-                                    " " +
-                                    EPLPlaceholder.TOTAL_PAGE_COUNT.getVariable (),
-                                    EPhivePdfTextStyle.FOOTER).setReplacePlaceholder (true)
-                                                              .setHorzAlign (EHorzAlignment.RIGHT),
+
+    aContent.addColumn (createText (getLabel (EPhiveResultLabel.PAGE) + " ", EPhivePdfTextStyle.FOOTER).addPlaceholder (
+                                                                                                                        EPLPlaceholder.TOTAL_PAGE_NUMBER)
+                                                                                                       .addText (" " +
+                                                                                                                 getLabel (EPhiveResultLabel.PAGE_OF) +
+                                                                                                                 " ")
+                                                                                                       .addPlaceholder (EPLPlaceholder.TOTAL_PAGE_COUNT)
+                                                                                                       .setHorzAlign (EHorzAlignment.RIGHT),
                         WidthSpec.abs (100));
     return new PLBox (aContent).setBorderTop (new BorderStyleSpec (getColor (EPhivePdfColor.BORDER), 0.5f))
                                .setPaddingTop (4);
@@ -806,6 +805,7 @@ public class PhivePdfHelper extends AbstractPhiveReportSettings <PhivePdfHelper>
       ret.setCreatePdfUA (true);
     for (final PdfAssociatedFile aFile : m_aAssociatedFiles)
       ret.addAssociatedFile (aFile);
+
     // Embed the source document automatically, if PDF/A allows it
     final ValidationSourceDocument aSourceDocument = getValidationSourceDocument ();
     if (aSourceDocument != null &&
@@ -816,9 +816,11 @@ public class PhivePdfHelper extends AbstractPhiveReportSettings <PhivePdfHelper>
       final String sFileName = aSourceDocument.hasFileName () ? aSourceDocument.getFileName ()
                                                               : DEFAULT_SOURCE_DOCUMENT_FILE_NAME;
       if (m_aAssociatedFiles.containsAny (x -> x.getFileName ().equals (sFileName)))
+      {
         LOGGER.info ("Not embedding the validation source document, because an associated file with the name '" +
                      sFileName +
                      "' was added explicitly");
+      }
       else
       {
         // Read the content only now
