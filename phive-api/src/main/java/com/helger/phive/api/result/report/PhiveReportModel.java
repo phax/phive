@@ -16,12 +16,15 @@
  */
 package com.helger.phive.api.result.report;
 
+import java.text.NumberFormat;
+import java.time.Duration;
 import java.util.List;
+import java.util.Locale;
 
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
-import com.helger.annotation.Nonnegative;
+import com.helger.annotation.style.VisibleForTesting;
 import com.helger.base.enforce.ValueEnforcer;
 import com.helger.base.location.ILocation;
 import com.helger.base.string.StringHelper;
@@ -78,6 +81,13 @@ public record PhiveReportModel (@NonNull String validatedAtText,
                                 @Nullable String sourceData,
                                 boolean showFooter)
 {
+  /** Durations below this value are shown in microseconds */
+  private static final Duration THRESHOLD_MILLISECOND = Duration.ofMillis (1);
+  /** Durations below this value are shown in milliseconds */
+  private static final Duration THRESHOLD_SECOND = Duration.ofSeconds (1);
+  /** Durations below this value are shown in seconds with fraction digits */
+  private static final Duration THRESHOLD_MINUTE = Duration.ofMinutes (1);
+
   public PhiveReportModel
   {
     ValueEnforcer.notNull (validatedAtText, "ValidatedAtText");
@@ -132,12 +142,54 @@ public record PhiveReportModel (@NonNull String validatedAtText,
     };
   }
 
+  /**
+   * Get a human readable representation of the provided duration. Depending on the magnitude the
+   * duration is expressed in microseconds (&lt; 1 ms), milliseconds (&lt; 1 s), seconds with up
+   * to 2 fraction digits (&lt; 1 min) or as a combination of hours, minutes and seconds.
+   *
+   * @param aSettings
+   *        The report settings providing the display locale and the unit labels. May not be
+   *        <code>null</code>.
+   * @param aDuration
+   *        The duration to format. May not be <code>null</code>. Negative values are treated as 0.
+   * @return The human readable text. Never <code>null</code>.
+   */
   @NonNull
-  private static String _getDurationText (@NonNull final AbstractPhiveReportSettings <?> aSettings,
-                                          @Nonnegative final long nMillis)
+  @VisibleForTesting
+  static String getDurationText (@NonNull final AbstractPhiveReportSettings <?> aSettings,
+                                 @NonNull final Duration aDuration)
   {
-    return LocaleFormatter.getFormatted (nMillis, aSettings.getDisplayLocale ()) +
-           aSettings.getLabel (EPhiveResultLabel.MILLISECONDS_SUFFIX);
+    ValueEnforcer.notNull (aDuration, "Duration");
+
+    final Locale aDisplayLocale = aSettings.getDisplayLocale ();
+    final Duration aDur = aDuration.isNegative () ? Duration.ZERO : aDuration;
+    if (aDur.compareTo (THRESHOLD_MILLISECOND) < 0)
+      return LocaleFormatter.getFormatted (aDur.toNanos () / 1_000L, aDisplayLocale) +
+             aSettings.getLabel (EPhiveResultLabel.MICROSECONDS_SUFFIX);
+    if (aDur.compareTo (THRESHOLD_SECOND) < 0)
+      return LocaleFormatter.getFormatted (aDur.toMillis (), aDisplayLocale) +
+             aSettings.getLabel (EPhiveResultLabel.MILLISECONDS_SUFFIX);
+    if (aDur.compareTo (THRESHOLD_MINUTE) < 0)
+    {
+      final NumberFormat aNF = NumberFormat.getNumberInstance (aDisplayLocale);
+      aNF.setMinimumFractionDigits (0);
+      aNF.setMaximumFractionDigits (2);
+      return aNF.format (aDur.toMillis () / 1000d) + aSettings.getLabel (EPhiveResultLabel.SECONDS_SUFFIX);
+    }
+
+    // At least one minute
+    final long nHours = aDur.toHours ();
+    final int nMinutes = aDur.toMinutesPart ();
+    final int nSeconds = aDur.toSecondsPart ();
+    final StringBuilder aSB = new StringBuilder ();
+    if (nHours > 0)
+      aSB.append (LocaleFormatter.getFormatted (nHours, aDisplayLocale))
+         .append (aSettings.getLabel (EPhiveResultLabel.HOURS_SUFFIX))
+         .append (' ');
+    aSB.append (nMinutes).append (aSettings.getLabel (EPhiveResultLabel.MINUTES_SUFFIX));
+    if (nSeconds > 0)
+      aSB.append (' ').append (nSeconds).append (aSettings.getLabel (EPhiveResultLabel.SECONDS_SUFFIX));
+    return aSB.toString ();
   }
 
   @NonNull
@@ -171,7 +223,7 @@ public record PhiveReportModel (@NonNull String validatedAtText,
                                  aVA.getRuleResourcePath (),
                                  eValidity,
                                  aSettings.getLabel (getValidityLabel (eValidity)),
-                                 _getDurationText (aSettings, aVR.getDurationMS ()),
+                                 getDurationText (aSettings, aVR.getDuration ()),
                                  aRows.containsAny (x -> StringHelper.isNotEmpty (x.locationText ())),
                                  aRows.containsAny (x -> StringHelper.isNotEmpty (x.test ())),
                                  aRows);
@@ -202,9 +254,8 @@ public record PhiveReportModel (@NonNull String validatedAtText,
                                                                       aSettings.getLabel (eHighestSeverity.getLabel ()),
                                                                       aSummary.getWarningCount (),
                                                                       aSummary.getErrorCount (),
-                                                                      aValidationResultList.hasValidationDuration () ? _getDurationText (aSettings,
-                                                                                                                                         aValidationResultList.getValidationDuration ()
-                                                                                                                                                              .toMillis ())
+                                                                      aValidationResultList.hasValidationDuration () ? getDurationText (aSettings,
+                                                                                                                                         aValidationResultList.getValidationDuration ())
                                                                                                                      : null);
 
     final ICommonsList <PhiveReportLayer> aLayers = new CommonsArrayList <> ();

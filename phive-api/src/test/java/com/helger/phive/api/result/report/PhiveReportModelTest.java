@@ -53,7 +53,12 @@ public final class PhiveReportModelTest
   {
     MockSettings ()
     {
-      super (Locale.US);
+      this (Locale.US);
+    }
+
+    MockSettings (@NonNull final Locale aDisplayLocale)
+    {
+      super (aDisplayLocale);
     }
   }
 
@@ -126,6 +131,25 @@ public final class PhiveReportModelTest
                                                         .createReportModel (aVRL);
     assertFalse (aModel2.layers ().get (0).showTestColumn ());
     assertEquals ("Fehler!", aModel2.summary ().validityText ());
+  }
+
+  @Test
+  public void testDurationText ()
+  {
+    final MockSettings aEN = new MockSettings ();
+    final MockSettings aDE = new MockSettings (Locale.GERMANY);
+    assertEquals ("0 \u00B5s", PhiveReportModel.getDurationText (aEN, Duration.ZERO));
+    assertEquals ("0 \u00B5s", PhiveReportModel.getDurationText (aEN, Duration.ofMillis (-5)));
+    assertEquals ("850 \u00B5s", PhiveReportModel.getDurationText (aEN, Duration.ofNanos (850_123)));
+    assertEquals ("1 ms", PhiveReportModel.getDurationText (aEN, Duration.ofMillis (1)));
+    assertEquals ("999 ms", PhiveReportModel.getDurationText (aEN, Duration.ofMillis (999)));
+    assertEquals ("1 s", PhiveReportModel.getDurationText (aEN, Duration.ofSeconds (1)));
+    assertEquals ("12.35 s", PhiveReportModel.getDurationText (aEN, Duration.ofMillis (12_345)));
+    assertEquals ("12,35 s", PhiveReportModel.getDurationText (aDE, Duration.ofMillis (12_345)));
+    assertEquals ("1 min", PhiveReportModel.getDurationText (aEN, Duration.ofMinutes (1)));
+    assertEquals ("2 min 5 s", PhiveReportModel.getDurationText (aEN, Duration.ofSeconds (125)));
+    assertEquals ("1 h 0 min 7 s", PhiveReportModel.getDurationText (aEN, Duration.ofSeconds (3607)));
+    assertEquals ("1 h 1 min", PhiveReportModel.getDurationText (aEN, Duration.ofSeconds (3660)));
   }
 
   @Test

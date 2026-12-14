@@ -92,7 +92,15 @@ public enum EPhiveResultLabel implements IHasDisplayText
   /** "Deprecated" label */
   DEPRECATED ("Veraltet", "Deprecated"),
   TRUE ("Wahr", "True"),
+  /** Unit suffix for microseconds, including the leading space. Since 13.0.3 */
+  MICROSECONDS_SUFFIX (" \u00B5s", " \u00B5s"),
   MILLISECONDS_SUFFIX (" ms", " ms"),
+  /** Unit suffix for seconds, including the leading space. Since 13.0.3 */
+  SECONDS_SUFFIX (" s", " s"),
+  /** Unit suffix for minutes, including the leading space. Since 13.0.3 */
+  MINUTES_SUFFIX (" min", " min"),
+  /** Unit suffix for hours, including the leading space. Since 13.0.3 */
+  HOURS_SUFFIX (" h", " h"),
   /** "Source Data" section heading */
   SOURCE_DATA ("Quelldaten", "Source Data"),
   /** "Source Document" section heading. Since 13.0.0 */
