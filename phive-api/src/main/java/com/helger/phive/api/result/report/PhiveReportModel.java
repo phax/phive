@@ -16,12 +16,14 @@
  */
 package com.helger.phive.api.result.report;
 
+import java.text.NumberFormat;
+import java.time.Duration;
 import java.util.List;
+import java.util.Locale;
 
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
-import com.helger.annotation.Nonnegative;
 import com.helger.base.enforce.ValueEnforcer;
 import com.helger.base.location.ILocation;
 import com.helger.base.string.StringHelper;
@@ -132,12 +134,66 @@ public record PhiveReportModel (@NonNull String validatedAtText,
     };
   }
 
+  /**
+   * Get a human readable representation of the provided duration. Depending on the magnitude the
+   * duration is expressed in microseconds (&lt; 1 ms), milliseconds (&lt; 1 s), seconds with up
+   * to 2 fraction digits (&lt; 1 min) or as a combination of hours, minutes and seconds.
+   *
+   * @param aDuration
+   *        The duration to format. May not be <code>null</code>. Negative values are treated as 0.
+   * @param aDisplayLocale
+   *        The locale used for number formatting. May not be <code>null</code>.
+   * @param sMillisSuffix
+   *        The suffix to use for milliseconds (incl. leading space). May not be <code>null</code>.
+   * @return The human readable text. Never <code>null</code>.
+   * @since 13.0.0
+   */
+  @NonNull
+  public static String getDurationText (@NonNull final Duration aDuration,
+                                        @NonNull final Locale aDisplayLocale,
+                                        @NonNull final String sMillisSuffix)
+  {
+    ValueEnforcer.notNull (aDuration, "Duration");
+    ValueEnforcer.notNull (aDisplayLocale, "DisplayLocale");
+    ValueEnforcer.notNull (sMillisSuffix, "MillisSuffix");
+
+    final Duration aDur = aDuration.isNegative () ? Duration.ZERO : aDuration;
+    if (aDur.compareTo (Duration.ofMillis (1)) < 0)
+      return LocaleFormatter.getFormatted (aDur.toNanos () / 1_000L, aDisplayLocale) + " \u00B5s";
+    if (aDur.compareTo (Duration.ofSeconds (1)) < 0)
+      return LocaleFormatter.getFormatted (aDur.toMillis (), aDisplayLocale) + sMillisSuffix;
+    if (aDur.compareTo (Duration.ofMinutes (1)) < 0)
+    {
+      final NumberFormat aNF = NumberFormat.getNumberInstance (aDisplayLocale);
+      aNF.setMinimumFractionDigits (0);
+      aNF.setMaximumFractionDigits (2);
+      return aNF.format (aDur.toMillis () / 1000d) + " s";
+    }
+
+    final long nHours = aDur.toHours ();
+    final int nMinutes = aDur.toMinutesPart ();
+    final int nSeconds = aDur.toSecondsPart ();
+    final StringBuilder aSB = new StringBuilder ();
+    if (nHours > 0)
+      aSB.append (LocaleFormatter.getFormatted (nHours, aDisplayLocale)).append (" h");
+    if (nMinutes > 0 || nHours > 0)
+    {
+      if (aSB.length () > 0)
+        aSB.append (' ');
+      aSB.append (nMinutes).append (" min");
+    }
+    if (nSeconds > 0 || aSB.length () == 0)
+      aSB.append (' ').append (nSeconds).append (" s");
+    return aSB.toString ();
+  }
+
   @NonNull
   private static String _getDurationText (@NonNull final AbstractPhiveReportSettings <?> aSettings,
-                                          @Nonnegative final long nMillis)
+                                          @NonNull final Duration aDuration)
   {
-    return LocaleFormatter.getFormatted (nMillis, aSettings.getDisplayLocale ()) +
-           aSettings.getLabel (EPhiveResultLabel.MILLISECONDS_SUFFIX);
+    return getDurationText (aDuration,
+                            aSettings.getDisplayLocale (),
+                            aSettings.getLabel (EPhiveResultLabel.MILLISECONDS_SUFFIX));
   }
 
   @NonNull
@@ -171,7 +227,7 @@ public record PhiveReportModel (@NonNull String validatedAtText,
                                  aVA.getRuleResourcePath (),
                                  eValidity,
                                  aSettings.getLabel (getValidityLabel (eValidity)),
-                                 _getDurationText (aSettings, aVR.getDurationMS ()),
+                                 _getDurationText (aSettings, aVR.getDuration ()),
                                  aRows.containsAny (x -> StringHelper.isNotEmpty (x.locationText ())),
                                  aRows.containsAny (x -> StringHelper.isNotEmpty (x.test ())),
                                  aRows);
@@ -203,8 +259,7 @@ public record PhiveReportModel (@NonNull String validatedAtText,
                                                                       aSummary.getWarningCount (),
                                                                       aSummary.getErrorCount (),
                                                                       aValidationResultList.hasValidationDuration () ? _getDurationText (aSettings,
-                                                                                                                                         aValidationResultList.getValidationDuration ()
-                                                                                                                                                              .toMillis ())
+                                                                                                                                         aValidationResultList.getValidationDuration ())
                                                                                                                      : null);
 
     final ICommonsList <PhiveReportLayer> aLayers = new CommonsArrayList <> ();
