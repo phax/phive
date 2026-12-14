@@ -805,6 +805,7 @@ public class PhivePdfHelper extends AbstractPhiveReportSettings <PhivePdfHelper>
       ret.setCreatePdfUA (true);
     for (final PdfAssociatedFile aFile : m_aAssociatedFiles)
       ret.addAssociatedFile (aFile);
+
     // Embed the source document automatically, if PDF/A allows it
     final ValidationSourceDocument aSourceDocument = getValidationSourceDocument ();
     if (aSourceDocument != null &&
@@ -815,9 +816,11 @@ public class PhivePdfHelper extends AbstractPhiveReportSettings <PhivePdfHelper>
       final String sFileName = aSourceDocument.hasFileName () ? aSourceDocument.getFileName ()
                                                               : DEFAULT_SOURCE_DOCUMENT_FILE_NAME;
       if (m_aAssociatedFiles.containsAny (x -> x.getFileName ().equals (sFileName)))
+      {
         LOGGER.info ("Not embedding the validation source document, because an associated file with the name '" +
                      sFileName +
                      "' was added explicitly");
+      }
       else
       {
         // Read the content only now
