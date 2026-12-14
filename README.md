@@ -667,6 +667,7 @@ LoadedVES aLoadedVES = new VESLoader (aRepo,
 v13.0.3 - work in progress
 * Requires at least ph-commons 12.9.2
 * `CPhiveVersion` and `CPhiveBinaryVersion` now read the version via `BuildVersionInfo` from ph-commons 12.9.2
+* The HTML and PDF reports show durations in a human readable unit (µs, ms, s, or h/min/s) instead of always in milliseconds (PR #47)
 
 v13.0.2 - 2026-12-07
 * Requires at least ph-commons 12.9.1

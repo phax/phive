@@ -21,10 +21,10 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Locale;
 
-import com.helger.annotation.style.VisibleForTesting;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
+import com.helger.annotation.style.VisibleForTesting;
 import com.helger.base.enforce.ValueEnforcer;
 import com.helger.base.location.ILocation;
 import com.helger.base.string.StringHelper;
@@ -41,12 +41,6 @@ import com.helger.phive.api.result.ValidationSummary;
 import com.helger.phive.api.result.label.EPhiveResultLabel;
 import com.helger.phive.api.validity.EExtendedValidity;
 import com.helger.text.locale.LocaleFormatter;
-
-import static com.helger.phive.api.result.label.EPhiveResultLabel.HOUR_SUFFIX;
-import static com.helger.phive.api.result.label.EPhiveResultLabel.MICROSECONDS_SUFFIX;
-import static com.helger.phive.api.result.label.EPhiveResultLabel.MILLISECONDS_SUFFIX;
-import static com.helger.phive.api.result.label.EPhiveResultLabel.MINUTE_SUFFIX;
-import static com.helger.phive.api.result.label.EPhiveResultLabel.SECONDS_SUFFIX;
 
 /**
  * The view model of a validation report, shared by the HTML and the PDF report. It contains all
@@ -87,12 +81,12 @@ public record PhiveReportModel (@NonNull String validatedAtText,
                                 @Nullable String sourceData,
                                 boolean showFooter)
 {
-
-  public static final Duration MINUTE_THRESHOLD = Duration.ofMinutes (1);
-
-  public static final Duration SECOND_THRESHOLD = Duration.ofSeconds (1);
-
-  public static final Duration MILLI_THRESHOLD = Duration.ofMillis (1);
+  /** Durations below this value are shown in microseconds */
+  private static final Duration THRESHOLD_MILLISECOND = Duration.ofMillis (1);
+  /** Durations below this value are shown in milliseconds */
+  private static final Duration THRESHOLD_SECOND = Duration.ofSeconds (1);
+  /** Durations below this value are shown in seconds with fraction digits */
+  private static final Duration THRESHOLD_MINUTE = Duration.ofMinutes (1);
 
   public PhiveReportModel
   {
@@ -153,52 +147,48 @@ public record PhiveReportModel (@NonNull String validatedAtText,
    * duration is expressed in microseconds (&lt; 1 ms), milliseconds (&lt; 1 s), seconds with up
    * to 2 fraction digits (&lt; 1 min) or as a combination of hours, minutes and seconds.
    *
+   * @param aSettings
+   *        The report settings providing the display locale and the unit labels. May not be
+   *        <code>null</code>.
    * @param aDuration
    *        The duration to format. May not be <code>null</code>. Negative values are treated as 0.
-   * @param aDisplayLocale
-   *        The locale used for number formatting. May not be <code>null</code>.
-   * @param sMillisSuffix
-   *        The suffix to use for milliseconds (incl. leading space). May not be <code>null</code>.
    * @return The human readable text. Never <code>null</code>.
-   * @since 13.0.0
    */
   @NonNull
   @VisibleForTesting
-  static String _getDurationText (@NonNull final AbstractPhiveReportSettings <?> aSettings,
-                                          @NonNull final Duration aDuration)
+  static String getDurationText (@NonNull final AbstractPhiveReportSettings <?> aSettings,
+                                 @NonNull final Duration aDuration)
   {
-    Locale aDisplayLocale = aSettings.getDisplayLocale();
-
     ValueEnforcer.notNull (aDuration, "Duration");
-    ValueEnforcer.notNull (aDisplayLocale, "DisplayLocale");
 
+    final Locale aDisplayLocale = aSettings.getDisplayLocale ();
     final Duration aDur = aDuration.isNegative () ? Duration.ZERO : aDuration;
-    if (aDur.compareTo (MILLI_THRESHOLD) < 0)
-      return LocaleFormatter.getFormatted (aDur.toNanos () / 1_000L, aDisplayLocale) + aSettings.getLabel(MICROSECONDS_SUFFIX);
-    if (aDur.compareTo (SECOND_THRESHOLD) < 0)
-      return LocaleFormatter.getFormatted (aDur.toMillis (), aDisplayLocale) + aSettings.getLabel(MILLISECONDS_SUFFIX);
-    if (aDur.compareTo (MINUTE_THRESHOLD) < 0)
+    if (aDur.compareTo (THRESHOLD_MILLISECOND) < 0)
+      return LocaleFormatter.getFormatted (aDur.toNanos () / 1_000L, aDisplayLocale) +
+             aSettings.getLabel (EPhiveResultLabel.MICROSECONDS_SUFFIX);
+    if (aDur.compareTo (THRESHOLD_SECOND) < 0)
+      return LocaleFormatter.getFormatted (aDur.toMillis (), aDisplayLocale) +
+             aSettings.getLabel (EPhiveResultLabel.MILLISECONDS_SUFFIX);
+    if (aDur.compareTo (THRESHOLD_MINUTE) < 0)
     {
       final NumberFormat aNF = NumberFormat.getNumberInstance (aDisplayLocale);
       aNF.setMinimumFractionDigits (0);
       aNF.setMaximumFractionDigits (2);
-      return aNF.format (aDur.toMillis () / 1000d) + aSettings.getLabel(SECONDS_SUFFIX);
+      return aNF.format (aDur.toMillis () / 1000d) + aSettings.getLabel (EPhiveResultLabel.SECONDS_SUFFIX);
     }
 
+    // At least one minute
     final long nHours = aDur.toHours ();
     final int nMinutes = aDur.toMinutesPart ();
     final int nSeconds = aDur.toSecondsPart ();
     final StringBuilder aSB = new StringBuilder ();
     if (nHours > 0)
-      aSB.append (LocaleFormatter.getFormatted (nHours, aDisplayLocale)).append (aSettings.getLabel(HOUR_SUFFIX));
-    if (nMinutes > 0 || nHours > 0)
-    {
-      if (aSB.length () > 0)
-        aSB.append (' ');
-      aSB.append (nMinutes).append (aSettings.getLabel(MINUTE_SUFFIX));
-    }
-    if (nSeconds > 0 || aSB.length () == 0)
-      aSB.append (' ').append (nSeconds).append (aSettings.getLabel(SECONDS_SUFFIX));
+      aSB.append (LocaleFormatter.getFormatted (nHours, aDisplayLocale))
+         .append (aSettings.getLabel (EPhiveResultLabel.HOURS_SUFFIX))
+         .append (' ');
+    aSB.append (nMinutes).append (aSettings.getLabel (EPhiveResultLabel.MINUTES_SUFFIX));
+    if (nSeconds > 0)
+      aSB.append (' ').append (nSeconds).append (aSettings.getLabel (EPhiveResultLabel.SECONDS_SUFFIX));
     return aSB.toString ();
   }
 
@@ -233,7 +223,7 @@ public record PhiveReportModel (@NonNull String validatedAtText,
                                  aVA.getRuleResourcePath (),
                                  eValidity,
                                  aSettings.getLabel (getValidityLabel (eValidity)),
-                                 _getDurationText (aSettings, aVR.getDuration ()),
+                                 getDurationText (aSettings, aVR.getDuration ()),
                                  aRows.containsAny (x -> StringHelper.isNotEmpty (x.locationText ())),
                                  aRows.containsAny (x -> StringHelper.isNotEmpty (x.test ())),
                                  aRows);
@@ -264,7 +254,7 @@ public record PhiveReportModel (@NonNull String validatedAtText,
                                                                       aSettings.getLabel (eHighestSeverity.getLabel ()),
                                                                       aSummary.getWarningCount (),
                                                                       aSummary.getErrorCount (),
-                                                                      aValidationResultList.hasValidationDuration () ? _getDurationText (aSettings,
+                                                                      aValidationResultList.hasValidationDuration () ? getDurationText (aSettings,
                                                                                                                                          aValidationResultList.getValidationDuration ())
                                                                                                                      : null);
 
