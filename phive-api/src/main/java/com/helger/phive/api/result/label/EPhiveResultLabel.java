@@ -92,7 +92,11 @@ public enum EPhiveResultLabel implements IHasDisplayText
   /** "Deprecated" label */
   DEPRECATED ("Veraltet", "Deprecated"),
   TRUE ("Wahr", "True"),
+  MICROSECONDS_SUFFIX (" µs", " µs"),
   MILLISECONDS_SUFFIX (" ms", " ms"),
+  SECONDS_SUFFIX (" s", " s"),
+  MINUTE_SUFFIX (" min", " min"),
+  HOUR_SUFFIX (" h", " h"),
   /** "Source Data" section heading */
   SOURCE_DATA ("Quelldaten", "Source Data"),
   /** "Source Document" section heading. Since 13.0.0 */

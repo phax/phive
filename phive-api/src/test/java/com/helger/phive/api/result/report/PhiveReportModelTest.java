@@ -53,7 +53,12 @@ public final class PhiveReportModelTest
   {
     MockSettings ()
     {
-      super (Locale.US);
+      this (Locale.US);
+    }
+
+    MockSettings (@NonNull final Locale aDisplayLocale)
+    {
+      super (aDisplayLocale);
     }
   }
 
@@ -131,19 +136,20 @@ public final class PhiveReportModelTest
   @Test
   public void testDurationText ()
   {
-    final Locale aEN = Locale.US;
-    assertEquals ("0 \u00B5s", PhiveReportModel.getDurationText (Duration.ZERO, aEN, " ms"));
-    assertEquals ("0 \u00B5s", PhiveReportModel.getDurationText (Duration.ofMillis (-5), aEN, " ms"));
-    assertEquals ("850 \u00B5s", PhiveReportModel.getDurationText (Duration.ofNanos (850_123), aEN, " ms"));
-    assertEquals ("1 ms", PhiveReportModel.getDurationText (Duration.ofMillis (1), aEN, " ms"));
-    assertEquals ("999 ms", PhiveReportModel.getDurationText (Duration.ofMillis (999), aEN, " ms"));
-    assertEquals ("1 s", PhiveReportModel.getDurationText (Duration.ofSeconds (1), aEN, " ms"));
-    assertEquals ("12.35 s", PhiveReportModel.getDurationText (Duration.ofMillis (12_345), aEN, " ms"));
-    assertEquals ("12,35 s", PhiveReportModel.getDurationText (Duration.ofMillis (12_345), Locale.GERMANY, " ms"));
-    assertEquals ("1 min", PhiveReportModel.getDurationText (Duration.ofMinutes (1), aEN, " ms"));
-    assertEquals ("2 min 5 s", PhiveReportModel.getDurationText (Duration.ofSeconds (125), aEN, " ms"));
-    assertEquals ("1 h 0 min 7 s", PhiveReportModel.getDurationText (Duration.ofSeconds (3607), aEN, " ms"));
-    assertEquals ("1 h 1 min", PhiveReportModel.getDurationText (Duration.ofSeconds (3660), aEN, " ms"));
+    final MockSettings aEN = new MockSettings ();
+    final MockSettings aDE = new MockSettings (Locale.GERMANY);
+    assertEquals ("0 \u00B5s", PhiveReportModel._getDurationText (aEN, Duration.ZERO));
+    assertEquals ("0 \u00B5s", PhiveReportModel._getDurationText (aEN, Duration.ofMillis (-5)));
+    assertEquals ("850 \u00B5s", PhiveReportModel._getDurationText (aEN, Duration.ofNanos (850_123)));
+    assertEquals ("1 ms", PhiveReportModel._getDurationText (aEN, Duration.ofMillis (1)));
+    assertEquals ("999 ms", PhiveReportModel._getDurationText (aEN, Duration.ofMillis (999)));
+    assertEquals ("1 s", PhiveReportModel._getDurationText (aEN, Duration.ofSeconds (1)));
+    assertEquals ("12.35 s", PhiveReportModel._getDurationText (aEN, Duration.ofMillis (12_345)));
+    assertEquals ("12,35 s", PhiveReportModel._getDurationText (aDE, Duration.ofMillis (12_345)));
+    assertEquals ("1 min", PhiveReportModel._getDurationText (aEN, Duration.ofMinutes (1)));
+    assertEquals ("2 min 5 s", PhiveReportModel._getDurationText (aEN, Duration.ofSeconds (125)));
+    assertEquals ("1 h 0 min 7 s", PhiveReportModel._getDurationText (aEN, Duration.ofSeconds (3607)));
+    assertEquals ("1 h 1 min", PhiveReportModel._getDurationText (aEN, Duration.ofSeconds (3660)));
   }
 
   @Test
