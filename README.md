@@ -665,7 +665,7 @@ LoadedVES aLoadedVES = new VESLoader (aRepo,
 
 # News and noteworthy
 
-v13.0.3 - work in progress
+v13.0.3 - 2026-12-15
 * Requires at least ph-commons 12.9.2
 * `CPhiveVersion` and `CPhiveBinaryVersion` now read the version via `BuildVersionInfo` from ph-commons 12.9.2
 * Fixed reading JSON and XML results created before phive 12.0.0: layers without `validity` were ignored, so that `ValidationResultList.getOverallValidity ()` of the restored list was always `UNCLEAR`. The validity is now taken from the tri-state `success` of the layer, like in phive 12.x
