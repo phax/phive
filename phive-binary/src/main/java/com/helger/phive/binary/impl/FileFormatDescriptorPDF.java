@@ -20,6 +20,7 @@ import java.util.Map;
 
 import org.jspecify.annotations.NonNull;
 
+import com.helger.annotation.concurrent.NotThreadSafe;
 import com.helger.collection.commons.CommonsArrayList;
 import com.helger.collection.commons.CommonsHashMap;
 import com.helger.mime.CMimeType;
@@ -33,6 +34,7 @@ import com.helger.phive.binary.validator.LeadingBytesContentValidator;
  *
  * @author Philip Helger
  */
+@NotThreadSafe
 public class FileFormatDescriptorPDF extends AbstractFileFormatDescriptor
 {
   public static final String NAME = "Portable Document Format";

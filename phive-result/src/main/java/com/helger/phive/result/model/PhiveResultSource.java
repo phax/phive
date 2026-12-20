@@ -19,6 +19,7 @@ package com.helger.phive.result.model;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
+import com.helger.annotation.concurrent.Immutable;
 import com.helger.base.enforce.ValueEnforcer;
 
 /**
@@ -36,6 +37,7 @@ import com.helger.base.enforce.ValueEnforcer;
  * @author Philip Helger
  * @since 13.0.0
  */
+@Immutable
 public record PhiveResultSource (@NonNull String sourceTypeID,
                                  @Nullable String systemID,
                                  boolean partialSource,

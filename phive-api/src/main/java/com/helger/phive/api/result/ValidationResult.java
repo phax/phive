@@ -21,7 +21,7 @@ import java.time.Duration;
 import org.jspecify.annotations.NonNull;
 
 import com.helger.annotation.Nonnegative;
-import com.helger.annotation.concurrent.Immutable;
+import com.helger.annotation.concurrent.NotThreadSafe;
 import com.helger.annotation.style.ReturnsMutableObject;
 import com.helger.base.enforce.ValueEnforcer;
 import com.helger.base.tostring.ToStringGenerator;
@@ -45,7 +45,7 @@ import com.helger.phive.api.validity.EExtendedValidity;
  *        The duration it took to get the validation results. May not be <code>null</code>.
  * @author Philip Helger
  */
-@Immutable
+@NotThreadSafe
 public record ValidationResult (@NonNull IValidationArtefact validationArtefact,
                                 @NonNull IErrorList errorList,
                                 @NonNull EExtendedValidity validity,

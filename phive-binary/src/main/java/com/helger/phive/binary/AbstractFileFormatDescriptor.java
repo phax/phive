@@ -23,6 +23,7 @@ import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 import com.helger.annotation.Nonempty;
+import com.helger.annotation.concurrent.NotThreadSafe;
 import com.helger.annotation.style.ReturnsMutableCopy;
 import com.helger.annotation.style.ReturnsMutableObject;
 import com.helger.base.enforce.ValueEnforcer;
@@ -38,6 +39,7 @@ import com.helger.collection.commons.ICommonsSet;
  *
  * @author Philip Helger
  */
+@NotThreadSafe ("The protected internal* methods hand out the live collections to subclasses")
 public abstract class AbstractFileFormatDescriptor implements IFileFormatDescriptor
 {
   private final String m_sName;

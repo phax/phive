@@ -19,6 +19,8 @@ package com.helger.phive.api.result.report;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
+import com.helger.annotation.concurrent.Immutable;
+
 /**
  * A single error row of a validation layer in a report, with all texts already resolved.
  *
@@ -39,6 +41,7 @@ import org.jspecify.annotations.Nullable;
  * @author Philip Helger
  * @since 13.0.0
  */
+@Immutable
 public record PhiveReportRow (@NonNull EPhiveReportSeverity severity,
                               @NonNull String severityText,
                               @Nullable String errorID,

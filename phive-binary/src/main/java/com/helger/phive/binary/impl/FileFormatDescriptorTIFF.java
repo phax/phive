@@ -20,6 +20,7 @@ import java.util.Map;
 
 import org.jspecify.annotations.NonNull;
 
+import com.helger.annotation.concurrent.NotThreadSafe;
 import com.helger.collection.commons.CommonsArrayList;
 import com.helger.collection.commons.CommonsHashMap;
 import com.helger.mime.CMimeType;
@@ -34,6 +35,7 @@ import com.helger.phive.binary.validator.LeadingBytesContentValidator;
  *
  * @author Philip Helger
  */
+@NotThreadSafe
 public class FileFormatDescriptorTIFF extends AbstractFileFormatDescriptor
 {
   public static final String NAME = "Tagged Image File Format";

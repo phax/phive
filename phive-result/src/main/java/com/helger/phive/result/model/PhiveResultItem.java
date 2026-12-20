@@ -20,6 +20,8 @@ import java.time.LocalDateTime;
 
 import org.jspecify.annotations.Nullable;
 
+import com.helger.annotation.concurrent.Immutable;
+
 /**
  * A single error (or warning, or information) of a validation layer.
  *
@@ -44,6 +46,7 @@ import org.jspecify.annotations.Nullable;
  * @author Philip Helger
  * @since 13.0.0
  */
+@Immutable
 public record PhiveResultItem (@Nullable LocalDateTime errorDateTime,
                                @Nullable String errorLevel,
                                @Nullable String errorID,

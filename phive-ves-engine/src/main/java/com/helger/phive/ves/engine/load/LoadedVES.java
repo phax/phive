@@ -101,6 +101,7 @@ public final class LoadedVES
    *        The optional SPDX ID of the license. May be <code>null</code>.
    * @since 12.5.0
    */
+  @Immutable
   public static record License (@NonNull String text, @Nullable String spdxID)
   {
     public License

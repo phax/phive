@@ -22,6 +22,7 @@ import org.jspecify.annotations.NonNull;
 
 import com.helger.annotation.Nonempty;
 import com.helger.annotation.concurrent.Immutable;
+import com.helger.annotation.concurrent.NotThreadSafe;
 import com.helger.annotation.style.ReturnsMutableCopy;
 import com.helger.base.array.ArrayHelper;
 import com.helger.base.enforce.ValueEnforcer;
@@ -101,6 +102,7 @@ public class OLE2ContentValidator implements IPhiveContentValidator
   /**
    * The structure of the compound file, as far as needed to walk the directory.
    */
+  @NotThreadSafe
   private static final class CompoundFile
   {
     private final byte [] m_aData;

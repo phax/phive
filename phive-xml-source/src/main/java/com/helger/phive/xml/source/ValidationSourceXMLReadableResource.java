@@ -25,6 +25,7 @@ import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 import com.helger.annotation.WillNotClose;
+import com.helger.annotation.concurrent.NotThreadSafe;
 import com.helger.base.enforce.ValueEnforcer;
 import com.helger.base.io.iface.IHasInputStream;
 import com.helger.base.io.stream.StreamHelper;
@@ -39,6 +40,7 @@ import com.helger.xml.transform.TransformSourceFactory;
  * @author Philip Helger
  * @since 10.1.0
  */
+@NotThreadSafe
 public class ValidationSourceXMLReadableResource extends ValidationSourceXML
 {
   private final IReadableResource m_aResource;

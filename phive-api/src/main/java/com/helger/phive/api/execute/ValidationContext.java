@@ -22,6 +22,7 @@ import java.util.Locale;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
+import com.helger.annotation.concurrent.Immutable;
 import com.helger.base.enforce.ValueEnforcer;
 import com.helger.phive.api.validity.IValidityDeterminator;
 
@@ -44,6 +45,7 @@ import com.helger.phive.api.validity.IValidityDeterminator;
  * @author Philip Helger
  * @since 13.0.0
  */
+@Immutable
 public record ValidationContext (@Nullable Locale locale,
                                  @Nullable Clock clock,
                                  @NonNull IValidityDeterminator validityDeterminator)

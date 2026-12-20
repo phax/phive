@@ -20,6 +20,7 @@ import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import com.helger.annotation.concurrent.ThreadSafe;
 import com.helger.base.enforce.ValueEnforcer;
 import com.helger.base.state.ESuccess;
 import com.helger.collection.commons.CommonsConcurrentHashMap;
@@ -42,6 +43,7 @@ import com.helger.phive.ves.v10.VesStatusType;
  * @author Philip Helger
  * @since 12.0.0
  */
+@ThreadSafe
 public class RepoVESTopTocAuditor implements IRepoStorageAuditor
 {
   private static final Logger LOGGER = LoggerFactory.getLogger (RepoVESTopTocAuditor.class);

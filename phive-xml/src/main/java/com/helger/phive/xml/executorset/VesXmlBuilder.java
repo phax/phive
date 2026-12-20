@@ -24,6 +24,7 @@ import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 import com.helger.annotation.Nonempty;
+import com.helger.annotation.concurrent.Immutable;
 import com.helger.annotation.concurrent.NotThreadSafe;
 import com.helger.base.builder.IBuilder;
 import com.helger.base.enforce.ValueEnforcer;
@@ -71,6 +72,7 @@ public class VesXmlBuilder implements IBuilder <ValidationExecutorSet <IValidati
    * @param displayName
    *        The alias display name. May neither be <code>null</code> nor empty.
    */
+  @Immutable
   public static record Alias (@NonNull DVRCoordinate vesID, @NonNull @Nonempty String displayName)
   {
     public Alias

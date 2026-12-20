@@ -24,6 +24,7 @@ import java.util.Locale;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
+import com.helger.annotation.concurrent.NotThreadSafe;
 import com.helger.annotation.style.VisibleForTesting;
 import com.helger.base.enforce.ValueEnforcer;
 import com.helger.base.location.ILocation;
@@ -70,6 +71,7 @@ import com.helger.text.locale.LocaleFormatter;
  * @author Philip Helger
  * @since 13.0.0
  */
+@NotThreadSafe
 public record PhiveReportModel (@NonNull String validatedAtText,
                                 @Nullable String vendorName,
                                 @Nullable String vendorURL,

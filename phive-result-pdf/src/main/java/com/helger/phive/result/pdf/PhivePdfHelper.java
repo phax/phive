@@ -29,6 +29,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import com.helger.annotation.WillClose;
+import com.helger.annotation.concurrent.NotThreadSafe;
 import com.helger.annotation.style.OverrideOnDemand;
 import com.helger.annotation.style.ReturnsMutableCopy;
 import com.helger.base.enforce.ValueEnforcer;
@@ -98,6 +99,7 @@ import com.helger.phive.api.validity.EExtendedValidity;
  * @author Philip Helger
  * @since 12.4.0
  */
+@NotThreadSafe
 public class PhivePdfHelper extends AbstractPhiveReportSettings <PhivePdfHelper>
 {
   /** By default no PDF/UA is created */

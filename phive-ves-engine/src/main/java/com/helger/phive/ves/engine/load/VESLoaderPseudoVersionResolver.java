@@ -26,6 +26,7 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import com.helger.annotation.concurrent.Immutable;
 import com.helger.base.compare.ESortOrder;
 import com.helger.base.enforce.ValueEnforcer;
 import com.helger.base.string.StringHelper;
@@ -52,6 +53,7 @@ import com.helger.phive.ves.v10.VesStatusType;
  *
  * @author Philip Helger
  */
+@Immutable
 public final class VESLoaderPseudoVersionResolver implements IPseudoVersionResolver <DVRCoordinate>
 {
   private static final Logger LOGGER = LoggerFactory.getLogger (VESLoaderPseudoVersionResolver.class);
@@ -150,6 +152,7 @@ public final class VESLoaderPseudoVersionResolver implements IPseudoVersionResol
    *
    * @author Philip Helger
    */
+  @Immutable
   private final class VESIDSelectorByStatusValidity implements Predicate <DVRCoordinate>
   {
     private final OffsetDateTime m_aRealCheckDateTime;

@@ -16,6 +16,7 @@
  */
 package com.helger.phive.binary.impl;
 
+import com.helger.annotation.concurrent.NotThreadSafe;
 import com.helger.collection.commons.CommonsArrayList;
 import com.helger.collection.commons.CommonsHashMap;
 import com.helger.mime.CMimeType;
@@ -26,6 +27,7 @@ import com.helger.phive.binary.AbstractFileFormatDescriptor;
  *
  * @author Philip Helger
  */
+@NotThreadSafe
 public class FileFormatDescriptorCSV extends AbstractFileFormatDescriptor
 {
   public static final String NAME = "Comma-separated values";

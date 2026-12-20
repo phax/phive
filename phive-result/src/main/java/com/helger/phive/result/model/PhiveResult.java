@@ -22,6 +22,7 @@ import java.util.List;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
+import com.helger.annotation.concurrent.NotThreadSafe;
 import com.helger.base.enforce.ValueEnforcer;
 import com.helger.phive.api.validity.EExtendedValidity;
 
@@ -57,6 +58,7 @@ import com.helger.phive.api.validity.EExtendedValidity;
  * @author Philip Helger
  * @since 13.0.0
  */
+@NotThreadSafe
 public record PhiveResult (@NonNull String formatVersion,
                            @Nullable OffsetDateTime validationDateTime,
                            @Nullable PhiveResultSource validationSource,

@@ -20,6 +20,7 @@ import java.util.Map;
 
 import org.jspecify.annotations.NonNull;
 
+import com.helger.annotation.concurrent.NotThreadSafe;
 import com.helger.base.array.ArrayHelper;
 import com.helger.base.charset.EUnicodeBOM;
 import com.helger.collection.commons.CommonsArrayList;
@@ -46,6 +47,7 @@ import com.helger.phive.binary.validator.XMLContentValidator;
  *
  * @author Philip Helger
  */
+@NotThreadSafe
 public class FileFormatDescriptorXML extends AbstractFileFormatDescriptor
 {
   public static final String NAME = "XML";

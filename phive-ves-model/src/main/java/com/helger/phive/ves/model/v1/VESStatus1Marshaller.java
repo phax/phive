@@ -16,6 +16,7 @@
  */
 package com.helger.phive.ves.model.v1;
 
+import com.helger.annotation.concurrent.NotThreadSafe;
 import com.helger.collection.commons.CommonsArrayList;
 import com.helger.jaxb.GenericJAXBMarshaller;
 import com.helger.phive.ves.v10.ObjectFactory;
@@ -26,6 +27,7 @@ import com.helger.phive.ves.v10.VesStatusType;
  *
  * @author Philip Helger
  */
+@NotThreadSafe
 public class VESStatus1Marshaller extends GenericJAXBMarshaller <VesStatusType>
 {
   public VESStatus1Marshaller ()

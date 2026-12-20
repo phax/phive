@@ -27,6 +27,7 @@ import org.slf4j.LoggerFactory;
 import com.helger.annotation.Nonempty;
 import com.helger.annotation.Nonnegative;
 import com.helger.annotation.WillNotClose;
+import com.helger.annotation.concurrent.Immutable;
 import com.helger.annotation.concurrent.NotThreadSafe;
 import com.helger.base.enforce.ValueEnforcer;
 import com.helger.base.io.nonblocking.NonBlockingByteArrayInputStream;
@@ -83,6 +84,7 @@ public class SchematronZipResolver
   /**
    * Include resolver that only resolves entries of the ZIP file.
    */
+  @Immutable
   private static final class ZipIncludeResolver implements ISchematronIncludeResolver
   {
     private final InMemoryZipContent m_aZipContent;

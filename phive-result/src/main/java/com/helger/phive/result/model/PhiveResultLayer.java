@@ -22,6 +22,7 @@ import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 import com.helger.annotation.Nonnegative;
+import com.helger.annotation.concurrent.NotThreadSafe;
 import com.helger.base.enforce.ValueEnforcer;
 import com.helger.phive.api.validity.EExtendedValidity;
 
@@ -44,6 +45,7 @@ import com.helger.phive.api.validity.EExtendedValidity;
  * @author Philip Helger
  * @since 13.0.0
  */
+@NotThreadSafe
 public record PhiveResultLayer (@NonNull EExtendedValidity validity,
                                 @NonNull String artifactType,
                                 @Nullable String artifactPathType,

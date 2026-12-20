@@ -25,6 +25,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import com.helger.annotation.Nonempty;
+import com.helger.annotation.concurrent.Immutable;
 import com.helger.base.enforce.ValueEnforcer;
 import com.helger.base.io.nonblocking.NonBlockingByteArrayOutputStream;
 import com.helger.base.tostring.ToStringGenerator;
@@ -35,6 +36,7 @@ import com.helger.base.tostring.ToStringGenerator;
  * @author Philip Helger
  * @since 12.0.0
  */
+@Immutable
 public abstract class AbstractValidationSource implements IValidationSource
 {
   private static final Logger LOGGER = LoggerFactory.getLogger (AbstractValidationSource.class);

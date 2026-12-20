@@ -19,6 +19,7 @@ package com.helger.phive.xml.schematron;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
+import com.helger.annotation.concurrent.Immutable;
 import com.helger.annotation.style.IsSPIImplementation;
 import com.helger.annotation.style.UsedViaReflection;
 import com.helger.schematron.svrl.ISVRLLocationBeautifierSPI;
@@ -30,6 +31,7 @@ import com.helger.schematron.svrl.ISVRLLocationBeautifierSPI;
  * @author Philip Helger
  */
 @IsSPIImplementation
+@Immutable
 public class LocationBeautifierSPI implements ISVRLLocationBeautifierSPI
 {
   @Deprecated (forRemoval = false)

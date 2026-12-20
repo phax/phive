@@ -19,6 +19,7 @@ package com.helger.phive.api.result.report;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
+import com.helger.annotation.concurrent.Immutable;
 import com.helger.phive.api.validity.EExtendedValidity;
 
 /**
@@ -41,6 +42,7 @@ import com.helger.phive.api.validity.EExtendedValidity;
  * @author Philip Helger
  * @since 13.0.0
  */
+@Immutable
 public record PhiveReportSummary (@NonNull EExtendedValidity validity,
                                   @NonNull String validityText,
                                   boolean interrupted,

@@ -25,6 +25,7 @@ import org.jspecify.annotations.Nullable;
 import org.w3c.dom.Node;
 
 import com.helger.annotation.WillNotClose;
+import com.helger.annotation.concurrent.NotThreadSafe;
 import com.helger.base.concurrent.SimpleReadWriteLock;
 import com.helger.base.enforce.ValueEnforcer;
 import com.helger.base.tostring.ToStringGenerator;
@@ -38,6 +39,7 @@ import com.helger.xml.serialize.write.XMLWriter;
  *
  * @author Philip Helger
  */
+@NotThreadSafe ("The DOM node is handed out without a copy")
 public class ValidationSourceXML extends AbstractValidationSource implements IValidationSourceXML
 {
   private final Supplier <Node> m_aNodeFactory;

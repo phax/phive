@@ -23,6 +23,7 @@ import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 import com.helger.annotation.WillNotClose;
+import com.helger.annotation.concurrent.NotThreadSafe;
 import com.helger.base.array.bytes.ByteArrayWrapper;
 import com.helger.base.enforce.ValueEnforcer;
 import com.helger.base.io.iface.IHasInputStream;
@@ -34,6 +35,7 @@ import com.helger.base.tostring.ToStringGenerator;
  * @author Philip Helger
  * @since 7.1.2
  */
+@NotThreadSafe ("The byte array is shared with the caller without a copy")
 public class ValidationSourceBinary extends AbstractValidationSource implements IValidationSourceBinary
 {
   private final ByteArrayWrapper m_aBAW;

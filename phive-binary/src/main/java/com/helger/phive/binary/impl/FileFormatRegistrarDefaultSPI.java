@@ -18,6 +18,7 @@ package com.helger.phive.binary.impl;
 
 import org.jspecify.annotations.NonNull;
 
+import com.helger.annotation.concurrent.Immutable;
 import com.helger.annotation.style.IsSPIImplementation;
 import com.helger.phive.binary.IFileFormatRegistrarSPI;
 import com.helger.phive.binary.IFileFormatRegistry;
@@ -28,6 +29,7 @@ import com.helger.phive.binary.IFileFormatRegistry;
  * @author Philip Helger
  */
 @IsSPIImplementation
+@Immutable
 public final class FileFormatRegistrarDefaultSPI implements IFileFormatRegistrarSPI
 {
   public void registerFileFormats (@NonNull final IFileFormatRegistry aRegistry)

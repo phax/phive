@@ -22,6 +22,7 @@ import java.util.Map;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
+import com.helger.annotation.concurrent.Immutable;
 import com.helger.diagnostics.error.list.ErrorList;
 import com.helger.io.resource.IReadableResource;
 import com.helger.schematron.AbstractSchematronResource;
@@ -37,11 +38,13 @@ import com.helger.schematron.schxslt2.xslt.SchematronResourceSchXslt2;
 import com.helger.schematron.xslt.SchematronResourceXSLT;
 import com.helger.xml.transform.WrappedCollectingTransformErrorListener;
 
+@Immutable
 final class SchematronResourceCreators
 {
   private SchematronResourceCreators ()
   {}
 
+  @Immutable
   static final class Pure
   {
     private Pure ()
@@ -61,6 +64,7 @@ final class SchematronResourceCreators
     }
   }
 
+  @Immutable
   static final class PureXslt
   {
     private PureXslt ()
@@ -87,6 +91,7 @@ final class SchematronResourceCreators
     }
   }
 
+  @Immutable
   static final class ISO
   {
     private ISO ()
@@ -114,6 +119,7 @@ final class SchematronResourceCreators
     }
   }
 
+  @Immutable
   static final class SchXslt1Xslt1
   {
     private SchXslt1Xslt1 ()
@@ -141,6 +147,7 @@ final class SchematronResourceCreators
     }
   }
 
+  @Immutable
   static final class SchXslt1
   {
     private SchXslt1 ()
@@ -168,6 +175,7 @@ final class SchematronResourceCreators
     }
   }
 
+  @Immutable
   static final class SchXslt2
   {
     private SchXslt2 ()
@@ -195,6 +203,7 @@ final class SchematronResourceCreators
     }
   }
 
+  @Immutable
   static final class XSLT
   {
     private XSLT ()

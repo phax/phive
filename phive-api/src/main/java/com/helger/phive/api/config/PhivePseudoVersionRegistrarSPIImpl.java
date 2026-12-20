@@ -18,6 +18,7 @@ package com.helger.phive.api.config;
 
 import org.jspecify.annotations.NonNull;
 
+import com.helger.annotation.concurrent.Immutable;
 import com.helger.annotation.style.IsSPIImplementation;
 import com.helger.annotation.style.UsedViaReflection;
 import com.helger.base.version.Version;
@@ -34,6 +35,7 @@ import com.helger.diver.api.version.spi.IDVRPseudoVersionRegistrarSPI;
  * @author Philip Helger
  */
 @IsSPIImplementation
+@Immutable
 public final class PhivePseudoVersionRegistrarSPIImpl implements IDVRPseudoVersionRegistrarSPI
 {
   /**

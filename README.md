@@ -670,6 +670,7 @@ v13.0.4 - work in progress
 * `LoadedVES` and `ValidationSourceXML` use a `SimpleReadWriteLock` instead of `synchronized` for lazy loading; repeated calls of `LoadedVES.createVES ()` no longer block each other
 * `PhiveResultHelper.getAsValidationResource` logs a warning if an artefact path of type URL cannot be converted to a URL
 * forbidden-apis now checks all modules, not only `phive-binary`
+* All classes and records declare their thread-safety (`@Immutable`, `@ThreadSafe` or `@NotThreadSafe`). `ValidationResult` is now `@NotThreadSafe`, because it hands out its mutable error list
 
 v13.0.3 - 2026-12-15
 * Requires at least ph-commons 12.9.2

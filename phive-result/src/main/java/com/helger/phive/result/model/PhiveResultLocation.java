@@ -18,6 +18,8 @@ package com.helger.phive.result.model;
 
 import org.jspecify.annotations.Nullable;
 
+import com.helger.annotation.concurrent.Immutable;
+
 /**
  * The location of a single error.
  *
@@ -30,6 +32,7 @@ import org.jspecify.annotations.Nullable;
  * @author Philip Helger
  * @since 13.0.0
  */
+@Immutable
 public record PhiveResultLocation (@Nullable String resourceID,
                                    @Nullable Integer lineNumber,
                                    @Nullable Integer columnNumber)

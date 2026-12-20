@@ -62,6 +62,7 @@ import com.helger.phive.api.executorset.status.IValidationExecutorSetStatus;
  * @author Philip Helger
  * @since 12.0.0
  */
+@ThreadSafe
 public class RepoVESTopTocServiceCSV implements IRepoVESTopTocService
 {
   /**

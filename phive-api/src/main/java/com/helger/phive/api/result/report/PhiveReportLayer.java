@@ -20,6 +20,7 @@ import java.util.List;
 
 import org.jspecify.annotations.NonNull;
 
+import com.helger.annotation.concurrent.NotThreadSafe;
 import com.helger.phive.api.validity.EExtendedValidity;
 
 /**
@@ -47,6 +48,7 @@ import com.helger.phive.api.validity.EExtendedValidity;
  * @author Philip Helger
  * @since 13.0.0
  */
+@NotThreadSafe
 public record PhiveReportLayer (int index,
                                 @NonNull String artifactTypeName,
                                 @NonNull String artifactPath,

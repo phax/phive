@@ -20,6 +20,7 @@ import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 import com.helger.annotation.Nonnegative;
+import com.helger.annotation.concurrent.Immutable;
 import com.helger.base.enforce.ValueEnforcer;
 import com.helger.phive.api.result.ValidationSourceDocument;
 
@@ -39,6 +40,7 @@ import com.helger.phive.api.result.ValidationSourceDocument;
  * @author Philip Helger
  * @since 13.0.0
  */
+@Immutable
 public record PhiveResultSourceDocument (@Nullable String fileName,
                                          @NonNull String mimeType,
                                          @Nullable String description,

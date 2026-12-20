@@ -21,6 +21,7 @@ import java.time.OffsetDateTime;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
+import com.helger.annotation.concurrent.Immutable;
 import com.helger.base.enforce.ValueEnforcer;
 
 /**
@@ -41,6 +42,7 @@ import com.helger.base.enforce.ValueEnforcer;
  * @author Philip Helger
  * @since 13.0.0
  */
+@Immutable
 public record PhiveResultVESStatus (@NonNull OffsetDateTime lastModification,
                                     @NonNull String type,
                                     @Nullable OffsetDateTime validFrom,

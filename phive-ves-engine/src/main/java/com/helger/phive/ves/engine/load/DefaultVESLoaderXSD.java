@@ -34,6 +34,7 @@ import org.w3c.dom.ls.LSResourceResolver;
 
 import com.helger.annotation.Nonempty;
 import com.helger.annotation.Nonnegative;
+import com.helger.annotation.concurrent.ThreadSafe;
 import com.helger.base.enforce.ValueEnforcer;
 import com.helger.base.numeric.BigHelper;
 import com.helger.base.string.StringHelper;
@@ -74,6 +75,7 @@ import com.helger.xml.schema.XMLSchemaCache;
  *
  * @author Philip Helger
  */
+@ThreadSafe
 public class DefaultVESLoaderXSD implements IVESLoaderXSD
 {
   public static final String RESOURCE_TYPE_ZIP = "zip";
