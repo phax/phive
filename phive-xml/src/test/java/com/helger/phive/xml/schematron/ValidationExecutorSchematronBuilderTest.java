@@ -41,7 +41,7 @@ import com.helger.xml.serialize.read.DOMReader;
  *
  * @author Philip Helger
  */
-public class ValidationExecutorSchematronBuilderTest
+public final class ValidationExecutorSchematronBuilderTest
 {
   // Using simplelogger.properties as a dummy resource - the builder tests do not execute validation
   private static final IReadableResource RES = new ClassPathResource ("simplelogger.properties");

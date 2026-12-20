@@ -28,6 +28,7 @@ import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.junit.Test;
 
+import com.helger.base.string.StringReplace;
 import com.helger.collection.commons.CommonsArrayList;
 import com.helger.collection.commons.ICommonsList;
 import com.helger.diagnostics.error.list.ErrorList;
@@ -132,7 +133,7 @@ public final class DefaultVESLoaderSchematronXsltVersionTest
         final ErrorList aErrorList = new ErrorList ();
         // The Schematron cache uses the resource ID, so every content needs its own coordinate
         final IValidationExecutor <IValidationSourceXML> aExecutor = _load ("xslt-version-" +
-                                                                            aPair[0].replace ('.', '-'),
+                                                                            StringReplace.replaceAll (aPair[0], '.', '-'),
                                                                             _createXslt (aPair[0]),
                                                                             sXsltProcessor,
                                                                             aErrorList);

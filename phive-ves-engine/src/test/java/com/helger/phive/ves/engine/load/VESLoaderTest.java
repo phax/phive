@@ -39,6 +39,7 @@ import com.helger.annotation.Nonempty;
 import com.helger.base.io.stream.StreamHelper;
 import com.helger.base.state.ESuccess;
 import com.helger.base.string.StringHelper;
+import com.helger.cache.regex.RegExHelper;
 import com.helger.collection.commons.ICommonsList;
 import com.helger.collection.commons.ICommonsOrderedMap;
 import com.helger.datetime.helper.PDTFactory;
@@ -953,7 +954,9 @@ public final class VESLoaderTest
   public void test4PeppolSbdhInvalidPayload ()
   {
     // Peppol BIS rules on the payload
-    final String sXML = _readPeppolSbdh ().replaceAll ("<cbc:BuyerReference>[^<]*</cbc:BuyerReference>", "");
+    final String sXML = RegExHelper.stringReplacePattern ("<cbc:BuyerReference>[^<]*</cbc:BuyerReference>",
+                                                          _readPeppolSbdh (),
+                                                          "");
     final ErrorList aErrors = _validatePeppolSbdh (sXML).getAllErrors ();
     assertEquals (aErrors.toString (), 1, aErrors.size ());
     assertEquals (aErrors.toString (), "PEPPOL-EN16931-R003", aErrors.getFirstOrNull ().getErrorID ());

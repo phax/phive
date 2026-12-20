@@ -192,6 +192,7 @@ public class ValidationExecutorSchematron extends AbstractValidationExecutor <IV
    * @throws IllegalArgumentException
    *         if a setting is not supported by the validation type
    * @since 13.0.0
+   * @deprecated Use {@link ValidationExecutorSchematronBuilder} instead.
    */
   @Deprecated (forRemoval = true, since = "13.0.1")
   protected ValidationExecutorSchematron (@NonNull final IValidationArtefact aValidationArtefact,
@@ -486,9 +487,10 @@ public class ValidationExecutorSchematron extends AbstractValidationExecutor <IV
     {
       final AbstractSchematronResource aRes = _createSchematronResource (null, null, new ErrorList (), true, x -> {});
       aRes.isValidSchematron ();
-      LOGGER.debug ("ValidationExecutorSchematron " +
-                    getValidationArtefact ().getRuleResourcePath () +
-                    " is now in the cache");
+      if (LOGGER.isDebugEnabled ())
+        LOGGER.debug ("ValidationExecutorSchematron " +
+                      getValidationArtefact ().getRuleResourcePath () +
+                      " is now in the cache");
     }
   }
 

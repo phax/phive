@@ -25,6 +25,7 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import com.helger.annotation.style.ReturnsMutableCopy;
 import com.helger.base.enforce.ValueEnforcer;
 import com.helger.base.string.StringHelper;
 import com.helger.base.string.StringImplode;
@@ -405,6 +406,7 @@ public class DefaultVESLoaderSchematron implements IVESLoaderSchematron
   }
 
   @NonNull
+  @ReturnsMutableCopy
   public ICommonsList <IValidationExecutor <IValidationSourceXML>> loadSchematrons (@NonNull final IRepoStorageBase aRepo,
                                                                                     @NonNull final List <VesSchematronType> aSCHList,
                                                                                     final LoadedVES.@Nullable RequiredVES aLoadingRequiredVES,

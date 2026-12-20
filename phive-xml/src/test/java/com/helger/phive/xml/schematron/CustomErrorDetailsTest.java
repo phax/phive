@@ -31,7 +31,7 @@ import com.helger.diagnostics.error.level.EErrorLevel;
  *
  * @author Philip Helger
  */
-public class CustomErrorDetailsTest
+public final class CustomErrorDetailsTest
 {
   @Test
   public void testBasicWithAll ()

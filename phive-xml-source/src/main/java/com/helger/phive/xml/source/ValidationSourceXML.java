@@ -25,6 +25,7 @@ import org.jspecify.annotations.Nullable;
 import org.w3c.dom.Node;
 
 import com.helger.annotation.WillNotClose;
+import com.helger.base.concurrent.SimpleReadWriteLock;
 import com.helger.base.enforce.ValueEnforcer;
 import com.helger.base.tostring.ToStringGenerator;
 import com.helger.io.resource.IReadableResource;
@@ -40,6 +41,7 @@ import com.helger.xml.serialize.write.XMLWriter;
 public class ValidationSourceXML extends AbstractValidationSource implements IValidationSourceXML
 {
   private final Supplier <Node> m_aNodeFactory;
+  private final SimpleReadWriteLock m_aRWLock = new SimpleReadWriteLock ();
   // Status vars
   private volatile Node m_aNode;
 
@@ -67,12 +69,12 @@ public class ValidationSourceXML extends AbstractValidationSource implements IVa
     if (ret == null)
     {
       // Invoke only if necessary, and only once also if called from multiple threads
-      synchronized (this)
-      {
-        ret = m_aNode;
-        if (ret == null)
-          ret = m_aNode = m_aNodeFactory.get ();
-      }
+      ret = m_aRWLock.writeLockedGet ( () -> {
+        Node aNode = m_aNode;
+        if (aNode == null)
+          m_aNode = aNode = m_aNodeFactory.get ();
+        return aNode;
+      });
     }
     return ret;
   }

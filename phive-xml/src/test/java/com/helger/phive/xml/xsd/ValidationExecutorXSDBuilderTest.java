@@ -35,7 +35,7 @@ import com.helger.xml.serialize.read.DOMReader;
  *
  * @author Philip Helger
  */
-public class ValidationExecutorXSDBuilderTest
+public final class ValidationExecutorXSDBuilderTest
 {
   // Using simplelogger.properties as a dummy resource - the builder tests do not execute validation
   private static final IReadableResource RES = new ClassPathResource ("simplelogger.properties");

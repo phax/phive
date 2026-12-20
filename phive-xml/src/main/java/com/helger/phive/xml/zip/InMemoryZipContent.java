@@ -24,6 +24,7 @@ import org.jspecify.annotations.Nullable;
 
 import com.helger.annotation.Nonempty;
 import com.helger.annotation.Nonnegative;
+import com.helger.annotation.WillNotClose;
 import com.helger.annotation.concurrent.Immutable;
 import com.helger.annotation.style.ReturnsMutableCopy;
 import com.helger.base.enforce.ValueEnforcer;
@@ -192,7 +193,7 @@ public final class InMemoryZipContent
    * @return <code>null</code> if reading failed. In this case an error was added to the error list.
    */
   @Nullable
-  public static InMemoryZipContent readZip (@NonNull final InputStream aIS,
+  public static InMemoryZipContent readZip (@NonNull @WillNotClose final InputStream aIS,
                                             @Nonnegative final long nMaxUnzippedSize,
                                             @Nonnegative final int nMaxEntryCount,
                                             @NonNull @Nonempty final String sDisplayName,

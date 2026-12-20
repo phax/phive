@@ -223,7 +223,7 @@ public class PhivePdfHelper extends AbstractPhiveReportSettings <PhivePdfHelper>
   private static String _getCleanText (@Nullable final String sText)
   {
     // The narrow no-break space is e.g. used in formatted times, but is not part of the fonts
-    return sText == null ? null : sText.replace ('\u202F', '\u00A0');
+    return StringReplace.replaceAll (sText, '\u202F', '\u00A0');
   }
 
   @NonNull

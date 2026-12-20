@@ -30,6 +30,7 @@ import com.helger.annotation.concurrent.NotThreadSafe;
 import com.helger.annotation.concurrent.ThreadSafe;
 import com.helger.annotation.style.ReturnsMutableCopy;
 import com.helger.annotation.style.ReturnsMutableObject;
+import com.helger.base.concurrent.SimpleReadWriteLock;
 import com.helger.base.enforce.ValueEnforcer;
 import com.helger.base.reflection.GenericReflection;
 import com.helger.collection.commons.CommonsArrayList;
@@ -308,6 +309,7 @@ public final class LoadedVES
     private final RequiredVES m_aRequiredVES;
     private final PartialContext m_aPartialContext;
     private final XPathPrerequisite m_aPrerequisite;
+    private final SimpleReadWriteLock m_aRWLock = new SimpleReadWriteLock ();
     private IVESSpecificDeferredLoader m_aLoader;
     private LoadedVES m_aLoaded;
 
@@ -352,19 +354,27 @@ public final class LoadedVES
     }
 
     @NonNull
-    private synchronized LoadedVES _getLoadedVESNotNull ()
+    private LoadedVES _getLoadedVESNotNull ()
     {
-      LoadedVES ret = m_aLoaded;
+      LoadedVES ret = m_aRWLock.readLockedGet ( () -> m_aLoaded);
       if (ret == null)
       {
-        final ErrorList aErrorList = new ErrorList ();
-        m_aLoaded = ret = m_aLoader.deferredLoad (aErrorList);
-        if (ret == null)
-          throw new VESLoadingException ("Failed to load partially required VES '" +
-                                         m_aRequiredVES.getRequiredVESID ().getAsSingleID () +
-                                         "': " +
-                                         aErrorList.getAllFailures ());
-        _logDeferredLoadingMessages (m_aRequiredVES.getRequiredVESID (), aErrorList);
+        ret = m_aRWLock.writeLockedGet ( () -> {
+          // Check again, another thread may have loaded it in the meantime
+          LoadedVES aLoaded = m_aLoaded;
+          if (aLoaded == null)
+          {
+            final ErrorList aErrorList = new ErrorList ();
+            m_aLoaded = aLoaded = m_aLoader.deferredLoad (aErrorList);
+            if (aLoaded == null)
+              throw new VESLoadingException ("Failed to load partially required VES '" +
+                                             m_aRequiredVES.getRequiredVESID ().getAsSingleID () +
+                                             "': " +
+                                             aErrorList.getAllFailures ());
+            _logDeferredLoadingMessages (m_aRequiredVES.getRequiredVESID (), aErrorList);
+          }
+          return aLoaded;
+        });
       }
       if (ret.getHeader ().getVESSyntax () == EVESSyntax.EDIFACT || (ret.m_bFromExecutorSet && !ret._isXMLBased ()))
         throw new VESLoadingException ("The partially required VES '" +
@@ -376,6 +386,7 @@ public final class LoadedVES
 
   private final Header m_aHeader;
   private final IValidationExecutorSetStatus m_aStatus;
+  private final SimpleReadWriteLock m_aRWLock = new SimpleReadWriteLock ();
   private RequiredVES m_aRequires;
   private IVESSpecificDeferredLoader m_aRequiresLoader;
   private LoadedVES m_aLoadedRequires;
@@ -560,22 +571,29 @@ public final class LoadedVES
   }
 
   @NonNull
-  private synchronized LoadedVES _getLoadedVESRequiresNotNull ()
+  private LoadedVES _getLoadedVESRequiresNotNull ()
   {
-    LoadedVES ret = m_aLoadedRequires;
-    if (ret == null)
-    {
-      final ErrorList aErrorList = new ErrorList ();
-      m_aLoadedRequires = ret = m_aRequiresLoader.deferredLoad (aErrorList);
-      if (ret == null)
-        throw new VESLoadingException ("Failed to load required VES '" +
-                                       m_aRequires.getRequiredVESID ().getAsSingleID () +
-                                       "': " +
-                                       aErrorList.getAllFailures ());
-      // The messages of a successful load (e.g. warnings) would be lost otherwise
-      _logDeferredLoadingMessages (m_aRequires.getRequiredVESID (), aErrorList);
-    }
-    return ret;
+    final LoadedVES ret = m_aRWLock.readLockedGet ( () -> m_aLoadedRequires);
+    if (ret != null)
+      return ret;
+
+    return m_aRWLock.writeLockedGet ( () -> {
+      // Check again, another thread may have loaded it in the meantime
+      LoadedVES aLoaded = m_aLoadedRequires;
+      if (aLoaded == null)
+      {
+        final ErrorList aErrorList = new ErrorList ();
+        m_aLoadedRequires = aLoaded = m_aRequiresLoader.deferredLoad (aErrorList);
+        if (aLoaded == null)
+          throw new VESLoadingException ("Failed to load required VES '" +
+                                         m_aRequires.getRequiredVESID ().getAsSingleID () +
+                                         "': " +
+                                         aErrorList.getAllFailures ());
+        // The messages of a successful load (e.g. warnings) would be lost otherwise
+        _logDeferredLoadingMessages (m_aRequires.getRequiredVESID (), aErrorList);
+      }
+      return aLoaded;
+    });
   }
 
   /**
@@ -683,24 +701,31 @@ public final class LoadedVES
    * @since 12.1.0
    */
   @NonNull
-  public synchronized IValidationExecutorSet <IValidationSource> createVES ()
+  public IValidationExecutorSet <IValidationSource> createVES ()
   {
-    IValidationExecutorSet <IValidationSource> ret = m_aCachedVES;
-    if (ret == null)
-    {
-      if (!hasExecutor ())
-        throw new VESLoadingException ("The loaded VES has no Executor and can therefore not be used for validating objects");
+    final IValidationExecutorSet <IValidationSource> ret = m_aRWLock.readLockedGet ( () -> m_aCachedVES);
+    if (ret != null)
+      return ret;
 
-      // Build executors
-      final ICommonsList <IValidationExecutor <IValidationSource>> aExecutors = _getValidationExecutorsRecursive ();
+    return m_aRWLock.writeLockedGet ( () -> {
+      // Check again, another thread may have created it in the meantime
+      IValidationExecutorSet <IValidationSource> aVES = m_aCachedVES;
+      if (aVES == null)
+      {
+        if (!hasExecutor ())
+          throw new VESLoadingException ("The loaded VES has no Executor and can therefore not be used for validating objects");
 
-      // Assemble VES - the executors are immutable, so it can be reused
-      ret = m_aCachedVES = ValidationExecutorSet.create (m_aHeader.getVESID (),
-                                                         m_aHeader.getName (),
-                                                         m_aStatus,
-                                                         aExecutors);
-    }
-    return ret;
+        // Build executors
+        final ICommonsList <IValidationExecutor <IValidationSource>> aExecutors = _getValidationExecutorsRecursive ();
+
+        // Assemble VES - the executors are immutable, so it can be reused
+        m_aCachedVES = aVES = ValidationExecutorSet.create (m_aHeader.getVESID (),
+                                                            m_aHeader.getName (),
+                                                            m_aStatus,
+                                                            aExecutors);
+      }
+      return aVES;
+    });
   }
 
   /**

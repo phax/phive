@@ -180,6 +180,7 @@ public final class PhiveResultHelper
       }
       catch (final MalformedURLException ex)
       {
+        LOGGER.warn ("Failed to convert artefact path '" + sArtefactPath + "' to a URL: " + ex.getMessage ());
         return null;
       }
 

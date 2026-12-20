@@ -102,6 +102,9 @@ public class ValidationExecutorXSD extends AbstractValidationExecutor <IValidati
    * @param bStopValidationOnError
    *        <code>true</code> to stop the validation if this executor finds an error.
    * @since 13.0.0
+   * @deprecated Use
+   *             {@link #ValidationExecutorXSD(IValidationArtefact, Supplier, XPathPrerequisite, boolean, IIterableNamespaceContext)}
+   *             or {@link ValidationExecutorXSDBuilder} instead.
    */
   @Deprecated (forRemoval = true, since = "13.0.1")
   public ValidationExecutorXSD (@NonNull final IValidationArtefact aValidationArtefact,

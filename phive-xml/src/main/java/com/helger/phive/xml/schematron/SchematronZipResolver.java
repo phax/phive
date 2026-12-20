@@ -26,6 +26,7 @@ import org.slf4j.LoggerFactory;
 
 import com.helger.annotation.Nonempty;
 import com.helger.annotation.Nonnegative;
+import com.helger.annotation.WillNotClose;
 import com.helger.annotation.concurrent.NotThreadSafe;
 import com.helger.base.enforce.ValueEnforcer;
 import com.helger.base.io.nonblocking.NonBlockingByteArrayInputStream;
@@ -307,7 +308,7 @@ public class SchematronZipResolver
    * @see #getResolvedSchematron(InMemoryZipContent, String, ErrorList)
    */
   @Nullable
-  public PSSchema getResolvedSchematron (@NonNull final InputStream aZipIS,
+  public PSSchema getResolvedSchematron (@NonNull @WillNotClose final InputStream aZipIS,
                                          @NonNull @Nonempty final String sMainPath,
                                          @NonNull final ErrorList aErrorList)
   {

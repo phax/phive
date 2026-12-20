@@ -665,6 +665,12 @@ LoadedVES aLoadedVES = new VESLoader (aRepo,
 
 # News and noteworthy
 
+v13.0.4 - work in progress
+* `VesXmlBuilder` implements `IBuilder` - the new method `build ()` is the same as `createVES ()`
+* `LoadedVES` and `ValidationSourceXML` use a `SimpleReadWriteLock` instead of `synchronized` for lazy loading; repeated calls of `LoadedVES.createVES ()` no longer block each other
+* `PhiveResultHelper.getAsValidationResource` logs a warning if an artefact path of type URL cannot be converted to a URL
+* forbidden-apis now checks all modules, not only `phive-binary`
+
 v13.0.3 - 2026-12-15
 * Requires at least ph-commons 12.9.2
 * `CPhiveVersion` and `CPhiveBinaryVersion` now read the version via `BuildVersionInfo` from ph-commons 12.9.2

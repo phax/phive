@@ -25,6 +25,7 @@ import org.jspecify.annotations.Nullable;
 
 import com.helger.annotation.Nonempty;
 import com.helger.annotation.concurrent.NotThreadSafe;
+import com.helger.base.builder.IBuilder;
 import com.helger.base.enforce.ValueEnforcer;
 import com.helger.base.string.StringReplace;
 import com.helger.collection.commons.CommonsArrayList;
@@ -59,7 +60,7 @@ import com.helger.xml.schema.XMLSchemaCache;
  * @since 12.0.2
  */
 @NotThreadSafe
-public class VesXmlBuilder
+public class VesXmlBuilder implements IBuilder <ValidationExecutorSet <IValidationSourceXML>>
 {
   /**
    * An alias definition for registering the same {@link ValidationExecutorSet} under an additional
@@ -488,6 +489,21 @@ public class VesXmlBuilder
     }
 
     return aVES;
+  }
+
+  /**
+   * Build the {@link ValidationExecutorSet} from the configured properties without registering it.
+   * Same as {@link #createVES()}.
+   *
+   * @return The newly created VES. Never <code>null</code>.
+   * @throws IllegalStateException
+   *         if required properties are missing.
+   * @since 13.0.4
+   */
+  @NonNull
+  public ValidationExecutorSet <IValidationSourceXML> build ()
+  {
+    return createVES ();
   }
 
   /**
