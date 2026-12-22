@@ -31,6 +31,8 @@ import com.helger.schematron.api.xslt.processor.ISchematronXsltProcessor;
 import com.helger.schematron.errorhandler.WrappedCollectingPSErrorHandler;
 import com.helger.schematron.pure.SchematronResourcePureXPath;
 import com.helger.schematron.purexslt.SchematronResourcePureXslt;
+import com.helger.schematron.saxon.SaxonWrappedCollectingTransformErrorListener;
+import com.helger.schematron.saxon.SaxonXsltProcessor;
 import com.helger.schematron.sch.SchematronResourceSCH;
 import com.helger.schematron.schxslt.xslt1.SchematronResourceSchXslt_XSLT1;
 import com.helger.schematron.schxslt.xslt2.SchematronResourceSchXslt_XSLT2;
@@ -43,6 +45,26 @@ final class SchematronResourceCreators
 {
   private SchematronResourceCreators ()
   {}
+
+  /**
+   * Create the error listener that collects the diagnostics of the XSLT processor. Only Saxon
+   * provides an error code per diagnostic, so the Saxon specific listener is only used for the Saxon
+   * processor.
+   *
+   * @param aErrorList
+   *        The error list to collect into. May not be <code>null</code>.
+   * @param aXsltProcessor
+   *        The XSLT processor in use. May not be <code>null</code>.
+   * @return A new error listener. Never <code>null</code>.
+   */
+  @NonNull
+  static WrappedCollectingTransformErrorListener createErrorListener (@NonNull final ErrorList aErrorList,
+                                                                      @NonNull final ISchematronXsltProcessor aXsltProcessor)
+  {
+    if (aXsltProcessor instanceof SaxonXsltProcessor)
+      return new SaxonWrappedCollectingTransformErrorListener (aErrorList);
+    return new WrappedCollectingTransformErrorListener (aErrorList);
+  }
 
   @Immutable
   static final class Pure
@@ -81,7 +103,7 @@ final class SchematronResourceCreators
     {
       return SchematronResourcePureXslt.builder (aResource)
                                        .errorHandler (new WrappedCollectingPSErrorHandler (aErrorList))
-                                       .errorListener (new WrappedCollectingTransformErrorListener (aErrorList))
+                                       .errorListener (createErrorListener (aErrorList, aXsltProcessor))
                                        .xsltVersion (eXsltVersion)
                                        .phase (sPhase)
                                        .xsltProcessor (aXsltProcessor)
@@ -108,7 +130,7 @@ final class SchematronResourceCreators
                                               final boolean bUseCache)
     {
       return SchematronResourceSCH.builder (aResource)
-                                  .errorListener (new WrappedCollectingTransformErrorListener (aErrorList))
+                                  .errorListener (createErrorListener (aErrorList, aXsltProcessor))
                                   .languageCode (sLanguageCode)
                                   .phase (sPhase)
                                   .parameters (aParameters)
@@ -136,7 +158,7 @@ final class SchematronResourceCreators
                                               final boolean bUseCache)
     {
       return SchematronResourceSchXslt_XSLT1.builder (aResource)
-                                            .errorListener (new WrappedCollectingTransformErrorListener (aErrorList))
+                                            .errorListener (createErrorListener (aErrorList, aXsltProcessor))
                                             .languageCode (sLanguageCode)
                                             .phase (sPhase)
                                             .parameters (aParameters)
@@ -164,7 +186,7 @@ final class SchematronResourceCreators
                                               final boolean bUseCache)
     {
       return SchematronResourceSchXslt_XSLT2.builder (aResource)
-                                            .errorListener (new WrappedCollectingTransformErrorListener (aErrorList))
+                                            .errorListener (createErrorListener (aErrorList, aXsltProcessor))
                                             .languageCode (sLanguageCode)
                                             .phase (sPhase)
                                             .parameters (aParameters)
@@ -192,7 +214,7 @@ final class SchematronResourceCreators
                                               final boolean bUseCache)
     {
       return SchematronResourceSchXslt2.builder (aResource)
-                                       .errorListener (new WrappedCollectingTransformErrorListener (aErrorList))
+                                       .errorListener (createErrorListener (aErrorList, aXsltProcessor))
                                        .languageCode (sLanguageCode)
                                        .phase (sPhase)
                                        .parameters (aParameters)
@@ -219,7 +241,7 @@ final class SchematronResourceCreators
                                               final boolean bUseCache)
     {
       return SchematronResourceXSLT.builder (aResource)
-                                   .errorListener (new WrappedCollectingTransformErrorListener (aErrorList))
+                                   .errorListener (createErrorListener (aErrorList, aXsltProcessor))
                                    .xsltVersion (eXsltVersion)
                                    .parameters (aParameters)
                                    .xsltProcessor (aXsltProcessor)

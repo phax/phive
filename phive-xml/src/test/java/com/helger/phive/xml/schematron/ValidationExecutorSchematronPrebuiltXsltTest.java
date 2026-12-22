@@ -17,6 +17,8 @@
 package com.helger.phive.xml.schematron;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import java.nio.charset.StandardCharsets;
@@ -25,6 +27,8 @@ import java.util.Locale;
 import org.jspecify.annotations.NonNull;
 import org.junit.Test;
 
+import com.helger.diagnostics.error.IError;
+import com.helger.diagnostics.error.level.EErrorLevel;
 import com.helger.diagnostics.error.list.IErrorList;
 import com.helger.io.resource.IReadableResource;
 import com.helger.io.resource.inmemory.ReadableResourceString;
@@ -36,7 +40,9 @@ import com.helger.schematron.EXsltVersion;
 import com.helger.schematron.api.xslt.processor.ISchematronXsltProcessor;
 import com.helger.schematron.phoxtrot.PhoxtrotXsltProcessor;
 import com.helger.schematron.saxon.SaxonXsltProcessor;
+import com.helger.schematron.svrl.SVRLResourceError;
 import com.helger.xml.serialize.read.DOMReader;
+import com.helger.xml.transform.TransformError;
 
 /**
  * Test the prebuilt XSLT validation types {@link EValidationType#SCHEMATRON_XSLT1},
@@ -169,5 +175,45 @@ public final class ValidationExecutorSchematronPrebuiltXsltTest
                                                      .build ()
                                                      .getValidationArtefact ()
                                                      .getValidationType ());
+  }
+
+  @Test
+  public void testSaxonWarningIsATypedTransformError ()
+  {
+    // The unused variable results in the Saxon warning SXWN9001 - it is kept in the result, but can
+    // be told apart from the Schematron findings by its type
+    final IReadableResource aRes = new ReadableResourceString ("warn.xslt",
+                                                               "<xsl:stylesheet version='2.0' xmlns:xsl='http://www.w3.org/1999/XSL/Transform' xmlns:svrl='http://purl.oclc.org/dsdl/svrl'>" +
+                                                                            "<xsl:template match='/'>" +
+                                                                            "<svrl:schematron-output>" +
+                                                                            "<svrl:active-pattern id='p' />" +
+                                                                            "<xsl:apply-templates select='/root' />" +
+                                                                            "</svrl:schematron-output>" +
+                                                                            "</xsl:template>" +
+                                                                            "<xsl:template match='/root'>" +
+                                                                            "<svrl:fired-rule context='/root' />" +
+                                                                            "<svrl:failed-assert id='OK-01' test='@ok' location='/root'>" +
+                                                                            "<svrl:text>Attribute ok is missing</svrl:text>" +
+                                                                            "</svrl:failed-assert>" +
+                                                                            "<xsl:if test='true()'><xsl:variable name='unused' select='1' /></xsl:if>" +
+                                                                            "</xsl:template>" +
+                                                                            "</xsl:stylesheet>",
+                                                               StandardCharsets.UTF_8);
+    final ValidationExecutorSchematron aExecutor = new ValidationExecutorSchematronBuilder ().validationType (EValidationType.SCHEMATRON_XSLT2)
+                                                                                             .resource (aRes)
+                                                                                             .cacheSchematron (false)
+                                                                                             .xsltProcessor (new SaxonXsltProcessor ())
+                                                                                             .build ();
+    final IErrorList aErrors = _validate (aExecutor, "<root />");
+    assertEquals (aErrors.toString (), 2, aErrors.size ());
+
+    final IError aWarning = aErrors.findFirst (x -> x instanceof TransformError);
+    assertNotNull (aErrors.toString (), aWarning);
+    assertSame (EErrorLevel.WARN, aWarning.getErrorLevel ());
+    assertEquals ("SXWN9001", aWarning.getErrorID ());
+
+    final IError aFinding = aErrors.findFirst (x -> x instanceof SVRLResourceError);
+    assertNotNull (aErrors.toString (), aFinding);
+    assertEquals ("OK-01", aFinding.getErrorID ());
   }
 }

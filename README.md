@@ -666,6 +666,9 @@ LoadedVES aLoadedVES = new VESLoader (aRepo,
 # News and noteworthy
 
 v13.0.4 - work in progress
+* Requires at least ph-commons 12.9.5 and ph-schematron 11.2.3
+* Diagnostics of the XSLT processor (e.g. Saxon warnings about the Schematron XSLT) stay part of the validation result, but are now `TransformError` objects, so that they can be told apart from the findings of the validation (e.g. `SVRLResourceError`) without evaluating the error text
+* With the Saxon XSLT processor, the error ID of such a `TransformError` is the Saxon error code (e.g. `SXWN9001`); with phoxtrot it is one of the generic IDs from ph-commons (e.g. `transformation-warning`)
 * `VesXmlBuilder` implements `IBuilder` - the new method `build ()` is the same as `createVES ()`
 * `LoadedVES` and `ValidationSourceXML` use a `SimpleReadWriteLock` instead of `synchronized` for lazy loading; repeated calls of `LoadedVES.createVES ()` no longer block each other
 * `PhiveResultHelper.getAsValidationResource` logs a warning if an artefact path of type URL cannot be converted to a URL
